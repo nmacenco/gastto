@@ -1,13 +1,13 @@
 {
-  "corpusVersion": "semantic-corpus-v6",
-  "labelVersion": "semantic-labels-v6",
-  "frozenOn": "2026-09-18",
-  "corpusSha256": "4a9dd9ad08b15a5eb835854dc3d00eecfee2b29e339ab5ef7a43800446abbeef",
-  "responsesSha256": "fc0b1250e9e8e84f07f31fb9d63543d169130ed1cb742c047e71a7f9385c33a1",
-  "labelReview": "Author reviewed the v6 control-flow labels from ADR-023 and the Phase 6 specification before running either offline split; no candidate model predictions were used. Independent human adjudication remains pending.",
+  "corpusVersion": "semantic-corpus-v7",
+  "labelVersion": "semantic-labels-v7",
+  "frozenOn": "2026-11-28",
+  "corpusSha256": "bd7887a3ee513ee07612d9b25a6e48ad21191492603a60b249a49bd5cc4300d5",
+  "responsesSha256": "22d72dde1569c6d675bef3e4dd4a3efde357bbacbe1978fd162286a251f34cf3",
+  "labelReview": "Version 7 appends category-query language and one new action column across eleven protocol scopes without relabeling earlier cases. Labels were authored from the phase 1 specification before candidate evaluation; independent review remains pending.",
   "liveEvaluations": [],
   "splitCounts": {
-    "development": 224,
+    "development": 240,
     "held_out": 53
   }
 }

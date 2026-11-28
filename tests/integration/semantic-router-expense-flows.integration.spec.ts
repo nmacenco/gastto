@@ -63,6 +63,8 @@ import { RegisterExpenseUseCase } from '../../src/application/use-cases/expense/
 import { CompleteExpenseClarification } from '../../src/application/use-cases/expense/CompleteExpenseClarification';
 import { CorrectExpenseUseCase } from '../../src/application/use-cases/expense/CorrectExpenseUseCase';
 import { QueuePendingExpense } from '../../src/application/use-cases/expense/QueuePendingExpense';
+import { ListExpenseCategories } from '../../src/application/use-cases/expense/ListExpenseCategories';
+import { DrizzleUserCategoryRepository } from '../../src/infrastructure/db/repositories/DrizzleUserCategoryRepository';
 import { DispatchExpenseSemanticAction } from '../../src/application/use-cases/expense/DispatchExpenseSemanticAction';
 import { GenerateExpenseSummaryUseCase } from '../../src/application/use-cases/expense/GenerateExpenseSummaryUseCase';
 import { AdvancePendingExpense } from '../../src/application/use-cases/expense/AdvancePendingExpense';
@@ -95,8 +97,8 @@ const REPORTED_RECEIPT =
 const ROUTER_METADATA = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v3',
-  contractVersion: 'semantic-contract-v2' as const,
+  promptVersion: 'semantic-openai-v4',
+  contractVersion: 'semantic-contract-v3' as const,
   latencyMs: 11,
   inputTokens: 18,
   outputTokens: 4,
@@ -282,6 +284,12 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       telemetry: { record: (observation) => observations.push(observation) },
     });
     const dispatchExpenseSemanticAction = new DispatchExpenseSemanticAction({
+      listCategories: new ListExpenseCategories({
+        users: userRepo,
+        configs: spreadsheetConfigRepo,
+        categories: new DrizzleUserCategoryRepository(db),
+        logger: { error: errors },
+      }),
       snapshotValidator,
       transitionState,
       registerExpense,
@@ -626,9 +634,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         policyOutcome: 'allowed_enabled',
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v3',
-        contractVersion: 'semantic-contract-v2',
-        policyVersion: 'semantic-policy-v3',
+        promptVersion: 'semantic-openai-v4',
+        contractVersion: 'semantic-contract-v3',
+        policyVersion: 'semantic-policy-v4',
         latencyMs: 11,
       }),
       expect.objectContaining({ state: 'EXPENSE_REVIEW', policyOutcome: 'deterministic_bypass' }),
@@ -813,6 +821,89 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     ]);
   });
 
+  it('answers webhook category queries, deduplicates and keeps the binding for later correction and one save', async () => {
+    const h = await buildHarness();
+    const config = (await h.deps.spreadsheetConfigRepository.findByUserId(h.userId))!;
+    const otherUser = await createUser(db);
+    const foreign = await createSpreadsheetConfig(db, { userId: otherUser.userId });
+    await db.insert(schema.userCategories).values([
+      { spreadsheetId: config.id, rawValue: 'Comida', normalizedValue: 'comida', isActive: true },
+      {
+        spreadsheetId: config.id,
+        rawValue: 'Transporte',
+        normalizedValue: 'transporte',
+        isActive: true,
+      },
+      {
+        spreadsheetId: config.id,
+        rawValue: 'Archivada',
+        normalizedValue: 'archivada',
+        isActive: false,
+      },
+      {
+        spreadsheetId: foreign.id,
+        rawValue: 'Privada',
+        normalizedValue: 'privada',
+        isActive: true,
+      },
+    ]);
+    await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 93000);
+    await h.queueRepo.enqueue(h.userId, 'Farmacia 8 EUR', 'telegram');
+    const queuedBefore = await h.queueRepo.findByUserId(h.userId);
+    const before = await h.stateRepo.findByUserId(h.userId);
+    for (const [i, query] of [
+      '¿Qué categorías tengo?',
+      '¿Con qué categorías puedo clasificar este gasto?',
+    ].entries()) {
+      const jobs = await deliverWebhook(h, query, 93001 + i);
+      await processMessageJob({ data: jobs[0] } as Job<ProcessMessageJobData>, h.deps);
+      expect(h.messages.at(-1)).toContain('Comida');
+      expect(h.messages.at(-1)).toContain('Transporte');
+      expect(h.messages.at(-1)).not.toMatch(/Archivada|Privada/);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    }
+    expect(h.observations.filter((o) => o.proposedAction === 'list_expense_categories')).toEqual([
+      expect.objectContaining({ toolDispatched: true, toolResultCode: 'available' }),
+      expect.objectContaining({ toolDispatched: true, toolResultCode: 'available' }),
+    ]);
+    expect(h.appendRow).not.toHaveBeenCalled();
+    expect(await h.queueRepo.findByUserId(h.userId)).toEqual(queuedBefore);
+    await deliverWebhookAndProcess(h, '¿Qué categorías tengo? y cambia el importe a 25', 93003);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(h.observations.at(-1)).toMatchObject({ proposedAction: 'request_clarification' });
+    await deliverWebhookAndProcess(h, 'cambia el importe a 25', 93004);
+    expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+      statePayload: { extracted: { monto: 25 } },
+    });
+    const confirm = callbackJob(
+      h,
+      h.summaries.at(-1)!.binding,
+      'category-confirm',
+      futureTimestamp(),
+    );
+    await processMessageJob(confirm, h.deps);
+    await processMessageJob(confirm, h.deps);
+    expect(h.appendRow).toHaveBeenCalledOnce();
+    expect(h.deleteRow).not.toHaveBeenCalled();
+    expect(await h.expenseRepo.findLatestByUserId(h.userId)).toMatchObject({ monto: 25 });
+  });
+
+  it.each(['shadow', 'off'] as const)(
+    'does not dispatch the category tool after switching an active review to %s',
+    async (mode) => {
+      const h = await buildHarness();
+      await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 94000);
+      const before = await h.stateRepo.findByUserId(h.userId);
+      h.setMode(mode);
+      const calls = h.routerDecide.mock.calls.length;
+      await deliverWebhookAndProcess(h, '¿Qué categorías tengo?', 94001);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+      expect(h.observations.some((o) => o.toolDispatched)).toBe(false);
+      expect(h.routerDecide.mock.calls.length).toBe(calls + (mode === 'shadow' ? 1 : 0));
+      expect(h.appendRow).not.toHaveBeenCalled();
+    },
+  );
+
   it('rolls queued work back from enabled to shadow and off with active payloads intact', async () => {
     const harness = await buildHarness('enabled');
     await processMessageJob(job(harness, 'Taxi en euros', 'clarification-start'), harness.deps);
@@ -986,6 +1077,11 @@ function extractedFor(rawMessage: string) {
 }
 
 function semanticDecision(state: string, rawMessage: string) {
+  if (state === 'EXPENSE_REVIEW' && rawMessage.includes('categorías')) {
+    return rawMessage.includes('cambia')
+      ? { action: 'request_clarification' as const, reason: 'mixed_intents' as const }
+      : { action: 'list_expense_categories' as const };
+  }
   if (state === 'EXPENSE_CLARIFYING' && rawMessage === '25') {
     return { action: 'provide_missing_expense_data' as const };
   }

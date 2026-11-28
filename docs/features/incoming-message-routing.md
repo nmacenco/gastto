@@ -170,3 +170,16 @@ Shared recovery now accepts explicit `MessageBlocks` instead of scanning text fo
 ## Final readability audit (2026-11-16)
 
 The contention-exhaustion notice separates the processing explanation from the safe-resend instruction; it does not automatically retry the original message. See [conversational message formatting](./conversational-message-formatting.md) for scope and intentional exceptions.
+
+
+## Category queries during expense review
+
+With `EXPENSE_REVIEW` semantic routing enabled for the user's cohort, the model receives the original message, the projected current review and the allowed actions. A question such as “¿Qué categorías tengo?” or “¿Con qué categorías puedo clasificar este gasto?” can propose the strict parameterless `list_expense_categories` action. A query mixed with a correction or confirmation must propose `request_clarification` with `mixed_intents`. The prompt requests this distinction; live model quality still requires the trial tracked in `ai/plans/2026_11_28-category_choice_recovery/2026_11_28-category_choice_recovery-plan.md`.
+
+The worker dispatches one validated application operation. It checks the current conversation revision, expiry, execution ownership and successfully presented review before reading. `ListExpenseCategories` resolves the messaging identity again, derives the active destination from the authenticated user, and reads active category rows for that destination. Inactive rows and rows belonging to another destination are excluded. The destination and conversation snapshot are checked again after the lookup; outdated results are discarded.
+
+The application returns `available` with actual labels, `empty`, `missing_configuration`, or `unavailable`. Controlled Spanish replies present these results and explain how to continue correcting or explicitly confirming the expense. No model-generated category names enter the reply. This read does not change the draft, conversation revision, review binding, expiry or pending queue, and cannot save an expense or mutate the catalog. Exact confirmations and callbacks retain their existing authorization paths.
+
+Off mode uses existing deterministic behavior; shadow mode records the proposal without dispatching the read. Switching an active review back to off therefore stops category tool dispatch. Enabled dispatch observations use `semantic_router_observation` with `proposedAction`, `toolDispatched` and `toolResultCode`, without labels or raw user text. Contract, policy and prompt versions are `semantic-contract-v3`, `semantic-policy-v4` and `semantic-openai-v4`. The evaluation corpus is `semantic-corpus-v7` with `semantic-labels-v7`, adding the new protocol column and Spanish development examples. Prior release reports remain historical evidence and do not establish acceptance of these versions.
+
+Verification covers strict tool arguments, active and foreign catalog filtering, lookup failures, stale/expired/unpresented reviews and post-read races. The database-backed webhook suite covers both Spanish questions, duplicate ingestion, mixed-intent clarification, correction followed by exactly one explicit save, and rollback to shadow/off. Router responses in automated tests are controlled fixtures; they do not measure live language understanding.
