@@ -75,6 +75,7 @@ import { RedisUserProcessingLock } from '../infrastructure/redis/RedisUserProces
 // Application
 import { RegisterExpenseUseCase } from '../application/use-cases/expense/RegisterExpense';
 import { ResolveExpensePaymentMethod } from '../application/use-cases/expense/ResolveExpensePaymentMethod';
+import { ListExpenseCategories } from '../application/use-cases/expense/ListExpenseCategories';
 import { DispatchExpenseSemanticAction } from '../application/use-cases/expense/DispatchExpenseSemanticAction';
 import { DispatchControlSemanticAction } from '../application/use-cases/expense/DispatchControlSemanticAction';
 import { PresentUndoConfirmation } from '../application/use-cases/expense/PresentUndoConfirmation';
@@ -802,6 +803,12 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     env.EXPENSE_REVIEW_TIMEOUT_MINUTES,
   );
   const dispatchExpenseSemanticAction = new DispatchExpenseSemanticAction({
+    listCategories: new ListExpenseCategories({
+      users: userRepo,
+      configs: spreadsheetConfigRepo,
+      categories: userCategoryRepo,
+      logger: infra.rootLogger,
+    }),
     snapshotValidator: semanticSnapshotValidator,
     transitionState,
     registerExpense,

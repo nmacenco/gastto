@@ -3,6 +3,7 @@ export type ConversationDecision =
   | { action: 'register_expense' }
   | { action: 'cancel_current_flow' }
   | { action: 'correct_expense' }
+  | { action: 'list_expense_categories' }
   | { action: 'provide_missing_expense_data' }
   | { action: 'undo_last_expense' }
   | { action: 'select_option'; userReference: string }

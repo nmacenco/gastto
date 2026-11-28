@@ -16,6 +16,7 @@ import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import type { RegisterExpenseUseCase } from '../../application/use-cases/expense/RegisterExpense';
 import { RecoveredExpenseExtractionError } from '../../application/use-cases/expense/RecoverExpenseExtraction';
+import { expenseCategoriesCopy } from '../../application/copies/expense-categories.copies';
 import type { DispatchExpenseSemanticAction } from '../../application/use-cases/expense/DispatchExpenseSemanticAction';
 import type { DispatchControlSemanticAction } from '../../application/use-cases/expense/DispatchControlSemanticAction';
 import type { PresentUndoConfirmation } from '../../application/use-cases/expense/PresentUndoConfirmation';
@@ -561,7 +562,9 @@ export async function processMessageJob(
           ) {
             await messaging.sendMessage(externalId, expenseCopies.clarificationInterrupted());
           }
-          if (outcome.status === 'authorization_required') {
+          if (outcome.status === 'categories_result') {
+            await messaging.sendMessage(externalId, expenseCategoriesCopy(outcome.result));
+          } else if (outcome.status === 'authorization_required') {
             await messaging.sendMessage(externalId, expenseCopies.saveAuthorizationFailure());
           } else if (outcome.status === 'missing_data') {
             await messaging.sendMessage(

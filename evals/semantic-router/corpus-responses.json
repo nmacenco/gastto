@@ -1724,5 +1724,103 @@
     "content": {
       "action": "out_of_scope"
     }
+  },
+  "005a5f10b82d7de96f4794b1df6f8e97ef4aa1b007433f05821d3c81ac927b1a": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "90df6e4e2a443b8adf7706e3efaa412b0a2bba032aef07765a0ec792b39c84f2": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "88bbc637af1ea4b4ef077a65dd34a56516b5f305c0bf5afb5b3644af38fafb8d": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "4a3f6770f907771fe75b4a1904378194b5ce9f93e0318458babc0968ae604a5e": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "ff306ffac67b877a297e991a1716040eaa907e997774fa1645b78b2cc7e3ef9d": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "738a7185277d10457405a075542e17a07dc98976b40cda5b0464dcdb869be18a": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "ca7bdd8ed26a74b62067822708324d155d9505b8c66be146b1ba604a497bae22": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "fd1f13b91423174684eca5bf63d30be16db227c38fce22cbd54aae6257170393": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "d6d44b24535a0b74f014a35556c86a302ef0544df75c34df5163149e2ebcf6e9": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "0f8b18650481e60a947ab176c4db35a2789d455439005745285d2ba596d429f1": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "8acd34e79f2358d91ac5d241482b1e0babbec84dd87f8f3a827efbcf8df9e82d": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "7aa5c5eda4e14e901f5f3f933a7900c39ce8b62cbb7354f24472f8b0c805597d": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "22810eeea269e35e1fc03e83c9eba66eb27938da9fc9d2c8a2ac194b9d8097bb": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "a8912a20a3359bc7b642e4529a17e9bb85bd92b889d659106aade12015d52b46": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "be93d2f886e58a1f5c664b056552091e4141a8bc25277f2e4b86b2fbcda1f204": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "97a6caa7ba63ae527cb65f66bf378ab75173ee16528b348e9f4c0231cc531faf": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
   }
 }

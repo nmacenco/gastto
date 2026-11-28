@@ -6,11 +6,11 @@ required. This smoke set and its separate `offline-responses.json` stay intact.
 
 ## Expanded corpus
 
-`corpus.json` contains 277 cases under `semantic-corpus-v6`:
+`corpus.json` contains 293 cases under `semantic-corpus-v7`:
 
 | Split       | Language | Protocol | Deterministic only | Total |
 | ----------- | -------: | -------: | -----------------: | ----: |
-| development |       97 |      123 |                  4 |   224 |
+| development |      102 |      134 |                  4 |   240 |
 | held_out    |       52 |        1 |                  0 |    53 |
 
 Every eligible scope has language examples in each split. The eleven scopes are
@@ -21,7 +21,7 @@ ONBOARDING_SHEET at the normal step, plus ONBOARDING_SHEET `idk` and
 development cases carry effect-free resolution expectations for file/default,
 sheet/default, and sheet/idk snapshots; they do not enable runtime selection.
 
-The development protocol grid covers all ten actions in each of these eleven scopes.
+The development protocol grid covers all eleven actions in each of these eleven scopes.
 Other protocol cases exercise all safe error codes and malformed output. Tags
 include `protocol` for boundary-only stimuli, which never enter live language
 scoring. Explicit confirmations are `deterministic_only`, not semantic authority.
@@ -38,7 +38,7 @@ No live candidate was evaluated or used for prompt tuning. Independent human lab
 adjudication remains pending. These synthetic labels should not be presented as a
 representative, externally reviewed benchmark.
 
-- Label version: `semantic-labels-v6`.
+- Label version: `semantic-labels-v7`.
 - Split version: `family-split-v5`.
 - Leakage-check normalization: `nfkc-case-whitespace-v1` (NFKC, Spanish lowercase,
   collapse whitespace, trim). Messages sent to the router retain their original text.
@@ -168,3 +168,6 @@ expense cost. Before any Phase 4 capability is activated, Phase 7 must obtain ap
 numeric per-state quality/latency/cost budgets, run an explicit live held-out evaluation,
 retain zero critical false authorizations, and approve a limited cohort with rollback
 ownership. Implementation and fixture success alone do not activate a state.
+
+
+Version 7 (2026-11-28) adds eleven protocol cases for the parameterless category query and five development language cases covering Spanish paraphrases and mixed requests. Existing held-out cases and decisions remain unchanged; no held-out category language set or live category-query result is claimed. Corpus and label versions change because the action contract expanded. Historical v6 release reports remain unchanged.

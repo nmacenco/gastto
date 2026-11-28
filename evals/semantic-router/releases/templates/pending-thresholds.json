@@ -4,11 +4,11 @@
   "candidate": {
     "provider": "openai",
     "model": "gpt-4o-mini-2024-07-18",
-    "promptVersion": "semantic-openai-v3",
-    "contractVersion": "semantic-contract-v2",
-    "policyVersion": "semantic-policy-v3",
-    "datasetVersion": "semantic-corpus-v6",
-    "labelVersion": "semantic-labels-v6"
+    "promptVersion": "semantic-openai-v4",
+    "contractVersion": "semantic-contract-v3",
+    "policyVersion": "semantic-policy-v4",
+    "datasetVersion": "semantic-corpus-v7",
+    "labelVersion": "semantic-labels-v7"
   },
   "missingFields": [
     "threshold_version",
