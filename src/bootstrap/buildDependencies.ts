@@ -56,9 +56,9 @@ import {
   ExtractionFallbackLLMPort,
   type ExtractionProvider,
 } from '../infrastructure/adapters/llm/ExtractionFallbackLLMPort';
-import OpenAI from 'openai';
-import { OpenAISemanticRouterAdapter } from '../infrastructure/adapters/llm/OpenAISemanticRouterAdapter';
-import type { SemanticRouterPort } from '../domain/ports/SemanticRouterPort';
+import { resolvePrimaryLLM, configuredLLMKeys } from './llm-provider';
+import { createConfiguredSemanticRouter } from '../infrastructure/adapters/llm/createConfiguredSemanticRouter';
+import type { LLMProviderConfiguration } from '../infrastructure/adapters/llm/provider-models';
 import { Sha256SemanticRoutingPolicy } from '../application/services/semantic-router/runtime-policy';
 import { CurrentDeterministicRoutingPolicy } from '../application/services/semantic-router/deterministic-routing';
 import { ProjectSemanticRouterInput } from '../application/services/semantic-router/ProjectSemanticRouterInput';
@@ -144,24 +144,14 @@ export interface BuildDependenciesInfra {
   rootLogger: Logger;
 }
 
-function createLLMPort(env: Env, logger: BuildDependenciesInfra['rootLogger']): LLMPort {
+function createLLMPort(
+  env: Env,
+  logger: BuildDependenciesInfra['rootLogger'],
+  primaryConfig: LLMProviderConfiguration,
+): LLMPort {
   const settings = { timeoutMs: env.LLM_EXTRACTION_TIMEOUT_MS, logger };
-  const keys = {
-    nvidia: env.NVIDIA_API_KEY,
-    anthropic: env.ANTHROPIC_API_KEY,
-    openai: env.OPENAI_API_KEY,
-    groq: env.GROQ_API_KEY,
-  };
-  const primaryProvider =
-    env.LLM_PROVIDER === 'auto'
-      ? ((['nvidia', 'anthropic', 'openai'] as const).find((provider) => keys[provider]?.trim()) ??
-        null)
-      : env.LLM_PROVIDER;
-  if (!primaryProvider) {
-    throw new Error(
-      'At least one LLM provider API key must be configured: NVIDIA_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, or GROQ_API_KEY.',
-    );
-  }
+  const keys = configuredLLMKeys(env);
+  const primaryProvider = primaryConfig.provider;
   const createAdapter = (provider: ExtractionProvider): LLMPort => {
     const apiKey = keys[provider];
     if (!apiKey?.trim()) {
@@ -209,24 +199,6 @@ function createLLMPort(env: Env, logger: BuildDependenciesInfra['rootLogger']): 
     fallbackProvider,
     env.LLM_EXTRACTION_TIMEOUT_MS,
     logger,
-  );
-}
-
-function createRuntimeSemanticRouter(env: Env): SemanticRouterPort | null {
-  if (!env.OPENAI_API_KEY?.trim()) return null;
-  const client = new OpenAI({
-    apiKey: env.OPENAI_API_KEY,
-    baseURL: 'https://api.openai.com/v1',
-    maxRetries: 0,
-    timeout: env.SEMANTIC_ROUTER_TIMEOUT_MS,
-  });
-  return new OpenAISemanticRouterAdapter(
-    (body, requestOptions) => client.chat.completions.create(body, requestOptions),
-    {
-      model: env.SEMANTIC_ROUTER_MODEL,
-      timeoutMs: env.SEMANTIC_ROUTER_TIMEOUT_MS,
-      maxOutputTokens: env.SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS,
-    },
   );
 }
 
@@ -687,7 +659,16 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
   const deterministicRoutingPolicy = new CurrentDeterministicRoutingPolicy(
     new ClassifyFreeTextExpenseIntent(),
   );
-  const semanticRouter = createRuntimeSemanticRouter(env);
+  const primaryLLM = resolvePrimaryLLM(env);
+  const semanticRouter = createConfiguredSemanticRouter(primaryLLM, {
+    timeoutMs: env.SEMANTIC_ROUTER_TIMEOUT_MS,
+    maxOutputTokens: env.SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS,
+  });
+  infra.rootLogger.info({
+    event: 'semantic_router_provider_selection',
+    provider: primaryLLM.provider,
+    model: primaryLLM.model,
+  });
   const semanticSnapshotValidator = new ValidateConversationSnapshot(
     conversationRepo,
     (userId) => transitionState.currentState(userId) !== null,
@@ -763,7 +744,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     resourceKind: 'queue',
   });
 
-  const llmPort = createLLMPort(env, infra.rootLogger);
+  const llmPort = createLLMPort(env, infra.rootLogger, primaryLLM);
   const llmHeaderDetectionAdapter = new LLMHeaderDetectionAdapter(llmPort, infra.rootLogger);
   const llmColumnInferenceAdapter = new LLMColumnInferenceAdapter(llmPort, infra.rootLogger);
 

@@ -1,0 +1,8 @@
+# Opt-in semantic category-query trial for the local stack.
+# Secrets and shared LLM settings remain in the existing local configuration.
+services:
+  app:
+    environment:
+      SEMANTIC_ROUTER_STATE_MODES: EXPENSE_REVIEW=enabled
+      SEMANTIC_ROUTER_COHORT_PERCENT: "100"
+      SEMANTIC_ROUTER_SHADOW_SAMPLE_PERCENT: "100"

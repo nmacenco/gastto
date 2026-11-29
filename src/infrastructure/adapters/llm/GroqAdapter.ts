@@ -1,6 +1,7 @@
 // LAYER: Infrastructure
 // Groq Chat Completions adapter with an independent credential.
 
+import { DEFAULT_LLM_MODELS } from './provider-models';
 import OpenAI from 'openai';
 import type {
   LLMPort,
@@ -61,7 +62,7 @@ export class GroqAdapter implements LLMPort {
 
   constructor(
     apiKey: string,
-    private readonly model = 'openai/gpt-oss-20b',
+    private readonly model: string = DEFAULT_LLM_MODELS.groq,
     private readonly extractionSettings: ExtractionSettings = {},
   ) {
     this.client = new OpenAI({
@@ -79,7 +80,7 @@ export class GroqAdapter implements LLMPort {
   ): Promise<ExtractedExpense> {
     return runExtraction('groq', this.model, this.extractionSettings, options, async (signal) => {
       const strictModel =
-        this.model === 'openai/gpt-oss-20b' || this.model === 'openai/gpt-oss-120b';
+        this.model === DEFAULT_LLM_MODELS.groq || this.model === 'openai/gpt-oss-120b';
       const completion = await this.client.chat.completions.create(
         {
           model: this.model,

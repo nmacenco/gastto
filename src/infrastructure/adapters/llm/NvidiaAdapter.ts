@@ -3,6 +3,7 @@
 // Swappable with OpenAIAdapter and ClaudeAdapter without modifying any use case
 // (ADR-002, dependency inversion principle).
 
+import { DEFAULT_LLM_MODELS } from './provider-models';
 import type {
   LLMPort,
   ExtractionExecutionOptions,
@@ -40,7 +41,7 @@ export class NvidiaAdapter implements LLMPort {
 
   constructor(
     apiKey: string,
-    model = 'z-ai/glm-5.3-flash',
+    model: string = DEFAULT_LLM_MODELS.nvidia,
     private readonly extractionSettings: ExtractionSettings = {},
   ) {
     this.apiKey = apiKey;
@@ -58,12 +59,12 @@ export class NvidiaAdapter implements LLMPort {
       this.extractionSettings,
       options,
       async (signal, metadata) => {
-        const streaming = this.model === 'z-ai/glm-5.3-flash';
+        const streaming = this.model === DEFAULT_LLM_MODELS.nvidia;
         const body = JSON.stringify({
           model: this.model,
           temperature: 0,
           top_p: 0.95,
-          ...(this.model === 'z-ai/glm-5.3-flash'
+          ...(this.model === DEFAULT_LLM_MODELS.nvidia
             ? { reasoning_effort: 'low', max_tokens: 4096 }
             : { max_tokens: 512 }),
           stream: streaming,

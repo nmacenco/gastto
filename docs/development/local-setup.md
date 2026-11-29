@@ -134,6 +134,24 @@ docker compose -f compose.local.yml -f compose.local.core.yml down
 
 The override removes the app's tunnel dependency. The default command requires a successfully connected ngrok endpoint and does not start the app when the tunnel fails. Telegram auto-registration is skipped in core-only mode. Restore the HTTPS URL and `COMPOSE_PROFILES=tunnel` before testing Telegram delivery. PostgreSQL and Redis have no host ports; if a host tool needs PostgreSQL, use a personal loopback-only Compose override such as `127.0.0.1:5433:5432` with a free port.
 
+## Local semantic category-query trial
+
+The semantic router is off by default, independently of the LLM used to extract expenses. Having the category-query implementation mounted does not activate it. An observation with `mode: "off"` and `policyOutcome: "disabled"` means no semantic proposal was requested.
+
+Use the explicit local override to enable only `EXPENSE_REVIEW`, with full cohort and message sampling. It uses the same provider, model and credential selected by `LLM_PROVIDER` for expense extraction. For example, `LLM_PROVIDER=groq` uses `GROQ_API_KEY` and `GROQ_MODEL` for both tasks; no OpenAI key is required for this routing trial.
+
+With PostgreSQL, Redis and the tunnel already healthy, recreate only the app:
+
+```bash
+docker compose -f compose.local.yml -f compose.local.semantic.yml up -d --no-deps --force-recreate app
+```
+
+Present an expense, then ask `cuales son mis categorias?` or `Quiero saber mis categorias`. Check that the actual active category labels are returned and that `semantic_router_observation` records `mode: "enabled"`, `proposedAction: "list_expense_categories"`, `toolDispatched: true`, and `toolResultCode: "available"`. These queries must preserve the pending expense and require a later explicit confirmation to save.
+
+Use the same two Compose files for subsequent starts of this trial. Starting with only `compose.local.yml` restores the modes from the local environment file. After stopping or restarting Redis, perform the restore reconciliation described above before resuming the app. To end the trial while keeping Redis running, recreate the app with only the base Compose file.
+
+If the semantic provider returns HTTP 401, update the credential for the provider selected by `LLM_PROVIDER` privately in the local environment file, then recreate only the app with the two-file command above. Bootstrap records the selected provider/model in `semantic_router_provider_selection`. Never paste the key or a full environment dump into logs or chat.
+
 ## 5. Optional operator approval
 
 The default local flow does not need operator Gmail credentials. `ACCESS_APPROVAL_ENABLED=true` adds a separate Telegram access gate and requires `ADMIN_NOTIFICATION_EMAIL`, `ADMIN_GMAIL_ADDRESS`, `ADMIN_GMAIL_CLIENT_ID`, `ADMIN_GMAIL_CLIENT_SECRET`, and `ADMIN_GMAIL_REFRESH_TOKEN`. Its Gmail sender uses a separate operator OAuth client with `gmail.send`; it does not replace the product user's Drive/Sheets OAuth client. See [Telegram access approval](../features/telegram-access-approval.md).

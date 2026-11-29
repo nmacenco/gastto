@@ -7,8 +7,7 @@ import type { SheetInfo } from '../entities/SheetInfo';
 import type { Currency } from '../entities/User';
 
 // ── LLMPort (ADR-002) ─────────────────────────────────────────────────────────
-// Default implementation: OpenAIAdapter (gpt-4o).
-// Alternative available: ClaudeAdapter (claude-sonnet-4-6).
+// Runtime provider and model are selected once in bootstrap for all AI capabilities.
 
 export interface UserContext {
   defaultCurrency: Currency | null;
