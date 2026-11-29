@@ -107,6 +107,8 @@ export interface ResolveSemanticRoutingTurn {
 
 export interface SemanticRoutingObservation {
   readonly event: 'semantic_router_observation';
+  readonly toolDispatched?: boolean | undefined;
+  readonly toolResultCode?: string | undefined;
   readonly mode: SemanticRoutingMode;
   readonly state: ConversationState['currentState'];
   readonly substep: string | null;
@@ -130,6 +132,19 @@ export interface SemanticRoutingObservation {
 export const SemanticRoutingObservationSchema = z
   .object({
     event: z.literal('semantic_router_observation'),
+    toolDispatched: z.boolean().optional(),
+    toolResultCode: z
+      .enum([
+        'available',
+        'empty',
+        'missing_configuration',
+        'unavailable',
+        'stale_context',
+        'invalid_state_context',
+        'unsupported_action',
+        'dispatch_failed',
+      ])
+      .optional(),
     mode: z.enum(['off', 'shadow', 'enabled']),
     state: z.enum(FSM_STATES),
     substep: z.string().min(1).max(80).nullable(),
@@ -203,21 +218,36 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
 
   recordExpenseDispatch(
     turn: Extract<SemanticRoutingTurnOutcome, { status: 'expense_action' }>,
-    outcome: { readonly status: string; readonly reason?: string },
+    outcome: {
+      readonly status: string;
+      readonly reason?: string;
+      readonly result?: { readonly code: string };
+      readonly toolDispatched?: boolean | undefined;
+    },
   ): void {
     this.recordDispatch(turn, outcome);
   }
 
   recordOptionDispatch(
     turn: Extract<SemanticRoutingTurnOutcome, { status: 'option_selection' }>,
-    outcome: { readonly status: string; readonly reason?: string },
+    outcome: {
+      readonly status: string;
+      readonly reason?: string;
+      readonly result?: { readonly code: string };
+      readonly toolDispatched?: boolean | undefined;
+    },
   ): void {
     this.recordDispatch(turn, outcome);
   }
 
   recordControlDispatch(
     turn: Extract<SemanticRoutingTurnOutcome, { status: 'control_action' }>,
-    outcome: { readonly status: string; readonly reason?: string },
+    outcome: {
+      readonly status: string;
+      readonly reason?: string;
+      readonly result?: { readonly code: string };
+      readonly toolDispatched?: boolean | undefined;
+    },
   ): void {
     this.recordDispatch(turn, outcome);
   }
@@ -227,13 +257,24 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       SemanticRoutingTurnOutcome,
       { status: 'expense_action' | 'option_selection' | 'control_action' }
     >,
-    outcome: { readonly status: string; readonly reason?: string },
+    outcome: {
+      readonly status: string;
+      readonly reason?: string;
+      readonly result?: { readonly code: string };
+      readonly toolDispatched?: boolean | undefined;
+    },
   ): void {
     const observation = this.pendingDispatchObservations.get(turn);
     if (!observation) return;
     this.pendingDispatchObservations.delete(turn);
     this.record({
       ...observation,
+      ...(turn.decision.action === 'list_expense_categories'
+        ? {
+            toolDispatched: outcome.toolDispatched ?? outcome.status === 'categories_result',
+            toolResultCode: outcome.result?.code ?? outcome.reason ?? 'unavailable',
+          }
+        : {}),
       policyOutcome:
         outcome.status === 'clarification_required'
           ? outcome.reason === 'dispatch_failed'

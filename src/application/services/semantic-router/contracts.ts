@@ -8,11 +8,12 @@ import type {
 import type { ConversationDecision } from '../../../domain/value-objects/conversation-decision';
 import { allowedActionsFor } from './policy';
 
-export const CONTRACT_VERSION = 'semantic-contract-v2';
+export const CONTRACT_VERSION = 'semantic-contract-v3';
 export const actionSchema = z.enum([
   'register_expense',
   'cancel_current_flow',
   'correct_expense',
+  'list_expense_categories',
   'provide_missing_expense_data',
   'undo_last_expense',
   'select_option',
@@ -25,6 +26,7 @@ export const ConversationDecisionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('register_expense') }).strict(),
   z.object({ action: z.literal('cancel_current_flow') }).strict(),
   z.object({ action: z.literal('correct_expense') }).strict(),
+  z.object({ action: z.literal('list_expense_categories') }).strict(),
   z.object({ action: z.literal('provide_missing_expense_data') }).strict(),
   z.object({ action: z.literal('undo_last_expense') }).strict(),
   z.object({ action: z.literal('request_save_retry') }).strict(),

@@ -112,10 +112,9 @@ export const envSchema = z
       .string()
       .regex(/^[a-zA-Z0-9._-]{1,64}$/)
       .default('gastto-semantic-router-v1'),
-    SEMANTIC_ROUTER_PROVIDER: z.literal('openai').default('openai'),
-    SEMANTIC_ROUTER_MODEL: z
-      .enum(['gpt-4o-mini-2024-07-18', 'gpt-4o-2024-08-06', 'gpt-4o-2024-11-20'])
-      .default('gpt-4o-mini-2024-07-18'),
+    // Deprecated selectors are accepted for existing environments but ignored at runtime.
+    SEMANTIC_ROUTER_PROVIDER: z.string().max(128).optional(),
+    SEMANTIC_ROUTER_MODEL: z.string().max(128).optional(),
     SEMANTIC_ROUTER_TIMEOUT_MS: z.coerce.number().int().min(1).max(29_000).default(10_000),
     SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(64).max(4096).default(256),
 

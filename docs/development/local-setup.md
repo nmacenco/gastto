@@ -79,15 +79,43 @@ Swagger UI is at `http://localhost:3000/documentation`.
 Editing `src/` triggers `tsx watch` inside the app container. Changing `.env` requires container recreation; changing dependencies or the lockfile requires rebuilding the development image. New migrations must run before the app restarts:
 
 ```bash
-# Stop while retaining local PostgreSQL data.
-docker compose -f compose.local.yml down
-# Start again with the retained database.
+# Stop the app while retaining the database and running Redis instance.
+docker compose -f compose.local.yml stop app
+# Start again, rebuilding the app image when needed.
 docker compose -f compose.local.yml up --build
-# Apply changed environment or dependencies.
-docker compose -f compose.local.yml up --build --force-recreate
+# Apply changed app environment or dependencies without recreating Redis.
+docker compose -f compose.local.yml up --build --no-deps --force-recreate app
 # Rerun changed migrations before starting the app.
-docker compose -f compose.local.yml up --build --force-recreate migrate
-docker compose -f compose.local.yml up --build --force-recreate app
+docker compose -f compose.local.yml stop app
+docker compose -f compose.local.yml up --build --no-deps --force-recreate migrate
+docker compose -f compose.local.yml up --build --no-deps --force-recreate app
+```
+
+Use `--no-deps` only while PostgreSQL, Redis and the tunnel are already healthy. Source edits need no container recreation. Avoid `up --force-recreate` across the entire stack for ordinary app changes: restarting Redis changes its server `run_id`, while PostgreSQL retains the previous identity. The development restore guard then blocks app startup with `RedisRestoreQuarantineError`, even when the Redis epoch marker still matches. Adding Redis persistence alone does not preserve the server's `run_id` across a restart.
+
+To stop all services, `docker compose -f compose.local.yml down` retains the PostgreSQL volume, but the next Redis start requires the restore reconciliation below. This also applies after a full-stack recreation or Docker restart that restarts Redis.
+
+### Recover from `RedisRestoreQuarantineError`
+
+Keep the app stopped while inspecting the local stores. The one-shot commands below use the existing local configuration without starting dependencies or the app's workers:
+
+```bash
+docker compose -f compose.local.yml stop app
+docker compose -f compose.local.yml run --rm --no-deps app pnpm redis:restore:inspect
+```
+
+The inspection emits counts only and always reports `safeToResume: false`; it does not authorize resuming. Review active jobs, uncertain records and unresolved job decisions using the [recovery runbook](../operations/account-deletion-recovery.md). Once all app processes are stopped and uncertain outcomes are resolved, run the guarded reconciliation:
+
+```bash
+docker compose -f compose.local.yml run --rm --no-deps app pnpm redis:restore:reconcile --apply --quarantined
+```
+
+The command refuses active jobs, unresolved outcomes, unknown key families and active external work. If it fails, keep the app stopped and review its fixed error code; do not delete jobs or reset the guard marker to force success. After reconciliation succeeds, restart only the app:
+
+```bash
+docker compose -f compose.local.yml up -d --no-deps app
+docker compose -f compose.local.yml logs --tail=100 app
+curl -fsS http://localhost:3000/health
 ```
 
 The next command **deletes the local PostgreSQL volume**. Confirm the project name is `gastto-local` before running it:
@@ -105,6 +133,24 @@ docker compose -f compose.local.yml -f compose.local.core.yml down
 ```
 
 The override removes the app's tunnel dependency. The default command requires a successfully connected ngrok endpoint and does not start the app when the tunnel fails. Telegram auto-registration is skipped in core-only mode. Restore the HTTPS URL and `COMPOSE_PROFILES=tunnel` before testing Telegram delivery. PostgreSQL and Redis have no host ports; if a host tool needs PostgreSQL, use a personal loopback-only Compose override such as `127.0.0.1:5433:5432` with a free port.
+
+## Local semantic category-query trial
+
+The semantic router is off by default, independently of the LLM used to extract expenses. Having the category-query implementation mounted does not activate it. An observation with `mode: "off"` and `policyOutcome: "disabled"` means no semantic proposal was requested.
+
+Use the explicit local override to enable only `EXPENSE_REVIEW`, with full cohort and message sampling. It uses the same provider, model and credential selected by `LLM_PROVIDER` for expense extraction. For example, `LLM_PROVIDER=groq` uses `GROQ_API_KEY` and `GROQ_MODEL` for both tasks; no OpenAI key is required for this routing trial.
+
+With PostgreSQL, Redis and the tunnel already healthy, recreate only the app:
+
+```bash
+docker compose -f compose.local.yml -f compose.local.semantic.yml up -d --no-deps --force-recreate app
+```
+
+Present an expense, then ask `cuales son mis categorias?` or `Quiero saber mis categorias`. Check that the actual active category labels are returned and that `semantic_router_observation` records `mode: "enabled"`, `proposedAction: "list_expense_categories"`, `toolDispatched: true`, and `toolResultCode: "available"`. These queries must preserve the pending expense and require a later explicit confirmation to save.
+
+Use the same two Compose files for subsequent starts of this trial. Starting with only `compose.local.yml` restores the modes from the local environment file. After stopping or restarting Redis, perform the restore reconciliation described above before resuming the app. To end the trial while keeping Redis running, recreate the app with only the base Compose file.
+
+If the semantic provider returns HTTP 401, update the credential for the provider selected by `LLM_PROVIDER` privately in the local environment file, then recreate only the app with the two-file command above. Bootstrap records the selected provider/model in `semantic_router_provider_selection`. Never paste the key or a full environment dump into logs or chat.
 
 ## 5. Optional operator approval
 

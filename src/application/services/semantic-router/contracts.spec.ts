@@ -99,3 +99,22 @@ describe('semantic trust boundaries', () => {
     expect(JSON.stringify(STATE_ACTION_POLICY)).not.toContain('confirm_current_step');
   });
 });
+
+it('accepts only a parameterless category tool and restricts it to review', () => {
+  expect(ConversationDecisionSchema.parse({ action: 'list_expense_categories' })).toEqual({
+    action: 'list_expense_categories',
+  });
+  for (const field of ['userId', 'spreadsheetId', 'labels', 'arguments']) {
+    expect(
+      ConversationDecisionSchema.safeParse({
+        action: 'list_expense_categories',
+        [field]: 'invented',
+      }).success,
+    ).toBe(false);
+  }
+  for (const state of FSM_STATES) {
+    expect(STATE_ACTION_POLICY[state].default?.includes('list_expense_categories') ?? false).toBe(
+      state === 'EXPENSE_REVIEW',
+    );
+  }
+});

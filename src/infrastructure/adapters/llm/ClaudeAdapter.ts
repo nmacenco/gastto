@@ -1,7 +1,8 @@
 // LAYER: Infrastructure
-// Alternative LLMPort implementation using Anthropic SDK (claude-sonnet-4-6).
+// Alternative LLMPort implementation using Anthropic SDK with the shared model default.
 // Swappable with OpenAIAdapter without modifying any use case (ADR-002).
 
+import { DEFAULT_LLM_MODELS } from './provider-models';
 import Anthropic from '@anthropic-ai/sdk';
 import type {
   LLMPort,
@@ -37,13 +38,13 @@ export class ClaudeAdapter implements LLMPort {
   ): Promise<ExtractedExpense> {
     return runExtraction(
       'anthropic',
-      'claude-sonnet-4-20250514',
+      DEFAULT_LLM_MODELS.anthropic,
       this.extractionSettings,
       options,
       async (signal) => {
         const message = await this.client.messages.create(
           {
-            model: 'claude-sonnet-4-20250514',
+            model: DEFAULT_LLM_MODELS.anthropic,
             max_tokens: 512,
             system: buildExtractionSystemPrompt(),
             messages: [
@@ -85,7 +86,7 @@ export class ClaudeAdapter implements LLMPort {
     userContext: UserContext,
   ): Promise<ExpenseCorrectionSuggestion> {
     const message = await this.client.messages.create({
-      model: 'claude-sonnet-4-20250514',
+      model: DEFAULT_LLM_MODELS.anthropic,
       max_tokens: 512,
       system: buildCorrectionSystemPrompt(),
       messages: [
@@ -117,7 +118,7 @@ export class ClaudeAdapter implements LLMPort {
 
   async generateResponse(prompt: string, _context: ConversationContext): Promise<string> {
     const message = await this.client.messages.create({
-      model: 'claude-sonnet-4-20250514',
+      model: DEFAULT_LLM_MODELS.anthropic,
       max_tokens: 1024,
       system: UNTRUSTED_DATA_GUARD,
       messages: [{ role: 'user', content: prompt }],

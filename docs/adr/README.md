@@ -47,3 +47,5 @@ For new ADRs, use [`docs/templates/adr.md`](../templates/adr.md).
 - [HTTP security boundaries and dependency evidence](2026-11-01-http-security-boundaries.md): limiter budgets, outage policy, runtime and release gates.
 - [ADR-033: Require native Google spreadsheet destinations](2026-11-15-native-google-spreadsheet-destinations.md): MIME validation, explicit user conversion and safe recovery.
 - [ADR-034: Use a durable barrier for account deletion](2026-11-17-durable-account-deletion.md): temporary progress, durable external-work counting, bounded `/start` replay receipts, account-scoped cleanup, Aiven Redis restore detection, conservative offline reconciliation, and gated production activation.
+
+- [Share primary AI provider selection across runtime capabilities](2026-11-29-shared-llm-provider-selection.md): one primary provider/model/credential with task-specific ports, strict proposal validation and vendor protocol adapters.
