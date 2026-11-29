@@ -79,15 +79,43 @@ Swagger UI is at `http://localhost:3000/documentation`.
 Editing `src/` triggers `tsx watch` inside the app container. Changing `.env` requires container recreation; changing dependencies or the lockfile requires rebuilding the development image. New migrations must run before the app restarts:
 
 ```bash
-# Stop while retaining local PostgreSQL data.
-docker compose -f compose.local.yml down
-# Start again with the retained database.
+# Stop the app while retaining the database and running Redis instance.
+docker compose -f compose.local.yml stop app
+# Start again, rebuilding the app image when needed.
 docker compose -f compose.local.yml up --build
-# Apply changed environment or dependencies.
-docker compose -f compose.local.yml up --build --force-recreate
+# Apply changed app environment or dependencies without recreating Redis.
+docker compose -f compose.local.yml up --build --no-deps --force-recreate app
 # Rerun changed migrations before starting the app.
-docker compose -f compose.local.yml up --build --force-recreate migrate
-docker compose -f compose.local.yml up --build --force-recreate app
+docker compose -f compose.local.yml stop app
+docker compose -f compose.local.yml up --build --no-deps --force-recreate migrate
+docker compose -f compose.local.yml up --build --no-deps --force-recreate app
+```
+
+Use `--no-deps` only while PostgreSQL, Redis and the tunnel are already healthy. Source edits need no container recreation. Avoid `up --force-recreate` across the entire stack for ordinary app changes: restarting Redis changes its server `run_id`, while PostgreSQL retains the previous identity. The development restore guard then blocks app startup with `RedisRestoreQuarantineError`, even when the Redis epoch marker still matches. Adding Redis persistence alone does not preserve the server's `run_id` across a restart.
+
+To stop all services, `docker compose -f compose.local.yml down` retains the PostgreSQL volume, but the next Redis start requires the restore reconciliation below. This also applies after a full-stack recreation or Docker restart that restarts Redis.
+
+### Recover from `RedisRestoreQuarantineError`
+
+Keep the app stopped while inspecting the local stores. The one-shot commands below use the existing local configuration without starting dependencies or the app's workers:
+
+```bash
+docker compose -f compose.local.yml stop app
+docker compose -f compose.local.yml run --rm --no-deps app pnpm redis:restore:inspect
+```
+
+The inspection emits counts only and always reports `safeToResume: false`; it does not authorize resuming. Review active jobs, uncertain records and unresolved job decisions using the [recovery runbook](../operations/account-deletion-recovery.md). Once all app processes are stopped and uncertain outcomes are resolved, run the guarded reconciliation:
+
+```bash
+docker compose -f compose.local.yml run --rm --no-deps app pnpm redis:restore:reconcile --apply --quarantined
+```
+
+The command refuses active jobs, unresolved outcomes, unknown key families and active external work. If it fails, keep the app stopped and review its fixed error code; do not delete jobs or reset the guard marker to force success. After reconciliation succeeds, restart only the app:
+
+```bash
+docker compose -f compose.local.yml up -d --no-deps app
+docker compose -f compose.local.yml logs --tail=100 app
+curl -fsS http://localhost:3000/health
 ```
 
 The next command **deletes the local PostgreSQL volume**. Confirm the project name is `gastto-local` before running it:
