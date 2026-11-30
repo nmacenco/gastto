@@ -3,7 +3,7 @@ import type { FsmState } from '../../../domain/entities/ConversationState';
 import type { ConversationDecision } from '../../../domain/value-objects/conversation-decision';
 
 type Action = ConversationDecision['action'];
-export const POLICY_VERSION = 'semantic-policy-v4';
+export const POLICY_VERSION = 'semantic-policy-v5';
 const guidance: readonly Action[] = ['request_clarification', 'out_of_scope'];
 const expense: readonly Action[] = ['register_expense', 'cancel_current_flow', ...guidance];
 const selection: readonly Action[] = ['select_option', ...guidance];
@@ -12,7 +12,9 @@ const selection: readonly Action[] = ['select_option', ...guidance];
 export const STATE_ACTION_POLICY: Readonly<
   Record<FsmState, Readonly<Record<string, readonly Action[]>>>
 > = {
-  IDLE: { default: ['register_expense', 'undo_last_expense', ...guidance] },
+  IDLE: {
+    default: ['register_expense', 'undo_last_expense', 'request_contextual_help', ...guidance],
+  },
   SETTINGS_MENU: {},
   SETTINGS_OAUTH: {},
   SETTINGS_FILE: {},
@@ -21,7 +23,9 @@ export const STATE_ACTION_POLICY: Readonly<
   SETTINGS_CATEGORIES: {},
   EXPENSE_RECEIVING: { default: expense },
   EXPENSE_CLARIFYING: { default: ['provide_missing_expense_data', ...expense] },
-  EXPENSE_REVIEW: { default: ['correct_expense', 'list_expense_categories', ...expense] },
+  EXPENSE_REVIEW: {
+    default: ['correct_expense', 'list_expense_categories', 'request_contextual_help', ...expense],
+  },
   EXPENSE_CORRECTING: { default: ['cancel_current_flow', ...guidance] },
   EXPENSE_SAVING: {},
   EXPENSE_SAVING_RETRY: { default: ['request_save_retry', 'request_reconfiguration', ...guidance] },

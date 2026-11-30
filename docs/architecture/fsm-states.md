@@ -136,7 +136,7 @@ Save, retry, and undo execution may additionally carry `executionClaim: { claimI
 ## Semantic observation by state
 
 Semantic routing does not add a state or transition. Runtime projection supports
-only the state/substep pairs enumerated by `semantic-policy-v3`; unsupported states,
+only the state/substep pairs enumerated by `semantic-policy-v5`; unsupported states,
 unknown substeps, malformed payloads, expired snapshots, and unresolved financial
 claims produce metadata-only failure/stale observations. Projection allowlists the
 current question, missing amount/currency fields, bounded expense summary, and
@@ -220,3 +220,8 @@ Release measurement does not add an FSM state or transition. Expense eligibility
 All branching based on "what the user said" or "what step we are in" must be expressed as a state transition inside the FSM. If you find yourself writing an `if` in a service that checks `user.status === 'onboarding'` or `if (message.includes('cancelar'))`, that logic belongs inside the FSM transition table, not in the service layer.
 
 The only place where branching on state is allowed is the **FSM engine** (`src/application/services/ConversationFSM.ts` or equivalent). Everywhere else, the code receives a state and executes the action associated with that state, without deciding what the next state should be.
+
+
+## Contextual help eligibility
+
+`request_contextual_help` is allowed only in `IDLE/default` and valid presented `EXPENSE_REVIEW/default` under `semantic-policy-v5`. It starts no additional flow and preserves review data, financial confirmation binding, expiry and pending queue. A non-undo help message consumes any previous-save immediate-undo marker in `IDLE` or `EXPENSE_REVIEW` before its snapshot. This guarded same-state security write increments the conversation row revision once and removes only that marker. One execution context spans admission and dispatch, and an invalidated same-user context cannot be reopened by a nested scope. Other states/substeps remain outside help. See [contextual help](../features/contextual-help.md).

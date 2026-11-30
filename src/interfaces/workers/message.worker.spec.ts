@@ -1,3 +1,13 @@
+import { GetContextualHelp } from '../../application/use-cases/conversation/GetContextualHelp';
+import { GetSpreadsheetSettings } from '../../application/use-cases/spreadsheet/GetSpreadsheetSettings';
+import { ObserveSemanticRouting } from '../../application/services/semantic-router/ObserveSemanticRouting';
+import { ProjectSemanticRouterInput } from '../../application/services/semantic-router/ProjectSemanticRouterInput';
+import { ValidateConversationSnapshot } from '../../application/services/semantic-router/ValidateConversationSnapshot';
+import { Sha256SemanticRoutingPolicy } from '../../application/services/semantic-router/runtime-policy';
+import { CurrentDeterministicRoutingPolicy } from '../../application/services/semantic-router/deterministic-routing';
+import { ClassifyFreeTextExpenseIntent } from '../../application/use-cases/conversation/ClassifyFreeTextExpenseIntent';
+import { buildHelpConversation, buildHelpConfig } from '../../__tests__/factories/contextual-help';
+import { buildProposedRouterResult } from '../../__tests__/factories/semantic-router';
 import { RecoveredExpenseExtractionError } from '../../application/use-cases/expense/RecoverExpenseExtraction';
 import { StaleConversationStateError } from '../../domain/errors/StaleConversationStateError';
 import { ExpenseDateInvalidError } from '../../application/services/ExpenseDateInvalidError';
@@ -443,6 +453,174 @@ describe('processMessageJob', () => {
     mockDispatchOptionSelectionExecute.mockResolvedValue({ status: 'selected', target: 'file' });
     mockSendGuidanceExecute.mockResolvedValue(undefined);
     mockDeterministicRoutingDecide.mockReturnValue({ kind: 'fsm_handler' });
+  });
+
+  describe('contextual help through the existing semantic turn', () => {
+    function helpWorker(review = false, mode: 'off' | 'shadow' | 'enabled' = 'enabled') {
+      const deps = buildMockDeps();
+      const state = { ...buildHelpConversation(review), userId: baseJobData.userId };
+      const config = { ...buildHelpConfig(), userId: baseJobData.userId };
+      mockGetConversationStateExecute.mockResolvedValue(state);
+      mockSpreadsheetConfigFindByUserId.mockResolvedValue(config);
+      const repository = {
+        findByUserId: vi.fn().mockResolvedValue(state),
+      } as unknown as IConversationStateRepository;
+      const snapshotValidator = new ValidateConversationSnapshot(repository);
+      const tokenRepository = { findByUserAndProvider: vi.fn().mockResolvedValue(null) };
+      const settings = new GetSpreadsheetSettings(
+        tokenRepository as never,
+        deps.spreadsheetConfigRepository,
+      );
+      deps.getContextualHelp = new GetContextualHelp({
+        users: deps.userRepo,
+        configs: deps.spreadsheetConfigRepository,
+        settings,
+        snapshotValidator,
+        capabilities: {
+          googleSettings: true,
+          catalogs: true,
+          emailReplacement: true,
+          accountDeletion: false,
+          accessApproval: true,
+        },
+        logger: deps.logger,
+      });
+      const decide = vi
+        .fn()
+        .mockResolvedValue(
+          buildProposedRouterResult({ action: 'request_contextual_help', topic: 'change_sheet' }),
+        );
+      const record = vi.fn();
+      deps.observeSemanticRouting = new ObserveSemanticRouting({
+        policy: new Sha256SemanticRoutingPolicy({
+          stateModes: { IDLE: mode, EXPENSE_REVIEW: mode },
+          cohortPercent: 100,
+          shadowSamplePercent: 100,
+          cohortSeed: 'help-test',
+        }),
+        projector: new ProjectSemanticRouterInput(),
+        router: { decide },
+        snapshotValidator,
+        telemetry: { record },
+      });
+      deps.deterministicRoutingPolicy = new CurrentDeterministicRoutingPolicy(
+        new ClassifyFreeTextExpenseIntent(),
+      );
+      return { deps, state, config, decide, record, tokenRepository };
+    }
+
+    it.each([false, true])(
+      'answers before OAuth with no draft or configuration mutation (review=%s)',
+      async (review) => {
+        const h = helpWorker(review);
+        const before = structuredClone(h.state);
+        h.config.categoriesConfirmedAt = null;
+        h.deps.accessRequests = {
+          findApproved: vi.fn().mockResolvedValue({ id: 'approved' }),
+        } as never;
+        h.deps.requestAccess = { execute: vi.fn() } as never;
+        const getValidAccessToken = vi.fn().mockRejectedValue(new Error('must not call OAuth'));
+        h.deps.oauthAdmission = { getValidAccessToken } as never;
+        await processMessageJob(
+          buildJob({ ...baseJobData, rawMessage: '¿Cómo cambio de hoja?' }),
+          h.deps,
+        );
+        expect(mockSendMessage).toHaveBeenCalledWith(
+          baseJobData.externalId,
+          expect.stringContaining('4. Cambiar hoja'),
+        );
+        expect(getValidAccessToken).not.toHaveBeenCalled();
+        expect(mockInitiateCloudConnectionExecute).not.toHaveBeenCalled();
+        expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+        expect(h.state).toEqual(before);
+        expect(mockRegisterExpenseInterpret).not.toHaveBeenCalled();
+        expect(mockQueuePendingExpenseExecute).not.toHaveBeenCalled();
+        expect(h.decide).toHaveBeenCalledOnce();
+        expect(h.record).toHaveBeenCalledWith(
+          expect.objectContaining({
+            proposedAction: 'request_contextual_help',
+            helpTopic: 'change_sheet',
+            toolDispatched: true,
+            toolResultCode: 'setup_required',
+            deliveryOutcome: 'success',
+          }),
+        );
+      },
+    );
+
+    it('does not invoke help or the provider for an unapproved identity', async () => {
+      const h = helpWorker();
+      h.deps.accessRequests = {
+        findApproved: vi.fn().mockResolvedValue(null),
+        findPending: vi.fn().mockResolvedValue(null),
+      } as never;
+      h.deps.requestAccess = { execute: vi.fn().mockResolvedValue({ status: 'invalid' }) } as never;
+      h.deps.oauthAdmission = { getValidAccessToken: vi.fn() } as never;
+      await processMessageJob(
+        buildJob({ ...baseJobData, rawMessage: '¿Qué puedo configurar?' }),
+        h.deps,
+      );
+      expect(h.decide).not.toHaveBeenCalled();
+      expect(h.tokenRepository.findByUserAndProvider).not.toHaveBeenCalled();
+    });
+
+    it('keeps mixed confirmation/help bounded and does not dispatch either effect', async () => {
+      const h = helpWorker(true);
+      h.decide.mockResolvedValue(
+        buildProposedRouterResult({ action: 'request_clarification', reason: 'mixed_intents' }),
+      );
+      await processMessageJob(
+        buildJob({ ...baseJobData, rawMessage: 'Sí, pero ¿cómo cambio de hoja?' }),
+        h.deps,
+      );
+      expect(h.tokenRepository.findByUserAndProvider).not.toHaveBeenCalled();
+      expect(mockResolveExpenseSummaryActionExecute).not.toHaveBeenCalled();
+      expect(mockRegisterExpenseInterpret).not.toHaveBeenCalled();
+      expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+      expect(h.decide).toHaveBeenCalledOnce();
+    });
+
+    it('does not rerun a failed help response', async () => {
+      const h = helpWorker(true);
+      mockSendMessage.mockResolvedValueOnce({ status: 'failure', errorCode: 'NETWORK' });
+      await processMessageJob(
+        buildJob({ ...baseJobData, rawMessage: '¿Cómo cambio de hoja?' }),
+        h.deps,
+      );
+      expect(h.decide).toHaveBeenCalledOnce();
+      expect(mockSendMessage).toHaveBeenCalledOnce();
+      expect(h.record).toHaveBeenCalledWith(
+        expect.objectContaining({ deliveryOutcome: 'failure' }),
+      );
+      expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+    });
+
+    it('retains exact settings and confirmation command bypasses', async () => {
+      const h = helpWorker(true);
+      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), h.deps);
+      expect(h.decide).not.toHaveBeenCalled();
+      expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalled();
+      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'configuración' }), h.deps);
+      expect(h.decide).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        baseJobData.externalId,
+        settingsCopies.finishExpense(),
+      );
+    });
+
+    it.each(['off', 'shadow'] as const)(
+      'keeps %s on the existing deterministic route without help reads',
+      async (mode) => {
+        const h = helpWorker(true, mode);
+        await processMessageJob(
+          buildJob({ ...baseJobData, rawMessage: '¿Cómo cambio de hoja?' }),
+          h.deps,
+        );
+        expect(h.tokenRepository.findByUserAndProvider).not.toHaveBeenCalled();
+        expect(h.decide).toHaveBeenCalledTimes(mode === 'shadow' ? 1 : 0);
+        expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledOnce();
+      },
+    );
   });
 
   describe('access admission', () => {
@@ -1744,6 +1922,8 @@ describe('processMessageJob', () => {
         userId: 'user-123',
         targetState: 'IDLE',
         payload: null,
+        expiresAt: null,
+        expected: { currentState: 'IDLE', revision: '0', expiry: 'unexpired' },
       });
       expect(mockRegisterExpenseInterpret).toHaveBeenCalled();
     });
@@ -1760,6 +1940,8 @@ describe('processMessageJob', () => {
         userId: 'user-123',
         targetState: 'IDLE',
         payload: null,
+        expiresAt: null,
+        expected: { currentState: 'IDLE', revision: '0', expiry: 'unexpired' },
       });
       expect(mockCancelExpenseRegistrationExecute).toHaveBeenCalled();
     });
@@ -2272,6 +2454,40 @@ describe('processMessageJob', () => {
       expect(mockQueuePendingExpenseExecute).not.toHaveBeenCalled();
       expect(String(mockSendMessage.mock.calls[0]?.[1])).toContain('Monto: 25 ARS');
     });
+
+    it.each([1, 2] as const)(
+      'acknowledges semantic admission with %s waiting expenses without replacing the review',
+      async (pendingCount) => {
+        const deps = buildMockDeps();
+        const conversationState = buildConversationState({
+          currentState: 'EXPENSE_REVIEW',
+          statePayload: buildReviewStatePayload(),
+        });
+        mockGetConversationStateExecute.mockResolvedValue(conversationState);
+        mockObserveSemanticRoutingExecute.mockResolvedValue({
+          status: 'expense_action',
+          decision: { action: 'register_expense' },
+          expected: { revision: '0', currentState: 'EXPENSE_REVIEW', expiry: 'unexpired' },
+        });
+        mockDispatchExpenseSemanticActionExecute.mockResolvedValue({
+          status: 'expense_queued',
+          pendingCount,
+        });
+
+        await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'Taxi 20 euros TC' }), deps);
+
+        expect(mockSendMessage).toHaveBeenCalledExactlyOnceWith(
+          '123456789',
+          expenseCopies.expenseQueued(pendingCount),
+        );
+        expect(mockDispatchExpenseSemanticActionExecute.mock.invocationCallOrder[0]).toBeLessThan(
+          mockSendMessage.mock.invocationCallOrder[0]!,
+        );
+        expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+        expect(mockResolveExpenseReviewReplyExecute).not.toHaveBeenCalled();
+        expect(mockResolveExpenseSummaryActionExecute).not.toHaveBeenCalled();
+      },
+    );
 
     it('reports semantic review queue overflow without changing the active review', async () => {
       const deps = buildMockDeps();
@@ -3210,6 +3426,10 @@ describe('processMessageJob', () => {
       );
       expect(mockQueuePendingExpenseExecute).not.toHaveBeenCalled();
       expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledExactlyOnceWith(
+        '123456789',
+        expenseCopies.expenseQueued(1),
+      );
     });
 
     it('reports a full queue without changing the active review', async () => {
@@ -3932,7 +4152,10 @@ describe('processMessageJob', () => {
         channel: 'telegram',
       });
       expect(mockTransitionStateExecute).not.toHaveBeenCalled();
-      expect(mockSendMessage).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledExactlyOnceWith(
+        '123456789',
+        expenseCopies.expenseQueued(1),
+      );
     });
 
     it('sends the cycle-limit copy and does not present another summary', async () => {

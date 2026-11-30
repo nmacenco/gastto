@@ -2,7 +2,10 @@
 import type { FsmState } from '../entities/ConversationState';
 import type { ConversationDecision } from '../value-objects/conversation-decision';
 
+import type { ContextualHelpTopic } from '../value-objects/contextual-help';
+
 export interface SemanticRouterContext {
+  readonly help?: { readonly topics: readonly ContextualHelpTopic[] } | null | undefined;
   readonly pendingQuestion: string | null;
   readonly missingFields: readonly string[];
   readonly expense: {

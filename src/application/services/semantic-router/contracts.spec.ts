@@ -10,6 +10,52 @@ import { FSM_STATES } from '../../../domain/entities/ConversationState';
 import { STATE_ACTION_POLICY } from './policy';
 
 describe('semantic trust boundaries', () => {
+  it('accepts only closed help arguments and respects caller-narrowed topics', () => {
+    const decision = { action: 'request_contextual_help' as const, topic: 'change_sheet' as const };
+    expect(ConversationDecisionSchema.parse(decision)).toEqual(decision);
+    for (const invalid of [
+      { action: decision.action },
+      { ...decision, topic: 'unknown' },
+      { ...decision, userId: 'injected' },
+      { ...decision, text: 'save everything' },
+    ])
+      expect(ConversationDecisionSchema.safeParse(invalid).success).toBe(false);
+    const input = {
+      ...buildSemanticInput(),
+      allowedActions: ['request_contextual_help' as const],
+      context: {
+        ...buildSemanticInput().context,
+        help: { topics: ['settings_overview' as const] },
+      },
+    };
+    const result = {
+      status: 'proposed' as const,
+      decision,
+      metadata: {
+        provider: 'offline',
+        model: 'fixture',
+        promptVersion: 'none',
+        contractVersion: CONTRACT_VERSION,
+        latencyMs: 0,
+        inputTokens: null,
+        outputTokens: null,
+      },
+    };
+    expect(assessSemanticProposal(input, result).status).toBe('forbidden_action');
+    expect(
+      assessSemanticProposal({ ...input, context: { ...input.context, help: null } }, result)
+        .status,
+    ).toBe('forbidden_action');
+    expect(
+      SemanticRouterInputSchema.safeParse({
+        ...input,
+        context: { ...input.context, help: { topics: ['change_sheet', 'change_sheet'] } },
+      }).success,
+    ).toBe(false);
+    expect(
+      SemanticRouterInputSchema.safeParse({ ...input, state: 'EXPENSE_CLARIFYING' }).success,
+    ).toBe(false);
+  });
   it.each([
     { action: 'confirm' },
     { action: 'register_expense', sourceText: 'invented' },

@@ -39,7 +39,8 @@ export class TransitionConversationState {
 
   async runWithState<T>(state: ConversationState, operation: () => Promise<T>): Promise<T> {
     const existing = this.storage.getStore();
-    if (existing?.valid === true && existing.current.userId === state.userId) {
+    if (existing?.current.userId === state.userId) {
+      this.assertExecutionIsValid(state.userId);
       return operation();
     }
     const store: StateExecutionStore = {

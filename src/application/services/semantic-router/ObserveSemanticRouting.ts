@@ -1,3 +1,8 @@
+import type {
+  ContextualHelpRequest,
+  ContextualHelpResult,
+  ContextualHelpTopic,
+} from '../../../domain/value-objects/contextual-help';
 // LAYER: Application. Resolves one constrained semantic turn without business-effect ports.
 import { z } from 'zod';
 import {
@@ -66,6 +71,11 @@ export type SemanticFallbackReason =
   | 'shadow_only';
 
 export type SemanticRoutingTurnOutcome =
+  | {
+      readonly status: 'help_action';
+      readonly decision: ContextualHelpRequest;
+      readonly expected: ConversationStatePrecondition;
+    }
   | { readonly status: 'deterministic'; readonly reason: SemanticFallbackReason }
   | {
       readonly status: 'expense_action';
@@ -92,7 +102,8 @@ export type SemanticRoutingTurnOutcome =
         | 'ambiguous_reference'
         | 'not_found'
         | 'stale_context'
-        | 'unsupported_action';
+        | 'unsupported_action'
+        | 'router_failure';
     };
 
 export interface ResolveSemanticRoutingTurn {
@@ -107,6 +118,9 @@ export interface ResolveSemanticRoutingTurn {
 
 export interface SemanticRoutingObservation {
   readonly event: 'semantic_router_observation';
+  readonly helpTopic?: ContextualHelpTopic | undefined;
+  readonly helpContentVersion?: string | undefined;
+  readonly deliveryOutcome?: 'success' | 'failure' | undefined;
   readonly toolDispatched?: boolean | undefined;
   readonly toolResultCode?: string | undefined;
   readonly mode: SemanticRoutingMode;
@@ -132,10 +146,18 @@ export interface SemanticRoutingObservation {
 export const SemanticRoutingObservationSchema = z
   .object({
     event: z.literal('semantic_router_observation'),
+    helpTopic: z.enum(['change_sheet', 'settings_overview']).optional(),
+    helpContentVersion: z
+      .string()
+      .regex(/^[a-zA-Z0-9._-]{1,80}$/)
+      .optional(),
+    deliveryOutcome: z.enum(['success', 'failure']).optional(),
     toolDispatched: z.boolean().optional(),
     toolResultCode: z
       .enum([
         'available',
+        'setup_required',
+        'unsupported_topic',
         'empty',
         'missing_configuration',
         'unavailable',
@@ -143,6 +165,8 @@ export const SemanticRoutingObservationSchema = z
         'invalid_state_context',
         'unsupported_action',
         'dispatch_failed',
+        'oauth_rejected',
+        'lease_lost',
       ])
       .optional(),
     mode: z.enum(['off', 'shadow', 'enabled']),
@@ -209,12 +233,52 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
   private readonly pendingDispatchObservations = new WeakMap<
     Extract<
       SemanticRoutingTurnOutcome,
-      { status: 'expense_action' | 'option_selection' | 'control_action' }
+      { status: 'expense_action' | 'option_selection' | 'control_action' | 'help_action' }
     >,
     SemanticRoutingObservation
   >();
 
   constructor(private readonly deps: ObserveSemanticRoutingDeps) {}
+
+  recordAdmissionRejected(
+    turn: SemanticRoutingTurnOutcome | undefined,
+    reason: 'oauth_rejected' | 'lease_lost' | 'stale_context',
+  ): void {
+    if (!turn || !('expected' in turn)) return;
+    const observation = this.pendingDispatchObservations.get(turn);
+    if (!observation) return;
+    this.pendingDispatchObservations.delete(turn);
+    this.record({
+      ...observation,
+      policyOutcome: 'dispatch_rejected',
+      toolDispatched: false,
+      toolResultCode: reason,
+    });
+  }
+
+  recordHelpDispatch(
+    turn: Extract<SemanticRoutingTurnOutcome, { status: 'help_action' }>,
+    result: ContextualHelpResult,
+    deliveryOutcome: 'success' | 'failure',
+  ): void {
+    const observation = this.pendingDispatchObservations.get(turn);
+    if (!observation) return;
+    this.pendingDispatchObservations.delete(turn);
+    this.record({
+      ...observation,
+      helpTopic: turn.decision.topic,
+      ...('guidance' in result ? { helpContentVersion: result.guidance.contentVersion } : {}),
+      toolDispatched: true,
+      toolResultCode: result.code,
+      deliveryOutcome,
+      policyOutcome:
+        result.code === 'available' || result.code === 'setup_required'
+          ? 'allowed_enabled'
+          : result.code === 'unavailable'
+            ? 'dispatch_failed'
+            : 'dispatch_rejected',
+    });
+  }
 
   recordExpenseDispatch(
     turn: Extract<SemanticRoutingTurnOutcome, { status: 'expense_action' }>,
@@ -255,7 +319,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
   private recordDispatch(
     turn: Extract<
       SemanticRoutingTurnOutcome,
-      { status: 'expense_action' | 'option_selection' | 'control_action' }
+      { status: 'expense_action' | 'option_selection' | 'control_action' | 'help_action' }
     >,
     outcome: {
       readonly status: string;
@@ -411,7 +475,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         errorCode: 'PROVIDER_ERROR',
       });
       return resolution.mode === 'enabled'
-        ? { status: 'clarification', reason: 'unsupported_action' }
+        ? { status: 'clarification', reason: 'router_failure' }
         : { status: 'deterministic', reason: 'shadow_only' };
     }
     const parsedResult = SemanticRouterResultSchema.safeParse(result);
@@ -424,7 +488,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         errorCode: 'INVALID_OUTPUT',
       });
       return resolution.mode === 'enabled'
-        ? { status: 'clarification', reason: 'unsupported_action' }
+        ? { status: 'clarification', reason: 'router_failure' }
         : { status: 'deterministic', reason: 'shadow_only' };
     }
     result = parsedResult.data;
@@ -457,7 +521,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         errorCode: assessment.code,
       });
       return resolution.mode === 'enabled'
-        ? { status: 'clarification', reason: 'unsupported_action' }
+        ? { status: 'clarification', reason: 'router_failure' }
         : { status: 'deterministic', reason: 'shadow_only' };
     }
 
@@ -467,6 +531,9 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         ...metadata,
         mode: 'shadow',
         proposedAction: assessment.decision.action,
+        ...(assessment.decision.action === 'request_contextual_help'
+          ? { helpTopic: assessment.decision.topic }
+          : {}),
         policyOutcome: assessment.status === 'allowed' ? 'allowed_shadow' : 'forbidden_action',
       });
       return { status: 'deterministic', reason: 'shadow_only' };
@@ -478,6 +545,9 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         ...metadata,
         mode: 'enabled',
         proposedAction: assessment.decision.action,
+        ...(assessment.decision.action === 'request_contextual_help'
+          ? { helpTopic: assessment.decision.topic }
+          : {}),
         policyOutcome: 'forbidden_action',
         errorCode: null,
       });
@@ -516,8 +586,17 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       ...metadata,
       mode: 'enabled',
       proposedAction: assessment.decision.action,
+      ...(assessment.decision.action === 'request_contextual_help'
+        ? { helpTopic: assessment.decision.topic }
+        : {}),
       policyOutcome: 'allowed_enabled',
     };
+
+    if (assessment.decision.action === 'request_contextual_help') {
+      const turn = { status: 'help_action', decision: assessment.decision, expected } as const;
+      this.pendingDispatchObservations.set(turn, observation);
+      return turn;
+    }
 
     if (isOptionSelectionSemanticDecision(assessment.decision)) {
       const snapshot = projectOptionSelectionSnapshot(input.conversationState);

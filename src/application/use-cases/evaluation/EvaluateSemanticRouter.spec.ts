@@ -43,6 +43,12 @@ describe('offline semantic evaluation', () => {
   it('compares reference and clarification reason, not just action', () => {
     expect(
       decisionsEqual(
+        { action: 'request_contextual_help', topic: 'change_sheet' },
+        { action: 'request_contextual_help', topic: 'settings_overview' },
+      ),
+    ).toBe(false);
+    expect(
+      decisionsEqual(
         { action: 'select_option', userReference: '1' },
         { action: 'select_option', userReference: '2' },
       ),

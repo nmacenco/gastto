@@ -98,6 +98,14 @@ describe('expenseCopies', () => {
   });
 
   describe('pending expense queue copies', () => {
+    it('acknowledges admission with the actual waiting count and current-expense guidance', () => {
+      expect(expenseCopies.expenseQueued(1)).toBe(
+        'Agregué el gasto a la cola. Tenés 1 gasto en espera.\n\nPrimero terminá o cancelá el gasto actual. Después seguimos con el siguiente.',
+      );
+      expect(expenseCopies.expenseQueued(2)).toContain('Tenés 2 gastos en espera.');
+      expect(expenseCopies.expenseQueued(1)).not.toContain('Gasto guardado');
+    });
+
     it('returns the queue-full instruction in Spanish', () => {
       const copy = expenseCopies.expenseQueueFull();
 

@@ -4,6 +4,10 @@ One architectural or process decision = one file. Format: `ADR-NNN-kebab-case-ti
 
 ## Index
 
+Accepted on 2026-11-30: [Bound Groq Semantic Reasoning Within the Configured Completion Budget](./2026-11-30-bound-groq-semantic-reasoning.md), covering the model-specific protocol profile, explicit local trial cap, generation-error separation and preserved review/queue on failure.
+
+Accepted on 2026-11-29: [Answer Contextual Help Through Reviewed Application Content](./2026-11-29-documentation-backed-contextual-help.md), covering closed topics, read-only guidance and informational admission before OAuth, with the 2026-11-30 lease, undo-grant, cancellation and reconnection safety follow-up.
+
 | ADR                                                                     | Title                                                                    | Status   |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------- |
 | [ADR-001](./ADR-001-modular-monolith.md)                                | Adopt Modular Monolith Topology                                          | Accepted |

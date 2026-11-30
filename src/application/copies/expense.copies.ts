@@ -40,6 +40,12 @@ export const expenseGuidanceBlocks = {
       'Escribí la corrección en lenguaje natural.\n\nPor ejemplo:\n• "no, fueron 15"\n• "ponlo en transporte"\n• "es comida, subcategoría restaurante"\n• "la subcategoría es supermercado"\n• "lo pagué con Visa" o "sin medio de pago"\n• "fue ayer"\n• "no, fueron 15 y es transporte" (varios campos en un solo mensaje).',
     exit: CANCEL_EXIT_HINT,
   }),
+  interpretationUnavailableReview: (): MessageBlocks => ({
+    explanation:
+      'No pude interpretar este mensaje. El gasto en revisión no cambió y este mensaje no se agregó a la cola.',
+    action: 'Volvé a enviar tu consulta, corrección o nuevo gasto.',
+    exit: CANCEL_EXIT_HINT,
+  }),
   ambiguousReview: (): MessageBlocks => ({
     action: '¿Confirmamos el registro tal como está o lo corregimos?',
     exit: CANCEL_EXIT_HINT,
@@ -139,6 +145,11 @@ export const expenseCopies = {
       explanation: 'Ya tenés 3 gastos en curso.',
       action: 'Confirmá o cancelá el actual antes de agregar otro.',
     }),
+  expenseQueued: (pendingCount: 1 | 2) =>
+    composeMessage({
+      explanation: `Agregué el gasto a la cola. Tenés ${pendingCount} gasto${pendingCount === 1 ? '' : 's'} en espera.`,
+      action: 'Primero terminá o cancelá el gasto actual. Después seguimos con el siguiente.',
+    }),
   expenseQueueNotice: (pendingCount: 1 | 2) =>
     `Tenés ${pendingCount} gasto${pendingCount === 1 ? '' : 's'} pendiente${pendingCount === 1 ? '' : 's'}. Vamos con el siguiente:`,
   expenseQueueNonFinancialReminder: (pendingCount: number) =>
@@ -193,7 +204,8 @@ export const expenseCopies = {
       | 'correction_not_interpretable'
       | 'invalid_subcategory'
       | 'correction_cycle_limit'
-      | 'dispatch_failed',
+      | 'dispatch_failed'
+      | 'router_failure',
   ) =>
     reason === 'ambiguous_intent' || reason === 'mixed_intents'
       ? composeMessage({

@@ -116,7 +116,10 @@ export const DatasetProvenanceSchema = z
     splitVersion: identifierSchema,
     normalizationVersion: z.literal('nfkc-case-whitespace-v1'),
     source: z.literal('synthetic-and-user-supplied-regression'),
-    labelMethod: z.literal('author-reviewed-without-candidate-predictions'),
+    labelMethod: z.enum([
+      'author-reviewed-without-candidate-predictions',
+      'author-reviewed-with-observed-development-regressions',
+    ]),
     independentHumanReview: z.literal('pending'),
     heldOutStatus: z.literal('frozen-before-candidate-evaluation'),
     frozenOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),

@@ -41,7 +41,8 @@ export class AdvancePendingExpense {
     if (!queuedExpense) return { status: 'empty' };
 
     const remainingCount = await this.deps.expenseQueueRepository.countByUserId(input.userId);
-    const pendingCount = (remainingCount + 1) as 1 | 2;
+    // The next expense is still in the queue until its review is presented.
+    const pendingCount = remainingCount as 1 | 2;
     await this.deps.messagingPort.sendMessage(
       input.chatId,
       input.reason === 'expired'

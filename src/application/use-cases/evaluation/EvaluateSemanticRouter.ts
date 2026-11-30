@@ -91,6 +91,8 @@ export interface CaseResult {
 }
 export function decisionsEqual(a: ConversationDecision, b: ConversationDecision): boolean {
   if (a.action !== b.action) return false;
+  if (a.action === 'request_contextual_help')
+    return b.action === 'request_contextual_help' && a.topic === b.topic;
   if (a.action === 'select_option')
     return b.action === 'select_option' && a.userReference === b.userReference;
   if (a.action === 'request_clarification')

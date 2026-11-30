@@ -1,3 +1,5 @@
+import { GetContextualHelp } from '../application/use-cases/conversation/GetContextualHelp';
+import { GetSpreadsheetSettings } from '../application/use-cases/spreadsheet/GetSpreadsheetSettings';
 // LAYER: Bootstrap
 // Wires repositories, use cases, queues and optional feature bundles.
 
@@ -897,6 +899,20 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
       spreadsheetPortFactory,
     }),
   });
+  const getContextualHelp = new GetContextualHelp({
+    users: userRepo,
+    configs: spreadsheetConfigRepo,
+    settings: new GetSpreadsheetSettings(tokenRepo, spreadsheetConfigRepo),
+    snapshotValidator: semanticSnapshotValidator,
+    capabilities: {
+      googleSettings: googleOAuth !== null,
+      catalogs: true,
+      emailReplacement: env.ACCESS_APPROVAL_ENABLED,
+      accountDeletion: env.NODE_ENV !== 'production' || env.ACCOUNT_DELETION_ENABLED === 'true',
+      accessApproval: env.ACCESS_APPROVAL_ENABLED,
+    },
+    logger: infra.rootLogger,
+  });
   const expenseSummaryPresenterFactory = (messaging: MessagingOutputPort, chatId: string) =>
     new TelegramExpenseSummaryPresenter(messaging, telegram!.adapter, chatId);
   const advancePendingExpense = new AdvancePendingExpense({
@@ -988,6 +1004,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     deterministicRoutingPolicy,
     semanticRouter,
     observeSemanticRouting,
+    getContextualHelp,
     dispatchExpenseSemanticAction,
     dispatchControlSemanticAction,
     dispatchOptionSelection,

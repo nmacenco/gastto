@@ -6,14 +6,17 @@ import type {
   SemanticRouterResult,
 } from '../../../domain/ports/SemanticRouterPort';
 import type { ConversationDecision } from '../../../domain/value-objects/conversation-decision';
+import { CONTEXTUAL_HELP_TOPICS } from '../../../domain/value-objects/contextual-help';
 import { allowedActionsFor } from './policy';
 
-export const CONTRACT_VERSION = 'semantic-contract-v3';
+export const CONTRACT_VERSION = 'semantic-contract-v4';
+export const helpTopicSchema = z.enum(CONTEXTUAL_HELP_TOPICS);
 export const actionSchema = z.enum([
   'register_expense',
   'cancel_current_flow',
   'correct_expense',
   'list_expense_categories',
+  'request_contextual_help',
   'provide_missing_expense_data',
   'undo_last_expense',
   'select_option',
@@ -27,6 +30,7 @@ export const ConversationDecisionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('cancel_current_flow') }).strict(),
   z.object({ action: z.literal('correct_expense') }).strict(),
   z.object({ action: z.literal('list_expense_categories') }).strict(),
+  z.object({ action: z.literal('request_contextual_help'), topic: helpTopicSchema }).strict(),
   z.object({ action: z.literal('provide_missing_expense_data') }).strict(),
   z.object({ action: z.literal('undo_last_expense') }).strict(),
   z.object({ action: z.literal('request_save_retry') }).strict(),
@@ -70,6 +74,11 @@ export const SemanticRouterInputSchema = z
     allowedActions: z.array(actionSchema).min(1).max(10),
     context: z
       .object({
+        help: z
+          .object({ topics: z.array(helpTopicSchema).min(1).max(2) })
+          .strict()
+          .nullable()
+          .optional(),
         pendingQuestion: z.string().min(1).max(1000).nullable(),
         missingFields: z.array(z.enum(['monto', 'moneda'])).max(2),
         expense: z
@@ -108,6 +117,16 @@ export const SemanticRouterInputSchema = z
     ) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Duplicate values' });
     }
+    if (
+      input.context.help &&
+      (!input.allowedActions.includes('request_contextual_help') ||
+        new Set(input.context.help.topics).size !== input.context.help.topics.length)
+    )
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['context', 'help'],
+        message: 'Unsupported or duplicate help topics',
+      });
     if (JSON.stringify(input).length > 20000)
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Input too large' });
   }) satisfies z.ZodType<SemanticRouterInput>;
@@ -160,9 +179,12 @@ export function assessSemanticProposal(
   if (!parsed.success) return { status: 'router_failure', code: 'INVALID_OUTPUT' };
   if (parsed.data.status === 'failed') return { status: 'router_failure', code: parsed.data.code };
   return {
-    status: input.allowedActions.includes(parsed.data.decision.action)
-      ? 'allowed'
-      : 'forbidden_action',
+    status:
+      input.allowedActions.includes(parsed.data.decision.action) &&
+      (parsed.data.decision.action !== 'request_contextual_help' ||
+        input.context.help?.topics.includes(parsed.data.decision.topic) === true)
+        ? 'allowed'
+        : 'forbidden_action',
     decision: parsed.data.decision,
   };
 }

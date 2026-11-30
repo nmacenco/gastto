@@ -156,8 +156,8 @@ describe('expanded corpus CLI evidence', () => {
     'evals/semantic-router/corpus-responses.json',
   ];
   it.each([
-    ['development', 240],
-    ['held_out', 53],
+    ['development', 263],
+    ['held_out', 59],
   ])('replays %s with versions, coverage and no financial text', async (split, count) => {
     const emit = vi.fn<(text: string) => void>();
     expect(
@@ -197,10 +197,10 @@ describe('expanded corpus CLI evidence', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     expect((JSON.parse(emit.mock.calls[0]![0]) as EvaluationReport).selection).toEqual({
       split: 'development',
-      available: 240,
-      excludedProtocol: 134,
+      available: 263,
+      excludedProtocol: 145,
       excludedDeterministic: 4,
-      omittedByLimit: 101,
+      omittedByLimit: 113,
     });
   });
   it('refuses existing live output before invoking the SDK', async () => {

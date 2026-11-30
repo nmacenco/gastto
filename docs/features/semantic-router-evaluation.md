@@ -242,3 +242,11 @@ paired denominators, partial provider failures, missing usage and uncertainty;
 `corpus.spec.ts` verifies matrix/split contracts and the exact bank input;
 `semanticCorpusManifest.spec.ts` pins provenance artifacts. CLI tests run both
 splits, verify exclusion-before-budget, and prevent calls when output already exists.
+
+
+## Contextual-help contract update
+
+The active boundary is `semantic-contract-v4` / `semantic-policy-v5`, runtime prompt `semantic-router-v7` and isolated evaluator prompt `semantic-openai-v6`. Corpus `semantic-corpus-v9` / `semantic-labels-v9` contains 263 development and 59 held-out cases. It adds a closed help proposal column across eleven protocol scopes and 16 Spanish language examples; comparisons include the requested help topic. Fixtures establish protocol agreement, not live model accuracy. Independent human label review and live help trials remain pending. Earlier counts and release reports above are historical evidence. See [contextual help](./contextual-help.md) for implementation and promotion gates.
+
+
+The v9 follow-up appends two user-reported development regressions (`El importe era 12 euros`, `Taxi 20 euros TC`) and records `author-reviewed-with-observed-development-regressions` provenance. Diagnosis and prompt adjustment already observed candidate predictions for those messages; they are not held-out accuracy evidence. Existing held-out cases and historical reports remain unchanged. Small synthetic real-Groq proposal probes are recorded in the implementation plan; they are neither a scored benchmark nor a completed chat/save validation.

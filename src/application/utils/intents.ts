@@ -100,14 +100,18 @@ export function isOnboardingConfirmIntent(rawMessage: string): boolean {
 }
 
 export function isCancelIntent(rawMessage: string): boolean {
-  const normalized = rawMessage.toLowerCase().trim();
-  return (
-    normalized === 'no' ||
-    normalized.startsWith('no quiero') ||
-    normalized.startsWith('no registres') ||
-    normalized.startsWith('do not register') ||
-    CANCEL_WORDS.some((w) => normalized === w || normalized.startsWith(w + ' '))
-  );
+  const normalized = normalizeConfirmationIntent(rawMessage);
+  // Whole-message authority only. A prefix such as "Para cambiar de hoja..."
+  // or a command mixed with another request is not cancellation consent.
+  return [
+    ...CANCEL_WORDS,
+    'no',
+    'no quiero',
+    'no registres',
+    'do not register',
+    'cancel it',
+    'cancelar todo',
+  ].includes(normalized);
 }
 
 export function isExplicitCancelCommand(rawMessage: string): boolean {

@@ -119,7 +119,13 @@ export function createConfiguredSemanticRouter(
       // Groq's compatible API does not accept OpenAI's storage option.
       if (config.provider === 'groq') {
         const { store: _store, ...request } = body;
-        return client.chat.completions.create(request, options);
+        const gptOss = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'].includes(config.model);
+        // GPT-OSS spends completion tokens on reasoning as well as the small JSON
+        // decision. Bound reasoning without overriding the configured token cap.
+        return client.chat.completions.create(
+          { ...request, ...(gptOss ? { reasoning_effort: 'low' as const } : {}) },
+          options,
+        );
       }
       return client.chat.completions.create(body, options);
     };
@@ -129,6 +135,6 @@ export function createConfiguredSemanticRouter(
     { model: config.model, ...limits },
     config.provider,
     undefined,
-    'semantic-router-v5',
+    'semantic-router-v7',
   );
 }

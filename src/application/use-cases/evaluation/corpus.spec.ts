@@ -8,8 +8,8 @@ import { caseKind } from './EvaluateSemanticRouter';
 describe('frozen evaluation corpus contracts', () => {
   it('covers each eligible scope and all allowed/forbidden action pairs with explicit protocol stimuli', () => {
     const data = EvaluationDatasetSchema.parse(corpus);
-    expect(data.cases).toHaveLength(293);
-    expect(data.cases.filter((c) => c.split === 'held_out')).toHaveLength(53);
+    expect(data.cases).toHaveLength(322);
+    expect(data.cases.filter((c) => c.split === 'held_out')).toHaveLength(59);
     for (const [state, steps] of Object.entries(STATE_ACTION_POLICY)) {
       for (const [step, allowed] of Object.entries(steps)) {
         const scope = data.cases.filter(
@@ -28,6 +28,14 @@ describe('frozen evaluation corpus contracts', () => {
     }
     expect(data.provenance?.independentHumanReview).toBe('pending');
     expect(data.provenance?.heldOutStatus).toBe('frozen-before-candidate-evaluation');
+    expect(data.provenance?.labelMethod).toBe(
+      'author-reviewed-with-observed-development-regressions',
+    );
+    expect(
+      data.cases
+        .filter((c) => c.tags.includes('user-reported'))
+        .every((c) => c.split === 'development'),
+    ).toBe(true);
   });
   it('rejects family leakage, normalized-message leakage, missing families and inverted forbidden labels', () => {
     const fresh = () => EvaluationDatasetSchema.parse(corpus);
@@ -126,7 +134,7 @@ describe('frozen evaluation corpus contracts', () => {
   it('covers control language, safety families and the correcting-state protocol matrix', () => {
     const data = EvaluationDatasetSchema.parse(corpus);
     const control = data.cases.filter((c) => c.tags.includes('phase6'));
-    expect(control).toHaveLength(41);
+    expect(control).toHaveLength(42);
     for (const split of ['development', 'held_out'] as const) {
       const language = control.filter((c) => c.split === split && !c.tags.includes('protocol'));
       for (const tag of [

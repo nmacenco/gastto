@@ -1,3 +1,9 @@
+import { UndoLastExpenseUseCase } from '../../src/application/use-cases/expense/UndoLastExpense';
+import { StartSettingsReauthorization } from '../../src/application/use-cases/spreadsheet/StartSettingsReauthorization';
+import { SpreadsheetError } from '../../src/domain/errors/SpreadsheetError';
+import { GetContextualHelp } from '../../src/application/use-cases/conversation/GetContextualHelp';
+import { GetSpreadsheetSettings } from '../../src/application/use-cases/spreadsheet/GetSpreadsheetSettings';
+import { DrizzleOAuthTokenRepository } from '../../src/infrastructure/db/repositories/DrizzleOAuthTokenRepository';
 import { DrizzleUserCategoryRepository } from '../../src/infrastructure/db/repositories/DrizzleUserCategoryRepository';
 import { DrizzleCategoryVocabularyRepository } from '../../src/infrastructure/db/repositories/DrizzleCategoryVocabularyRepository';
 import { DrizzleCategoryKeywordVocabularyRepository } from '../../src/infrastructure/db/repositories/DrizzleCategoryKeywordVocabularyRepository';
@@ -97,8 +103,8 @@ const REPORTED_RECEIPT =
 const ROUTER_METADATA = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v4',
-  contractVersion: 'semantic-contract-v3' as const,
+  promptVersion: 'semantic-openai-v6',
+  contractVersion: 'semantic-contract-v4' as const,
   latencyMs: 11,
   inputTokens: 18,
   outputTokens: 4,
@@ -159,7 +165,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     ]);
   });
 
-  async function buildHarness(initialMode: SemanticRoutingMode = 'enabled') {
+  async function buildHarness(initialMode: SemanticRoutingMode = 'enabled', accessApproval = true) {
     const user = await createUser(db, { defaultCurrency: 'EUR' });
     await createMessagingIdentity(db, { userId: user.userId, externalId: EXTERNAL_ID });
     await createConversationState(db, { userId: user.userId });
@@ -211,8 +217,11 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     const extractExpense = vi.fn(async (rawMessage: string) => extractedFor(rawMessage));
     const interpretCorrection = vi.fn(async (rawMessage: string) => ({
       intent: 'correction' as const,
-      changedFields: rawMessage.includes('25') ? (['monto'] as const) : ([] as const),
-      monto: rawMessage.includes('25') ? 25 : null,
+      changedFields:
+        rawMessage.includes('25') || rawMessage.includes('12')
+          ? (['monto'] as const)
+          : ([] as const),
+      monto: rawMessage.includes('25') ? 25 : rawMessage.includes('12') ? 12 : null,
       moneda: null,
       categoriaRaw: null,
       subcategoriaRaw: null,
@@ -346,6 +355,23 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       classifyFreeTextExpenseIntent: classifier,
       deterministicRoutingPolicy: new CurrentDeterministicRoutingPolicy(classifier),
       observeSemanticRouting,
+      getContextualHelp: new GetContextualHelp({
+        users: userRepo,
+        configs: spreadsheetConfigRepo,
+        settings: new GetSpreadsheetSettings(
+          new DrizzleOAuthTokenRepository(db),
+          spreadsheetConfigRepo,
+        ),
+        snapshotValidator,
+        capabilities: {
+          googleSettings: true,
+          catalogs: true,
+          emailReplacement: false,
+          accountDeletion: false,
+          accessApproval,
+        },
+        logger: { error: errors },
+      }),
       dispatchExpenseSemanticAction,
       completeExpenseClarification: completeClarification,
       sendGuidance: new SendExpenseGuidance(messaging),
@@ -356,6 +382,22 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       cancelConversationFlow: { execute: vi.fn() },
       spreadsheetConfigRepository: spreadsheetConfigRepo,
       resolveExpenseReviewReply,
+      undoLastExpense: new UndoLastExpenseUseCase(
+        spreadsheetPortFactory,
+        expenseRepo,
+        spreadsheetConfigRepo,
+        operationLogRepo,
+        {
+          getValidAccessToken: vi.fn().mockResolvedValue({
+            accessToken: 'integration-token',
+            expiresAt: new Date('2099-01-01'),
+            refreshed: false,
+          }),
+          forceRefreshAccessToken: vi.fn(),
+        },
+        transitionState,
+        { error: errors } as never,
+      ),
       getConversationState: new GetConversationState(stateRepo),
       transitionState,
       recoverCorruptedState: { execute: vi.fn() },
@@ -634,9 +676,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         policyOutcome: 'allowed_enabled',
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v4',
-        contractVersion: 'semantic-contract-v3',
-        policyVersion: 'semantic-policy-v4',
+        promptVersion: 'semantic-openai-v6',
+        contractVersion: 'semantic-contract-v4',
+        policyVersion: 'semantic-policy-v5',
         latencyMs: 11,
       }),
       expect.objectContaining({ state: 'EXPENSE_REVIEW', policyOutcome: 'deterministic_bypass' }),
@@ -820,6 +862,415 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       }),
     ]);
   });
+
+  it('expires the previous save grant during queued review help without changing the review binding', async () => {
+    const h = await buildHarness();
+    await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 98000);
+    await h.queueRepo.enqueue(h.userId, 'Farmacia 8 EUR', 'telegram');
+    await processMessageJob(
+      callbackJob(h, h.summaries.at(-1)!.binding, 'save-before-review-help', futureTimestamp()),
+      h.deps,
+    );
+    const before = (await h.stateRepo.findByUserId(h.userId))!;
+    expect(before.currentState).toBe('EXPENSE_REVIEW');
+    expect(before.statePayload!.immediateUndoExpenseId).toBeTruthy();
+    await h.queueRepo.enqueue(h.userId, 'Taxi 7 EUR', 'telegram');
+    const queue = await h.queueRepo.findByUserId(h.userId);
+    const record = await h.expenseRepo.findLatestByUserId(h.userId);
+    await deliverWebhookAndProcess(h, '¿Cómo cambio de hoja?', 98001);
+    const after = (await h.stateRepo.findByUserId(h.userId))!;
+    const expectedPayload = { ...before.statePayload };
+    delete expectedPayload.immediateUndoExpenseId;
+    expect(after.statePayload).toEqual(expectedPayload);
+    expect(BigInt(after.revision)).toBe(BigInt(before.revision) + 1n);
+    expect(after.expiresAt).toEqual(before.expiresAt);
+    expect(await h.queueRepo.findByUserId(h.userId)).toEqual(queue);
+    await deliverWebhookAndProcess(h, 'deshacer', 98002);
+    expect(h.deleteRow).not.toHaveBeenCalled();
+    expect(await h.expenseRepo.findLatestByUserId(h.userId)).toEqual(record);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(after);
+    expect(h.appendRow).toHaveBeenCalledOnce();
+  });
+
+  it.each(['enabled', 'shadow', 'off'] as const)(
+    'does not cancel a Para-prefixed question in %s mode',
+    async (mode) => {
+      const h = await buildHarness();
+      await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 98100);
+      await h.queueRepo.enqueue(h.userId, 'Farmacia 8 EUR', 'telegram');
+      const before = await h.stateRepo.findByUserId(h.userId);
+      const queue = await h.queueRepo.findByUserId(h.userId);
+      h.setMode(mode);
+      const calls = h.routerDecide.mock.calls.length;
+      await deliverWebhookAndProcess(h, 'Para cambiar de hoja, ¿qué tengo que hacer?', 98101);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+      expect(await h.queueRepo.findByUserId(h.userId)).toEqual(queue);
+      expect(h.routerDecide.mock.calls.length).toBe(calls + (mode === 'off' ? 0 : 1));
+      expect(h.messages).not.toContain('Registro cancelado.');
+      expect(h.appendRow).not.toHaveBeenCalled();
+      expect(h.deleteRow).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects a cached non-help proposal when the lease is lost during OAuth', async () => {
+    const h = await buildHarness();
+    await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 98200);
+    const before = await h.stateRepo.findByUserId(h.userId);
+    const realLock = h.deps.userProcessingLock;
+    const renew = vi.fn().mockResolvedValue(false);
+    h.deps.userProcessingLock = {
+      acquire: (...args) => realLock.acquire(...args),
+      renew,
+      release: (...args) => realLock.release(...args),
+    };
+    let enter!: () => void;
+    let finish!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      enter = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const contextValidity: boolean[] = [];
+    h.deps.accessRequests = {
+      findApproved: vi.fn().mockResolvedValue({ id: 'approved' }),
+    } as never;
+    h.deps.requestAccess = { execute: vi.fn() } as never;
+    h.deps.oauthAdmission = {
+      getValidAccessToken: vi.fn(async () => {
+        contextValidity.push(h.deps.transitionState.currentState(h.userId) !== null);
+        enter();
+        await gate;
+        contextValidity.push(h.deps.transitionState.currentState(h.userId) !== null);
+        return { accessToken: 'test-token', expiresAt: new Date('2099-01-01'), refreshed: false };
+      }),
+    } as never;
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const processing = processMessageJob(job(h, 'Farmacia 8 EUR', 'lease-lost-oauth'), h.deps);
+    try {
+      await entered;
+      await vi.advanceTimersByTimeAsync(30_001);
+      expect(renew).toHaveBeenCalled();
+      finish();
+      await processing;
+    } finally {
+      finish();
+      vi.useRealTimers();
+    }
+    expect(contextValidity).toEqual([true, false]);
+    expect(h.errors).toHaveBeenCalledWith(expect.objectContaining({ code: 'LOCK_RENEW_LOST' }));
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(await h.queueRepo.findByUserId(h.userId)).toEqual([]);
+    expect(h.extractExpense).toHaveBeenCalledOnce();
+    expect(h.appendRow).not.toHaveBeenCalled();
+    expect(h.observations.at(-1)).toMatchObject({
+      proposedAction: 'register_expense',
+      toolDispatched: false,
+      toolResultCode: 'lease_lost',
+      policyOutcome: 'dispatch_rejected',
+    });
+  });
+
+  it('records OAuth rejection without dispatching a non-informational proposal', async () => {
+    const h = await buildHarness();
+    await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 98300);
+    const before = await h.stateRepo.findByUserId(h.userId);
+    h.deps.accessRequests = {
+      findApproved: vi.fn().mockResolvedValue({ id: 'approved' }),
+    } as never;
+    h.deps.requestAccess = { execute: vi.fn() } as never;
+    h.deps.oauthAdmission = {
+      getValidAccessToken: vi
+        .fn()
+        .mockRejectedValue(new SpreadsheetError('test rejection', { code: 'AUTH_ERROR' })),
+    } as never;
+    await deliverWebhookAndProcess(h, 'Farmacia 8 EUR', 98301);
+    expect(h.observations.at(-1)).toMatchObject({
+      proposedAction: 'register_expense',
+      toolDispatched: false,
+      toolResultCode: 'oauth_rejected',
+      policyOutcome: 'dispatch_rejected',
+    });
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(await h.queueRepo.findByUserId(h.userId)).toEqual([]);
+    expect(h.appendRow).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing', 'revoked'] as const)(
+    'provides a working reconnect path for %s credentials without approval',
+    async (status) => {
+      const h = await buildHarness('enabled', false);
+      if (status === 'revoked')
+        await new DrizzleOAuthTokenRepository(db).upsert({
+          userId: h.userId,
+          provider: 'google',
+          accessTokenEnc: Buffer.alloc(32),
+          refreshTokenEnc: Buffer.alloc(32),
+          iv: Buffer.alloc(16),
+          refreshIv: Buffer.alloc(16),
+          accessTokenExpiresAt: new Date(0),
+          scope: [],
+          grantedAt: new Date(),
+          lastRefreshedAt: null,
+          revokedAt: new Date(),
+        });
+      const before = await h.stateRepo.findByUserId(h.userId);
+      h.deps.startSettingsReauthorization = new StartSettingsReauthorization({
+        oauthService: {
+          buildAuthUrl: vi.fn().mockReturnValue('https://example.test/authorize'),
+        } as never,
+        configRepository: h.deps.spreadsheetConfigRepository,
+        redis,
+        reminderQueue: {
+          add: vi.fn().mockResolvedValue({ id: 'reconnect-reminder' }),
+          remove: vi.fn(),
+        } as never,
+        transitionState: h.deps.transitionState,
+        messagingPort: h.deps.messagingAdapters.telegram,
+        redirectUri: 'https://example.test/callback',
+        generateState: () => 'reconnect-test-nonce',
+      });
+      await deliverWebhookAndProcess(h, '¿Qué puedo configurar?', 98400);
+      expect(h.messages.at(-1)).toContain('configuración y elegí 2');
+      expect(h.messages.at(-1)).not.toContain('Escribí empezar');
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+      await deliverWebhookAndProcess(h, 'configuración', 98401);
+      await deliverWebhookAndProcess(h, '2', 98402);
+      expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+        currentState: 'SETTINGS_OAUTH',
+      });
+      expect(h.messages.at(-1)).toContain('https://example.test/authorize');
+      expect(h.extractExpense).not.toHaveBeenCalled();
+      expect(h.appendRow).not.toHaveBeenCalled();
+      expect(h.deleteRow).not.toHaveBeenCalled();
+    },
+  );
+
+  it('runs help, the reported standalone amount correction and a queued Taxi without repeating messages', async () => {
+    const h = await buildHarness();
+    await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 98500);
+    await deliverWebhookAndProcess(h, 'Para cambiar de hoja, ¿qué tengo que hacer?', 98501);
+    await deliverWebhookAndProcess(h, 'El importe era 12 euros', 98502);
+    expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+      currentState: 'EXPENSE_REVIEW',
+      statePayload: { extracted: { monto: 12 } },
+    });
+    await deliverWebhookAndProcess(h, 'Taxi 20 euros TC', 98503);
+    expect(await h.queueRepo.findByUserId(h.userId)).toEqual([
+      expect.objectContaining({ rawMessage: 'Taxi 20 euros TC' }),
+    ]);
+    expect(h.interpretCorrection).toHaveBeenCalledOnce();
+    expect(h.appendRow).not.toHaveBeenCalled();
+    const confirm = callbackJob(
+      h,
+      h.summaries.at(-1)!.binding,
+      'reported-flow-confirm',
+      futureTimestamp(),
+    );
+    await processMessageJob(confirm, h.deps);
+    expect(h.appendRow).toHaveBeenCalledOnce();
+    expect(await h.expenseRepo.findLatestByUserId(h.userId)).toMatchObject({ monto: 12 });
+    expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+      currentState: 'EXPENSE_REVIEW',
+      statePayload: { rawMessage: 'Taxi 20 euros TC' },
+    });
+  });
+
+  it('acknowledges each accepted message, preserves the review, and rejects overflow without a success notice', async () => {
+    const h = await buildHarness();
+    await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 98700);
+    const before = await h.stateRepo.findByUserId(h.userId);
+    for (const [index, id] of [98701, 98702].entries()) {
+      const start = h.messages.length;
+      await deliverWebhookAndProcess(h, 'Taxi 20 euros TC', id);
+      expect(h.messages.slice(start)).toEqual([
+        expect.stringContaining('procesando'),
+        expenseCopies.expenseQueued((index + 1) as 1 | 2),
+      ]);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+      expect(await h.queueRepo.findByUserId(h.userId)).toHaveLength(index + 1);
+      expect(h.appendRow).not.toHaveBeenCalled();
+      expect(h.interpretCorrection).not.toHaveBeenCalled();
+    }
+    const overflowStart = h.messages.length;
+    await deliverWebhookAndProcess(h, 'Taxi 20 euros TC', 98703);
+    expect(h.messages.slice(overflowStart)).toEqual([
+      expect.stringContaining('procesando'),
+      expenseCopies.expenseQueueFull(),
+    ]);
+    expect(await h.queueRepo.findByUserId(h.userId)).toHaveLength(2);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    const confirmStart = h.messages.length;
+    await processMessageJob(
+      callbackJob(h, h.summaries.at(-1)!.binding, 'queued-notice-confirm', futureTimestamp()),
+      h.deps,
+    );
+    const confirmation = h.messages.slice(confirmStart);
+    expect(confirmation).toContain(expenseCopies.expenseQueueNotice(2));
+    expect(confirmation).not.toContain('Tenés 3 gastos pendientes. Vamos con el siguiente:');
+    expect(h.appendRow).toHaveBeenCalledOnce();
+    expect(await h.queueRepo.findByUserId(h.userId)).toHaveLength(1);
+    expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+      currentState: 'EXPENSE_REVIEW',
+      statePayload: { rawMessage: 'Taxi 20 euros TC' },
+    });
+  });
+
+  it.each(['failure', 'throw'] as const)(
+    'retains admission when its acknowledgment delivery returns %s without sending resend guidance',
+    async (delivery) => {
+      const h = await buildHarness();
+      await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 98800);
+      const before = await h.stateRepo.findByUserId(h.userId);
+      const send = vi.spyOn(h.deps.messagingAdapters.telegram, 'sendMessage');
+      const start = h.messages.length;
+      if (delivery === 'failure')
+        send.mockResolvedValueOnce({ status: 'failure', errorCode: 'NETWORK' });
+      else send.mockRejectedValueOnce(new Error('delivery unavailable'));
+
+      await processMessageJob(job(h, 'Taxi 20 euros TC', 'notice-delivery-failed'), h.deps);
+
+      expect(h.messages.slice(start)).toEqual([]);
+      expect(await h.queueRepo.findByUserId(h.userId)).toHaveLength(1);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+      expect(h.errors).toHaveBeenCalledWith(
+        expect.objectContaining({ code: 'EXPENSE_QUEUE_NOTICE_FAILED' }),
+      );
+      expect(h.routerDecide).toHaveBeenCalledTimes(2);
+      expect(h.appendRow).not.toHaveBeenCalled();
+    },
+  );
+
+  it('explains a rejected generation without claiming a correction or queue admission', async () => {
+    const h = await buildHarness();
+    await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 98600);
+    const before = await h.stateRepo.findByUserId(h.userId);
+    h.routerDecide.mockResolvedValueOnce({
+      status: 'failed',
+      code: 'INVALID_OUTPUT',
+      metadata: ROUTER_METADATA,
+    } as never);
+    const calls = h.routerDecide.mock.calls.length;
+    await deliverWebhookAndProcess(h, 'El importe era 12 euros', 98601);
+    expect(h.messages.at(-1)).toContain('No pude interpretar este mensaje');
+    expect(h.messages.at(-1)).toContain('no se agregó a la cola');
+    expect(h.messages.at(-1)).not.toContain('¿Confirmamos el registro');
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(await h.queueRepo.findByUserId(h.userId)).toEqual([]);
+    expect(h.interpretCorrection).not.toHaveBeenCalled();
+    expect(h.appendRow).not.toHaveBeenCalled();
+    expect(h.routerDecide.mock.calls.length).toBe(calls + 1);
+    expect(h.observations.at(-1)).toMatchObject({
+      policyOutcome: 'router_failure',
+      errorCode: 'INVALID_OUTPUT',
+    });
+  });
+
+  it('answers review help through webhook delivery, preserves the queue, and later saves once', async () => {
+    const h = await buildHarness();
+    await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 97000);
+    await h.queueRepo.enqueue(h.userId, 'Farmacia 8 EUR', 'telegram');
+    const before = await h.stateRepo.findByUserId(h.userId);
+    const queue = await h.queueRepo.findByUserId(h.userId);
+    for (const [index, message] of ['¿Cómo cambio de hoja?', '¿Qué puedo configurar?'].entries()) {
+      await deliverWebhookAndProcess(h, message, 97001 + index);
+      expect(h.messages.at(-1)).toContain('configuración');
+      expect(h.messages.at(-1)).toContain('Primero confirmá o cancelá');
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+      expect(await h.queueRepo.findByUserId(h.userId)).toEqual(queue);
+    }
+    await deliverWebhookAndProcess(h, 'Sí, pero ¿cómo cambio de hoja?', 97003);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(h.appendRow).not.toHaveBeenCalled();
+    expect(h.interpretCorrection).not.toHaveBeenCalled();
+    expect(h.extractExpense).toHaveBeenCalledOnce();
+    expect(h.observations.filter((o) => o.proposedAction === 'request_contextual_help')).toEqual([
+      expect.objectContaining({
+        helpTopic: 'change_sheet',
+        toolDispatched: true,
+        deliveryOutcome: 'success',
+      }),
+      expect.objectContaining({
+        helpTopic: 'settings_overview',
+        toolDispatched: true,
+        deliveryOutcome: 'success',
+      }),
+    ]);
+    await deliverWebhookAndProcess(h, 'cambia el importe a 25', 97004);
+    const confirm = callbackJob(h, h.summaries.at(-1)!.binding, 'help-confirm', futureTimestamp());
+    await processMessageJob(confirm, h.deps);
+    await processMessageJob(confirm, h.deps);
+    expect(h.appendRow).toHaveBeenCalledOnce();
+    expect(h.deleteRow).not.toHaveBeenCalled();
+    expect(await h.expenseRepo.findLatestByUserId(h.userId)).toMatchObject({
+      monto: 25,
+      rawMessage: MERCADONA_MESSAGE,
+    });
+    expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+      currentState: 'EXPENSE_REVIEW',
+      statePayload: { rawMessage: 'Farmacia 8 EUR' },
+    });
+  });
+
+  it('answers idle setup help before OAuth and leaves configuration and conversation unchanged', async () => {
+    const h = await buildHarness();
+    const before = await h.stateRepo.findByUserId(h.userId);
+    const config = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+    h.deps.accessRequests = {
+      findApproved: vi.fn().mockResolvedValue({ id: 'approved' }),
+    } as never;
+    h.deps.requestAccess = { execute: vi.fn() } as never;
+    h.deps.oauthAdmission = {
+      getValidAccessToken: vi.fn().mockRejectedValue(new Error('OAuth must not run for help')),
+    } as never;
+    await deliverWebhookAndProcess(h, '¿Qué puedo configurar?', 97100);
+    expect(h.messages.at(-1)).toContain('Escribí continuar');
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(await h.deps.spreadsheetConfigRepository.findByUserId(h.userId)).toEqual(config);
+    expect(h.deps.oauthAdmission!.getValidAccessToken).not.toHaveBeenCalled();
+    expect(h.extractExpense).not.toHaveBeenCalled();
+    expect(h.appendRow).not.toHaveBeenCalled();
+    expect(h.observations.at(-1)).toMatchObject({
+      toolResultCode: 'setup_required',
+      helpTopic: 'settings_overview',
+    });
+  });
+
+  it('consumes immediate-undo eligibility once before an idle help snapshot', async () => {
+    const h = await buildHarness();
+    await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 97200);
+    await processMessageJob(
+      callbackJob(h, h.summaries.at(-1)!.binding, 'pre-help-save', futureTimestamp()),
+      h.deps,
+    );
+    const saved = (await h.stateRepo.findByUserId(h.userId))!;
+    expect(saved.statePayload?.immediateUndoExpenseId).toBeTruthy();
+    await deliverWebhookAndProcess(h, '¿Cómo cambio de hoja?', 97201);
+    const after = (await h.stateRepo.findByUserId(h.userId))!;
+    expect(after).toMatchObject({ currentState: 'IDLE', statePayload: null });
+    expect(after.revision).not.toBe(saved.revision);
+    expect(h.appendRow).toHaveBeenCalledOnce();
+    expect(h.deleteRow).not.toHaveBeenCalled();
+    expect(h.messages.at(-1)).toContain('4. Cambiar hoja');
+  });
+
+  it.each(['shadow', 'off'] as const)(
+    'rolls a queued help question back to %s without help dispatch',
+    async (mode) => {
+      const h = await buildHarness();
+      await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 97300);
+      const before = await h.stateRepo.findByUserId(h.userId);
+      const queued = job(h, '¿Cómo cambio de hoja?', 'queued-help');
+      h.setMode(mode);
+      const calls = h.routerDecide.mock.calls.length;
+      await processMessageJob(queued, h.deps);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+      expect(h.routerDecide.mock.calls.length).toBe(calls + (mode === 'shadow' ? 1 : 0));
+      expect(h.observations.some((o) => o.toolDispatched)).toBe(false);
+      expect(h.appendRow).not.toHaveBeenCalled();
+      expect(h.deleteRow).not.toHaveBeenCalled();
+    },
+  );
 
   it('answers webhook category queries, deduplicates and keeps the binding for later correction and one save', async () => {
     const h = await buildHarness();
@@ -1065,7 +1516,7 @@ function extractedFor(rawMessage: string) {
     };
   }
   return {
-    monto: rawMessage.includes('25') ? 25 : null,
+    monto: rawMessage.includes('25') ? 25 : rawMessage.includes('12') ? 12 : null,
     moneda: 'EUR' as const,
     categoriaRaw: 'Taxi',
     subcategoriaRaw: null,
@@ -1077,6 +1528,21 @@ function extractedFor(rawMessage: string) {
 }
 
 function semanticDecision(state: string, rawMessage: string) {
+  if (state === 'EXPENSE_REVIEW' && rawMessage === 'El importe era 12 euros')
+    return { action: 'correct_expense' as const };
+  if (
+    ['IDLE', 'EXPENSE_REVIEW'].includes(state) &&
+    (rawMessage.includes('hoja') || rawMessage.includes('configurar'))
+  ) {
+    if (rawMessage.startsWith('Sí') || rawMessage.includes(' y '))
+      return { action: 'request_clarification' as const, reason: 'mixed_intents' as const };
+    return {
+      action: 'request_contextual_help' as const,
+      topic: rawMessage.includes('hoja')
+        ? ('change_sheet' as const)
+        : ('settings_overview' as const),
+    };
+  }
   if (state === 'EXPENSE_REVIEW' && rawMessage.includes('categorías')) {
     return rawMessage.includes('cambia')
       ? { action: 'request_clarification' as const, reason: 'mixed_intents' as const }

@@ -13,6 +13,7 @@ import { ExpenseCorrectionState } from '../../../domain/value-objects/expense-co
 import { normalizeExpenseReviewPayload } from '../../../domain/value-objects/expense-review-payload';
 import { parseExpenseSaveRetryPayload } from '../../../domain/value-objects/expense-save-retry-payload';
 import { parseExpenseUndoPayload } from '../../../domain/value-objects/expense-undo-payload';
+import { CONTEXTUAL_HELP_TOPICS } from '../../../domain/value-objects/contextual-help';
 import { expenseCopies } from '../../copies/expense.copies';
 import { SemanticRouterInputSchema } from './contracts';
 import { allowedActionsFor, STATE_ACTION_POLICY } from './policy';
@@ -82,7 +83,12 @@ export class ProjectSemanticRouterInput {
       state,
       substep,
       allowedActions,
-      context,
+      context: {
+        ...context,
+        help: allowedActions.includes('request_contextual_help')
+          ? { topics: CONTEXTUAL_HELP_TOPICS }
+          : null,
+      },
     };
     const parsed = SemanticRouterInputSchema.safeParse(projected);
     return parsed.success
@@ -98,7 +104,7 @@ export class ProjectSemanticRouterInput {
     const payload = conversationState.statePayload;
     switch (state) {
       case 'IDLE':
-        return emptyContext();
+        return payload?.screen !== null && payload?.screen !== undefined ? null : emptyContext();
       case 'EXPENSE_RECEIVING':
         return typeof payload?.raw_message === 'string' && payload.raw_message.trim().length > 0
           ? emptyContext()

@@ -36,6 +36,8 @@ import type { QueuePendingExpense } from '../../application/use-cases/expense/Qu
 import type { ClassifyFreeTextExpenseIntent } from '../../application/use-cases/conversation/ClassifyFreeTextExpenseIntent';
 import type { SendExpenseGuidance } from '../../application/use-cases/conversation/SendExpenseGuidance';
 import type { ObserveSemanticRouting } from '../../application/services/semantic-router/ObserveSemanticRouting';
+import type { GetContextualHelp } from '../../application/use-cases/conversation/GetContextualHelp';
+import { contextualHelpCopies } from '../../application/copies/contextual-help.copies';
 import type { DeterministicRoutingPolicy } from '../../application/services/semantic-router/deterministic-routing';
 import type {
   ResolveExpenseReviewReplyOutcome,
@@ -156,6 +158,7 @@ const USER_LOCK_TTL_MS = 180_000;
 const USER_LOCK_RENEW_MS = 30_000;
 
 export interface MessageWorkerDeps {
+  getContextualHelp?: Pick<GetContextualHelp, 'execute'> | undefined;
   restoreGuard?: { assertCurrent(): Promise<void> };
   accountDeletionEnabled?: boolean;
   accountDeletionGate?: { isDeleting(userId: string): Promise<boolean> };
@@ -299,569 +302,711 @@ export async function processMessageJob(
     if (await opts.accountDeletionGate?.isDeleting(userId)) return;
     const messaging = opts.messagingAdapters[channel];
 
-    const conversationState = await opts.getConversationState.execute({ userId });
-    const currentState = conversationState?.currentState ?? 'IDLE';
-    // The account option must remain reachable when Google access or access
-    // approval is unavailable. The existing identity check and user lock ran above.
-    if (
-      channel === 'telegram' &&
-      data.callbackData === undefined &&
-      ((data.rawMessage.trim() === '8' &&
-        currentState === 'SETTINGS_MENU' &&
-        conversationState?.statePayload?.screen === undefined) ||
-        conversationState?.statePayload?.screen === 'account_deletion' ||
-        data.rawMessage.trim() === '/eliminar_cuenta')
-    ) {
-      if (conversationState) {
-        await opts.transitionState.runWithState(conversationState, async () => {
-          await handleAccountDeletionPreview(
-            data.rawMessage,
-            userId,
-            conversationState,
-            opts,
-            messaging,
-            externalId,
-          );
-        });
-      } else {
-        await messaging.sendMessage(externalId, accountDeletionCopies.unavailable);
-      }
-      return;
-    }
-    if (
-      channel === 'telegram' &&
-      opts.accessRequests &&
-      opts.requestAccess &&
-      opts.oauthAdmission
-    ) {
-      const approved = await opts.accessRequests.findApproved(userId);
-      if (!approved) {
-        const pending = await opts.accessRequests.findPending(userId);
-        const sendAccessReply = async (reply: string): Promise<void> => {
-          const showWelcome =
-            !pending && conversationState?.statePayload?.accessWelcomeShown !== true;
-          const result = await messaging.sendMessage(
-            externalId,
-            showWelcome ? [accessCopies.welcome(), reply].join('\n\n') : reply,
-          );
-          if (showWelcome && result.status === 'success') {
-            await markAccessWelcomeShown(conversationState, opts.transitionState);
-          }
-        };
-        if (data.callbackData !== undefined) {
-          await sendAccessReply(pending ? accessCopies.pendingAgain() : accessCopies.askEmail());
-          return;
-        }
-        opts.logger.info({
-          msg: 'Initial access request submission started',
-          endpoint: 'processMessageJob',
-          code: 'ACCESS_REQUEST_SUBMISSION_STARTED',
-          userId,
-          kind: 'initial',
-        });
-        const submission = await opts.requestAccess
-          .execute({
-            userId,
-            rawEmail: data.rawMessage,
-            kind: 'initial',
-          })
-          .catch(async (error: unknown) => {
-            opts.logger.error({
-              msg: 'Initial access request could not be saved',
-              endpoint: 'processMessageJob',
-              code: 'ACCESS_REQUEST_SUBMISSION_FAILED',
-              userId,
-              kind: 'initial',
-              errorType: error instanceof Error ? error.constructor.name : 'unknown',
-            });
-            await sendAccessReply(accessCopies.requestSaveFailed());
-            return null;
-          });
-        if (submission === null) return;
-        if (submission.status === 'invalid') {
-          opts.logger.info({
-            msg: 'Initial access request input rejected before database submission',
-            endpoint: 'processMessageJob',
-            code: 'ACCESS_REQUEST_INPUT_INVALID',
-            userId,
-            kind: 'initial',
-          });
-          await sendAccessReply(
-            pending
-              ? accessCopies.pendingAgain()
-              : conversationState?.statePayload?.accessWelcomeShown === true ||
-                  data.rawMessage.includes('@')
-                ? accessCopies.invalidEmail()
-                : accessCopies.askEmail(),
-          );
-          return;
-        }
-        opts.logger.info({
-          msg: 'Initial access request submission completed',
-          endpoint: 'processMessageJob',
-          code: 'ACCESS_REQUEST_SUBMISSION_COMPLETED',
-          userId,
-          kind: 'initial',
-          requestId: submission.result.request.id,
-          created: submission.result.created,
-        });
-        await sendAccessReply(
-          submission.result.created ? accessCopies.pending() : accessCopies.pendingAgain(),
-        );
-        if (submission.result.created && opts.operatorMail) {
-          opts.logger.info({
-            msg: 'Operator access-request email send started',
-            endpoint: 'processMessageJob',
-            code: 'ACCESS_REQUEST_MAIL_SEND_STARTED',
-            userId,
-            requestId: submission.result.request.id,
-          });
-          try {
-            await opts.operatorMail.sendAccessRequestNotice({
-              requestId: submission.result.request.id,
-              chatId: externalId,
-              email: submission.result.request.email,
-              kind: 'initial',
-              previousEmail: submission.result.previousEmail,
-            });
-          } catch (error) {
-            opts.logger.error({
-              msg: 'Operator access-request email failed',
-              endpoint: 'processMessageJob',
-              code: 'ACCESS_REQUEST_MAIL_FAILED',
-              userId,
-              requestId: submission.result.request.id,
-              ...operatorMailFailureContext(error),
-            });
-            return;
-          }
-          opts.logger.info({
-            msg: 'Operator access-request email accepted',
-            endpoint: 'processMessageJob',
-            code: 'ACCESS_REQUEST_MAIL_ACCEPTED',
-            userId,
-            requestId: submission.result.request.id,
-          });
-          try {
-            await opts.accessRequests.markNotificationSent(submission.result.request.id);
-          } catch (error) {
-            opts.logger.error({
-              msg: 'Operator email was accepted but notification timestamp was not persisted',
-              endpoint: 'processMessageJob',
-              code: 'ACCESS_REQUEST_NOTIFICATION_PERSIST_FAILED',
-              userId,
-              requestId: submission.result.request.id,
-              errorType: error instanceof Error ? error.constructor.name : 'unknown',
-            });
-          }
-        }
-        return;
-      }
-      if (
-        data.callbackData === undefined &&
-        isExplicitCancelCommand(data.rawMessage) &&
-        conversationState !== null &&
-        currentState !== 'IDLE'
-      ) {
-        await opts.transitionState.runWithState(conversationState, async () => {
-          await routeByState(currentState, data, conversationState, opts, messaging);
-        });
-        return;
-      }
-      try {
-        await opts.oauthAdmission.getValidAccessToken({ userId, provider: 'google' });
-      } catch (error) {
-        if (!(error instanceof SpreadsheetError) || error.code !== 'AUTH_ERROR') {
-          await messaging.sendMessage(externalId, accessCopies.oauthUnavailable());
-          return;
-        }
-        if (getFinancialExecutionClaim(conversationState?.statePayload ?? null) !== null) {
-          await messaging.sendMessage(externalId, expenseCopies.financialOutcomeUnknown());
-          return;
-        }
+    let conversationState = await opts.getConversationState.execute({ userId });
+    let earlySemanticTurn: Awaited<ReturnType<ObserveSemanticRouting['execute']>> | undefined;
+    const processObservedMessage = async () => {
+      if (!leaseValid) return;
+      opts.transitionState.assertExecutionIsValid(userId);
+      const currentState = conversationState?.currentState ?? 'IDLE';
+      let earlySemanticObserved = false;
+      const observeHelpBeforeOAuth = async (): Promise<boolean> => {
         if (
+          earlySemanticObserved ||
+          !opts.getContextualHelp ||
+          !conversationState ||
+          !['IDLE', 'EXPENSE_REVIEW'].includes(currentState) ||
           data.callbackData !== undefined ||
-          data.rawMessage.trim().toLowerCase() !== 'continuar'
-        ) {
-          await messaging.sendMessage(
-            externalId,
-            currentState === 'ONBOARDING_DRIVE'
-              ? accessCopies.pendingOAuth()
-              : currentState === 'IDLE' || currentState === 'ONBOARDING_START'
-                ? accessCopies.continue()
-                : accessCopies.activeFlowNeedsExit(),
-          );
-          return;
-        }
-        if (
-          currentState !== 'IDLE' &&
-          currentState !== 'ONBOARDING_START' &&
-          currentState !== 'ONBOARDING_DRIVE'
-        ) {
-          await messaging.sendMessage(externalId, accessCopies.activeFlowNeedsExit());
-          return;
-        }
-        if (!opts.initiateCloudConnection) {
-          await messaging.sendMessage(externalId, accessCopies.oauthUnavailable());
-          return;
-        }
-        await opts.transitionState.runForUser(userId, async () => {
-          if (currentState === 'IDLE') {
-            await opts.transitionState.execute({
-              userId,
-              targetState: 'ONBOARDING_START',
-              payload: { promptShown: true, reauthorizationOnly: true },
-            });
-          }
-          await opts.initiateCloudConnection!.execute({
-            userId,
-            rawMessage: 'google',
-            externalId,
-            channel,
-            reauthorizationOnly: true,
-            ...(currentState !== 'IDLE' && conversationState
-              ? { resumeFrom: conversationState }
-              : {}),
-          });
+          data.rawMessage.trim().toLowerCase() === 'continuar' ||
+          isStartOnboardingCommand(data.rawMessage) ||
+          isSettingsCommand(data.rawMessage) ||
+          parseExpensePaymentCommand(data.rawMessage) !== null
+        )
+          return false;
+        const deterministicDecision = opts.deterministicRoutingPolicy.decide({
+          state: currentState,
+          rawMessage: data.rawMessage,
+          hasCallback: false,
         });
-        return;
-      }
-    }
-    const idleConfig =
-      currentState === 'IDLE' ? await opts.spreadsheetConfigRepository.findByUserId(userId) : null;
-    const deterministicDecision = opts.deterministicRoutingPolicy.decide({
-      state: currentState,
-      rawMessage: data.rawMessage,
-      hasCallback: data.callbackData !== undefined,
-    });
-
-    // Route according to FSM state. Known business errors are already turned
-    // into user-facing messages by each use case; this try/catch only catches
-    // unexpected throws so BullMQ does not retry side-effectful handlers and
-    // re-send the same messages on every attempt (ADR-005).
-    try {
-      const route = async () => {
-        if (
-          currentState === 'SETTINGS_MENU' ||
-          currentState === 'SETTINGS_OAUTH' ||
-          currentState === 'SETTINGS_FILE' ||
-          currentState === 'SETTINGS_SHEET' ||
-          currentState === 'SETTINGS_MAPPING' ||
-          currentState === 'SETTINGS_CATEGORIES' ||
-          (data.callbackData === undefined && isSettingsCommand(data.rawMessage)) ||
-          (data.callbackData === undefined && isExplicitCancelCommand(data.rawMessage)) ||
-          (currentState === 'IDLE' &&
-            data.callbackData === undefined &&
-            isStartOnboardingCommand(data.rawMessage)) ||
-          (currentState === 'IDLE' &&
-            data.callbackData === undefined &&
-            idleConfig?.categoriesConfirmedAt === null &&
-            !isCancelIntent(data.rawMessage) &&
-            !isUndoIntent(data.rawMessage)) ||
-          (currentState === 'EXPENSE_REVIEW' &&
-            data.callbackData === undefined &&
-            parseExpensePaymentCommand(data.rawMessage) !== null) ||
-          (currentState === 'EXPENSE_CORRECTING' &&
-            parseExpenseCategoryChoice(conversationState?.statePayload) !== null)
-        ) {
-          await routeByState(currentState, data, conversationState, opts, messaging);
-          return;
-        }
-        let semanticTurn: Awaited<ReturnType<ObserveSemanticRouting['execute']>> | undefined;
-        if (conversationState) {
-          try {
-            semanticTurn = await opts.observeSemanticRouting.execute({
+        if (deterministicDecision.kind === 'sensitive_command') return false;
+        earlySemanticObserved = true;
+        try {
+          return await opts.transitionState.runWithState(conversationState, async () => {
+            if (getFinancialExecutionClaim(conversationState?.statePayload ?? null) !== null) {
+              await messaging.sendMessage(externalId, expenseCopies.financialOutcomeUnknown());
+              return true;
+            }
+            // An informational message must not prolong the one-message immediate-undo grant.
+            if (conversationState && !isUndoIntent(data.rawMessage)) {
+              conversationState = await consumeImmediateUndoEligibility(conversationState, opts);
+            }
+            if (!conversationState) return false;
+            earlySemanticTurn = await opts.observeSemanticRouting.execute({
               userId,
               externalMessageId: data.externalMessageId,
               rawMessage: data.rawMessage,
               conversationState,
               deterministicDecision,
             });
-          } catch {
-            opts.logger.error({
-              msg: 'Semantic shadow observation failed unexpectedly',
-              endpoint: 'processMessageJob',
-              code: 'SEMANTIC_OBSERVATION_FAILED',
-            });
-          }
-        }
-        opts.transitionState.assertExecutionIsValid(userId);
-        if (semanticTurn?.status === 'clarification') {
-          await messaging.sendMessage(
-            externalId,
-            await currentSemanticGuidance(opts, userId, semanticTurn.reason),
-          );
-          return;
-        }
-        if (semanticTurn?.status === 'expense_action' && conversationState !== null) {
-          let outcome: Awaited<ReturnType<DispatchExpenseSemanticAction['execute']>>;
-          try {
-            outcome = await opts.dispatchExpenseSemanticAction.execute({
+            opts.transitionState.assertExecutionIsValid(userId);
+            if (earlySemanticTurn.status !== 'help_action') return false;
+            const turn = earlySemanticTurn;
+            const result = await opts.getContextualHelp!.execute({
               userId,
               externalId,
-              externalMessageId: data.externalMessageId,
-              receivedAt: data.receivedAt,
               channel,
-              rawMessage: data.rawMessage,
-              conversationState,
-              expected: semanticTurn.expected,
-              decision: semanticTurn.decision,
+              expected: turn.expected,
+              topic: turn.decision.topic,
             });
-          } catch (error) {
-            opts.observeSemanticRouting.recordExpenseDispatch?.(semanticTurn, {
-              status: 'clarification_required',
-              reason: 'dispatch_failed',
-            });
-            throw error;
+            opts.transitionState.assertExecutionIsValid(userId);
+            if (!leaseValid) return true;
+            try {
+              const delivery = await messaging.sendMessage(
+                externalId,
+                result.code === 'stale_context' || result.code === 'invalid_state_context'
+                  ? await currentSemanticGuidance(opts, userId, 'stale_context')
+                  : contextualHelpCopies.render(result),
+              );
+              opts.observeSemanticRouting.recordHelpDispatch?.(turn, result, delivery.status);
+            } catch {
+              opts.observeSemanticRouting.recordHelpDispatch?.(turn, result, 'failure');
+              opts.logger.error({
+                msg: 'Contextual help delivery failed',
+                endpoint: 'processMessageJob',
+                code: 'CONTEXTUAL_HELP_DELIVERY_FAILED',
+                userId,
+              });
+            }
+            return true;
+          });
+        } catch (error) {
+          if (error instanceof StaleConversationStateError || !leaseValid) return true;
+          opts.logger.error({
+            msg: 'Contextual help turn failed',
+            endpoint: 'processMessageJob',
+            code: 'CONTEXTUAL_HELP_TURN_FAILED',
+            userId,
+          });
+          await messaging.sendMessage(
+            externalId,
+            await currentSemanticGuidance(opts, userId, 'unsupported_action'),
+          );
+          return true;
+        }
+      };
+      // The account option must remain reachable when Google access or access
+      // approval is unavailable. The existing identity check and user lock ran above.
+      if (
+        channel === 'telegram' &&
+        data.callbackData === undefined &&
+        ((data.rawMessage.trim() === '8' &&
+          currentState === 'SETTINGS_MENU' &&
+          conversationState?.statePayload?.screen === undefined) ||
+          conversationState?.statePayload?.screen === 'account_deletion' ||
+          data.rawMessage.trim() === '/eliminar_cuenta')
+      ) {
+        if (conversationState) {
+          const deletionState = conversationState;
+          await opts.transitionState.runWithState(deletionState, async () => {
+            await handleAccountDeletionPreview(
+              data.rawMessage,
+              userId,
+              deletionState,
+              opts,
+              messaging,
+              externalId,
+            );
+          });
+        } else {
+          await messaging.sendMessage(externalId, accountDeletionCopies.unavailable);
+        }
+        return;
+      }
+      if (
+        channel === 'telegram' &&
+        opts.accessRequests &&
+        opts.requestAccess &&
+        opts.oauthAdmission
+      ) {
+        const approved = await opts.accessRequests.findApproved(userId);
+        if (!approved) {
+          const pending = await opts.accessRequests.findPending(userId);
+          const sendAccessReply = async (reply: string): Promise<void> => {
+            const showWelcome =
+              !pending && conversationState?.statePayload?.accessWelcomeShown !== true;
+            const result = await messaging.sendMessage(
+              externalId,
+              showWelcome ? [accessCopies.welcome(), reply].join('\n\n') : reply,
+            );
+            if (showWelcome && result.status === 'success') {
+              await markAccessWelcomeShown(conversationState, opts.transitionState);
+            }
+          };
+          if (data.callbackData !== undefined) {
+            await sendAccessReply(pending ? accessCopies.pendingAgain() : accessCopies.askEmail());
+            return;
           }
-          opts.observeSemanticRouting.recordExpenseDispatch?.(semanticTurn, outcome);
-          opts.transitionState.assertExecutionIsValid(userId);
+          opts.logger.info({
+            msg: 'Initial access request submission started',
+            endpoint: 'processMessageJob',
+            code: 'ACCESS_REQUEST_SUBMISSION_STARTED',
+            userId,
+            kind: 'initial',
+          });
+          const submission = await opts.requestAccess
+            .execute({
+              userId,
+              rawEmail: data.rawMessage,
+              kind: 'initial',
+            })
+            .catch(async (error: unknown) => {
+              opts.logger.error({
+                msg: 'Initial access request could not be saved',
+                endpoint: 'processMessageJob',
+                code: 'ACCESS_REQUEST_SUBMISSION_FAILED',
+                userId,
+                kind: 'initial',
+                errorType: error instanceof Error ? error.constructor.name : 'unknown',
+              });
+              await sendAccessReply(accessCopies.requestSaveFailed());
+              return null;
+            });
+          if (submission === null) return;
+          if (submission.status === 'invalid') {
+            opts.logger.info({
+              msg: 'Initial access request input rejected before database submission',
+              endpoint: 'processMessageJob',
+              code: 'ACCESS_REQUEST_INPUT_INVALID',
+              userId,
+              kind: 'initial',
+            });
+            await sendAccessReply(
+              pending
+                ? accessCopies.pendingAgain()
+                : conversationState?.statePayload?.accessWelcomeShown === true ||
+                    data.rawMessage.includes('@')
+                  ? accessCopies.invalidEmail()
+                  : accessCopies.askEmail(),
+            );
+            return;
+          }
+          opts.logger.info({
+            msg: 'Initial access request submission completed',
+            endpoint: 'processMessageJob',
+            code: 'ACCESS_REQUEST_SUBMISSION_COMPLETED',
+            userId,
+            kind: 'initial',
+            requestId: submission.result.request.id,
+            created: submission.result.created,
+          });
+          await sendAccessReply(
+            submission.result.created ? accessCopies.pending() : accessCopies.pendingAgain(),
+          );
+          if (submission.result.created && opts.operatorMail) {
+            opts.logger.info({
+              msg: 'Operator access-request email send started',
+              endpoint: 'processMessageJob',
+              code: 'ACCESS_REQUEST_MAIL_SEND_STARTED',
+              userId,
+              requestId: submission.result.request.id,
+            });
+            try {
+              await opts.operatorMail.sendAccessRequestNotice({
+                requestId: submission.result.request.id,
+                chatId: externalId,
+                email: submission.result.request.email,
+                kind: 'initial',
+                previousEmail: submission.result.previousEmail,
+              });
+            } catch (error) {
+              opts.logger.error({
+                msg: 'Operator access-request email failed',
+                endpoint: 'processMessageJob',
+                code: 'ACCESS_REQUEST_MAIL_FAILED',
+                userId,
+                requestId: submission.result.request.id,
+                ...operatorMailFailureContext(error),
+              });
+              return;
+            }
+            opts.logger.info({
+              msg: 'Operator access-request email accepted',
+              endpoint: 'processMessageJob',
+              code: 'ACCESS_REQUEST_MAIL_ACCEPTED',
+              userId,
+              requestId: submission.result.request.id,
+            });
+            try {
+              await opts.accessRequests.markNotificationSent(submission.result.request.id);
+            } catch (error) {
+              opts.logger.error({
+                msg: 'Operator email was accepted but notification timestamp was not persisted',
+                endpoint: 'processMessageJob',
+                code: 'ACCESS_REQUEST_NOTIFICATION_PERSIST_FAILED',
+                userId,
+                requestId: submission.result.request.id,
+                errorType: error instanceof Error ? error.constructor.name : 'unknown',
+              });
+            }
+          }
+          return;
+        }
+        if (
+          data.callbackData === undefined &&
+          isExplicitCancelCommand(data.rawMessage) &&
+          conversationState !== null &&
+          currentState !== 'IDLE'
+        ) {
+          await opts.transitionState.runWithState(conversationState, async () => {
+            await routeByState(currentState, data, conversationState, opts, messaging);
+          });
+          return;
+        }
+        if (await observeHelpBeforeOAuth()) return;
+        try {
+          await opts.oauthAdmission.getValidAccessToken({ userId, provider: 'google' });
+        } catch (error) {
+          opts.observeSemanticRouting.recordAdmissionRejected?.(
+            earlySemanticTurn,
+            leaseValid ? 'oauth_rejected' : 'lease_lost',
+          );
+          if (!leaseValid) return;
+          if (!(error instanceof SpreadsheetError) || error.code !== 'AUTH_ERROR') {
+            await messaging.sendMessage(externalId, accessCopies.oauthUnavailable());
+            return;
+          }
+          if (getFinancialExecutionClaim(conversationState?.statePayload ?? null) !== null) {
+            await messaging.sendMessage(externalId, expenseCopies.financialOutcomeUnknown());
+            return;
+          }
           if (
-            semanticTurn.decision.action === 'register_expense' &&
-            conversationState.currentState === 'EXPENSE_CLARIFYING' &&
-            outcome.status !== 'clarification_required'
+            data.callbackData !== undefined ||
+            data.rawMessage.trim().toLowerCase() !== 'continuar'
           ) {
-            await messaging.sendMessage(externalId, expenseCopies.clarificationInterrupted());
-          }
-          if (outcome.status === 'categories_result') {
-            await messaging.sendMessage(externalId, expenseCategoriesCopy(outcome.result));
-          } else if (outcome.status === 'authorization_required') {
-            await messaging.sendMessage(externalId, expenseCopies.saveAuthorizationFailure());
-          } else if (outcome.status === 'missing_data') {
             await messaging.sendMessage(
               externalId,
-              outcome.field === 'monto'
-                ? expenseCopies.clarificationAmount()
-                : expenseCopies.clarificationCurrency(),
+              currentState === 'ONBOARDING_DRIVE'
+                ? accessCopies.pendingOAuth()
+                : currentState === 'IDLE' || currentState === 'ONBOARDING_START'
+                  ? accessCopies.continue()
+                  : accessCopies.activeFlowNeedsExit(),
             );
-          } else if (outcome.status === 'review_required') {
-            if (outcome.payload.awaitingZeroConfirmation === true) {
-              await presentZeroAmountConfirmation(
+            return;
+          }
+          if (
+            currentState !== 'IDLE' &&
+            currentState !== 'ONBOARDING_START' &&
+            currentState !== 'ONBOARDING_DRIVE'
+          ) {
+            await messaging.sendMessage(externalId, accessCopies.activeFlowNeedsExit());
+            return;
+          }
+          if (!opts.initiateCloudConnection) {
+            await messaging.sendMessage(externalId, accessCopies.oauthUnavailable());
+            return;
+          }
+          await opts.transitionState.runForUser(userId, async () => {
+            if (currentState === 'IDLE') {
+              await opts.transitionState.execute({
                 userId,
-                outcome.payload,
+                targetState: 'ONBOARDING_START',
+                payload: { promptShown: true, reauthorizationOnly: true },
+              });
+            }
+            await opts.initiateCloudConnection!.execute({
+              userId,
+              rawMessage: 'google',
+              externalId,
+              channel,
+              reauthorizationOnly: true,
+              ...(currentState !== 'IDLE' && conversationState
+                ? { resumeFrom: conversationState }
+                : {}),
+            });
+          });
+          return;
+        }
+      }
+      if (!leaseValid) {
+        opts.observeSemanticRouting.recordAdmissionRejected?.(earlySemanticTurn, 'lease_lost');
+        return;
+      }
+      opts.transitionState.assertExecutionIsValid(userId);
+      if (await observeHelpBeforeOAuth()) return;
+      const idleConfig =
+        currentState === 'IDLE'
+          ? await opts.spreadsheetConfigRepository.findByUserId(userId)
+          : null;
+      const deterministicDecision = opts.deterministicRoutingPolicy.decide({
+        state: currentState,
+        rawMessage: data.rawMessage,
+        hasCallback: data.callbackData !== undefined,
+      });
+
+      // Route according to FSM state. Known business errors are already turned
+      // into user-facing messages by each use case; this try/catch only catches
+      // unexpected throws so BullMQ does not retry side-effectful handlers and
+      // re-send the same messages on every attempt (ADR-005).
+      try {
+        const route = async () => {
+          if (!leaseValid) return;
+          opts.transitionState.assertExecutionIsValid(userId);
+          if (
+            currentState === 'SETTINGS_MENU' ||
+            currentState === 'SETTINGS_OAUTH' ||
+            currentState === 'SETTINGS_FILE' ||
+            currentState === 'SETTINGS_SHEET' ||
+            currentState === 'SETTINGS_MAPPING' ||
+            currentState === 'SETTINGS_CATEGORIES' ||
+            (data.callbackData === undefined && isSettingsCommand(data.rawMessage)) ||
+            (data.callbackData === undefined && isExplicitCancelCommand(data.rawMessage)) ||
+            (currentState === 'IDLE' &&
+              data.callbackData === undefined &&
+              isStartOnboardingCommand(data.rawMessage)) ||
+            (currentState === 'IDLE' &&
+              data.callbackData === undefined &&
+              idleConfig?.categoriesConfirmedAt === null &&
+              !isCancelIntent(data.rawMessage) &&
+              !isUndoIntent(data.rawMessage)) ||
+            (currentState === 'EXPENSE_REVIEW' &&
+              data.callbackData === undefined &&
+              parseExpensePaymentCommand(data.rawMessage) !== null) ||
+            (currentState === 'EXPENSE_CORRECTING' &&
+              parseExpenseCategoryChoice(conversationState?.statePayload) !== null)
+          ) {
+            await routeByState(currentState, data, conversationState, opts, messaging);
+            return;
+          }
+          let semanticTurn = earlySemanticTurn;
+          if (conversationState && !earlySemanticObserved) {
+            try {
+              semanticTurn = await opts.observeSemanticRouting.execute({
+                userId,
+                externalMessageId: data.externalMessageId,
+                rawMessage: data.rawMessage,
+                conversationState,
+                deterministicDecision,
+              });
+            } catch {
+              opts.logger.error({
+                msg: 'Semantic shadow observation failed unexpectedly',
+                endpoint: 'processMessageJob',
+                code: 'SEMANTIC_OBSERVATION_FAILED',
+              });
+            }
+          }
+          opts.transitionState.assertExecutionIsValid(userId);
+          if (semanticTurn?.status === 'clarification') {
+            await messaging.sendMessage(
+              externalId,
+              await currentSemanticGuidance(opts, userId, semanticTurn.reason),
+            );
+            return;
+          }
+          if (semanticTurn?.status === 'help_action') {
+            await messaging.sendMessage(
+              externalId,
+              await currentSemanticGuidance(opts, userId, 'unsupported_action'),
+            );
+            return;
+          }
+          if (semanticTurn?.status === 'expense_action' && conversationState !== null) {
+            let outcome: Awaited<ReturnType<DispatchExpenseSemanticAction['execute']>>;
+            try {
+              outcome = await opts.dispatchExpenseSemanticAction.execute({
+                userId,
+                externalId,
+                externalMessageId: data.externalMessageId,
+                receivedAt: data.receivedAt,
+                channel,
+                rawMessage: data.rawMessage,
+                conversationState,
+                expected: semanticTurn.expected,
+                decision: semanticTurn.decision,
+              });
+            } catch (error) {
+              opts.observeSemanticRouting.recordExpenseDispatch?.(semanticTurn, {
+                status: 'clarification_required',
+                reason: 'dispatch_failed',
+              });
+              throw error;
+            }
+            opts.observeSemanticRouting.recordExpenseDispatch?.(semanticTurn, outcome);
+            opts.transitionState.assertExecutionIsValid(userId);
+            if (
+              semanticTurn.decision.action === 'register_expense' &&
+              conversationState.currentState === 'EXPENSE_CLARIFYING' &&
+              outcome.status !== 'clarification_required'
+            ) {
+              await messaging.sendMessage(externalId, expenseCopies.clarificationInterrupted());
+            }
+            if (outcome.status === 'categories_result') {
+              await messaging.sendMessage(externalId, expenseCategoriesCopy(outcome.result));
+            } else if (outcome.status === 'authorization_required') {
+              await messaging.sendMessage(externalId, expenseCopies.saveAuthorizationFailure());
+            } else if (outcome.status === 'missing_data') {
+              await messaging.sendMessage(
+                externalId,
+                outcome.field === 'monto'
+                  ? expenseCopies.clarificationAmount()
+                  : expenseCopies.clarificationCurrency(),
+              );
+            } else if (outcome.status === 'review_required') {
+              if (outcome.payload.awaitingZeroConfirmation === true) {
+                await presentZeroAmountConfirmation(
+                  userId,
+                  outcome.payload,
+                  messaging,
+                  externalId,
+                  opts,
+                );
+              } else {
+                await presentExpenseSummary(userId, outcome.payload, messaging, externalId, opts);
+              }
+            } else if (outcome.status === 'category_choice') {
+              await renderExpenseReviewReplyOutcome(
+                outcome.correction,
+                userId,
                 messaging,
                 externalId,
                 opts,
               );
-            } else {
-              await presentExpenseSummary(userId, outcome.payload, messaging, externalId, opts);
+            } else if (outcome.status === 'expense_queued') {
+              await acknowledgeQueuedExpense(
+                outcome.pendingCount,
+                userId,
+                messaging,
+                externalId,
+                opts,
+              );
+            } else if (outcome.status === 'queue_full') {
+              await messaging.sendMessage(externalId, expenseCopies.expenseQueueFull());
+            } else if (outcome.status === 'clarification_required') {
+              await messaging.sendMessage(
+                externalId,
+                await currentSemanticGuidance(opts, userId, outcome.reason),
+              );
             }
-          } else if (outcome.status === 'category_choice') {
-            await renderExpenseReviewReplyOutcome(
-              outcome.correction,
-              userId,
-              messaging,
-              externalId,
-              opts,
-            );
-          } else if (outcome.status === 'queue_full') {
-            await messaging.sendMessage(externalId, expenseCopies.expenseQueueFull());
-          } else if (outcome.status === 'clarification_required') {
-            await messaging.sendMessage(
-              externalId,
-              await currentSemanticGuidance(opts, userId, outcome.reason),
-            );
-          }
-          return;
-        }
-        if (semanticTurn?.status === 'control_action' && conversationState !== null) {
-          if (!opts.dispatchControlSemanticAction) {
-            opts.observeSemanticRouting.recordControlDispatch?.(semanticTurn, {
-              status: 'clarification_required',
-              reason: 'unsupported_action',
-            });
-            await messaging.sendMessage(
-              externalId,
-              await currentSemanticGuidance(opts, userId, 'unsupported_action', true),
-            );
             return;
           }
-          let outcome: Awaited<ReturnType<DispatchControlSemanticAction['execute']>>;
-          try {
-            outcome = await opts.dispatchControlSemanticAction.execute({
-              userId,
-              externalId,
-              channel,
-              conversationState,
-              expected: semanticTurn.expected,
-              decision: semanticTurn.decision,
-              provenance: semanticTurn.provenance,
-            });
-          } catch (error) {
-            opts.observeSemanticRouting.recordControlDispatch?.(semanticTurn, {
-              status: 'clarification_required',
-              reason: 'dispatch_failed',
-            });
-            throw error;
-          }
-          opts.observeSemanticRouting.recordControlDispatch?.(semanticTurn, outcome);
-          opts.transitionState.assertExecutionIsValid(userId);
-          if (outcome.status === 'undo_unavailable') {
-            await messaging.sendMessage(externalId, expenseCopies.undoNotFound());
-          } else if (outcome.status === 'explicit_command_required') {
-            await messaging.sendMessage(externalId, expenseCopies.saveRetryRecoveryChoice());
-          } else if (outcome.status === 'clarification_required') {
-            await messaging.sendMessage(
-              externalId,
-              await currentSemanticGuidance(opts, userId, outcome.reason, true),
-            );
-          }
-          return;
-        }
-        if (semanticTurn?.status === 'option_selection' && conversationState !== null) {
-          if (opts.dispatchOptionSelection === null || opts.dispatchOptionSelection === undefined) {
-            opts.observeSemanticRouting.recordOptionDispatch?.(semanticTurn, {
-              status: 'clarification_required',
-              reason: 'unsupported_action',
-            });
-            await messaging.sendMessage(
-              externalId,
-              await currentSemanticGuidance(opts, userId, 'not_found'),
-            );
+          if (semanticTurn?.status === 'control_action' && conversationState !== null) {
+            if (!opts.dispatchControlSemanticAction) {
+              opts.observeSemanticRouting.recordControlDispatch?.(semanticTurn, {
+                status: 'clarification_required',
+                reason: 'unsupported_action',
+              });
+              await messaging.sendMessage(
+                externalId,
+                await currentSemanticGuidance(opts, userId, 'unsupported_action', true),
+              );
+              return;
+            }
+            let outcome: Awaited<ReturnType<DispatchControlSemanticAction['execute']>>;
+            try {
+              outcome = await opts.dispatchControlSemanticAction.execute({
+                userId,
+                externalId,
+                channel,
+                conversationState,
+                expected: semanticTurn.expected,
+                decision: semanticTurn.decision,
+                provenance: semanticTurn.provenance,
+              });
+            } catch (error) {
+              opts.observeSemanticRouting.recordControlDispatch?.(semanticTurn, {
+                status: 'clarification_required',
+                reason: 'dispatch_failed',
+              });
+              throw error;
+            }
+            opts.observeSemanticRouting.recordControlDispatch?.(semanticTurn, outcome);
+            opts.transitionState.assertExecutionIsValid(userId);
+            if (outcome.status === 'undo_unavailable') {
+              await messaging.sendMessage(externalId, expenseCopies.undoNotFound());
+            } else if (outcome.status === 'explicit_command_required') {
+              await messaging.sendMessage(externalId, expenseCopies.saveRetryRecoveryChoice());
+            } else if (outcome.status === 'clarification_required') {
+              await messaging.sendMessage(
+                externalId,
+                await currentSemanticGuidance(opts, userId, outcome.reason, true),
+              );
+            }
             return;
           }
-          let outcome: Awaited<ReturnType<DispatchOptionSelection['execute']>>;
-          try {
-            outcome = await opts.dispatchOptionSelection.execute({
-              userId,
-              externalId,
-              channel,
-              conversationState,
-              expected: semanticTurn.expected,
-              snapshot: semanticTurn.snapshot,
-              decision: semanticTurn.decision,
-            });
-          } catch (error) {
-            opts.observeSemanticRouting.recordOptionDispatch?.(semanticTurn, {
-              status: 'clarification_required',
-              reason: 'dispatch_failed',
-            });
-            throw error;
+          if (semanticTurn?.status === 'option_selection' && conversationState !== null) {
+            if (
+              opts.dispatchOptionSelection === null ||
+              opts.dispatchOptionSelection === undefined
+            ) {
+              opts.observeSemanticRouting.recordOptionDispatch?.(semanticTurn, {
+                status: 'clarification_required',
+                reason: 'unsupported_action',
+              });
+              await messaging.sendMessage(
+                externalId,
+                await currentSemanticGuidance(opts, userId, 'not_found'),
+              );
+              return;
+            }
+            let outcome: Awaited<ReturnType<DispatchOptionSelection['execute']>>;
+            try {
+              outcome = await opts.dispatchOptionSelection.execute({
+                userId,
+                externalId,
+                channel,
+                conversationState,
+                expected: semanticTurn.expected,
+                snapshot: semanticTurn.snapshot,
+                decision: semanticTurn.decision,
+              });
+            } catch (error) {
+              opts.observeSemanticRouting.recordOptionDispatch?.(semanticTurn, {
+                status: 'clarification_required',
+                reason: 'dispatch_failed',
+              });
+              throw error;
+            }
+            opts.observeSemanticRouting.recordOptionDispatch?.(semanticTurn, outcome);
+            opts.transitionState.assertExecutionIsValid(userId);
+            if (outcome.status === 'clarification_required') {
+              await messaging.sendMessage(
+                externalId,
+                await currentSemanticGuidance(opts, userId, outcome.reason),
+              );
+            }
+            return;
           }
-          opts.observeSemanticRouting.recordOptionDispatch?.(semanticTurn, outcome);
-          opts.transitionState.assertExecutionIsValid(userId);
-          if (outcome.status === 'clarification_required') {
+          return deterministicDecision.kind === 'expense_guidance'
+            ? opts.sendGuidance.execute(externalId)
+            : routeByState(currentState, data, conversationState, opts, messaging);
+        };
+        if (conversationState) {
+          await opts.transitionState.runWithState(conversationState, route);
+        } else {
+          await opts.transitionState.runForUser(userId, route);
+        }
+      } catch (err) {
+        if (err instanceof AccountDeletionInProgressError) return;
+        if (err instanceof StaleConversationStateError) return;
+        if (err instanceof RecoveredExpenseExtractionError) {
+          if (!leaseValid) return;
+          const effective = await readRecoveryState(() =>
+            opts.getConversationState.execute({ userId }),
+          );
+          if (
+            effective?.currentState !== 'IDLE' ||
+            effective.revision !== err.recoveredRevision ||
+            resolveRecoveryContext(effective) !== 'idle' ||
+            !leaseValid
+          )
+            return;
+          opts.logger.error({
+            msg: 'Initial expense interpretation failed; state recovered',
+            endpoint: 'processMessageJob',
+            code: err.code,
+            ...(err.reason === undefined
+              ? {}
+              : { stage: 'expense_date_validation', reason: err.reason }),
+            userId,
+            correlationId: `${channel}:${data.externalMessageId}`,
+          });
+          try {
             await messaging.sendMessage(
               externalId,
-              await currentSemanticGuidance(opts, userId, outcome.reason),
+              err.code === 'EXPENSE_DATE_INVALID'
+                ? expenseCopies.invalidDateRecovered()
+                : err.code === 'LLM_TIMEOUT'
+                  ? expenseCopies.extractionTimeout()
+                  : expenseCopies.extractionFailed(),
             );
+          } catch {
+            opts.logger.error({
+              msg: 'Failed to send extraction recovery message',
+              endpoint: 'processMessageJob',
+              code: 'FALLBACK_SEND_FAILED',
+              userId,
+            });
           }
           return;
         }
-        return deterministicDecision.kind === 'expense_guidance'
-          ? opts.sendGuidance.execute(externalId)
-          : routeByState(currentState, data, conversationState, opts, messaging);
-      };
-      if (conversationState) {
-        await opts.transitionState.runWithState(conversationState, route);
-      } else {
-        await opts.transitionState.runForUser(userId, route);
-      }
-    } catch (err) {
-      if (err instanceof AccountDeletionInProgressError) return;
-      if (err instanceof StaleConversationStateError) return;
-      if (err instanceof RecoveredExpenseExtractionError) {
-        if (!leaseValid) return;
-        const effective = await readRecoveryState(() =>
-          opts.getConversationState.execute({ userId }),
-        );
-        if (
-          effective?.currentState !== 'IDLE' ||
-          effective.revision !== err.recoveredRevision ||
-          resolveRecoveryContext(effective) !== 'idle' ||
-          !leaseValid
-        )
+        if (err instanceof ExpenseDateInvalidError) {
+          if (!leaseValid) return;
+          opts.logger.error({
+            msg: 'Expense date validation failed',
+            endpoint: 'processMessageJob',
+            code: err.code,
+            stage: 'expense_date_validation',
+            reason: err.reason,
+            userId,
+            correlationId: `${channel}:${data.externalMessageId}`,
+          });
+          const effective = await readRecoveryState(() =>
+            opts.getConversationState.execute({ userId }),
+          );
+          try {
+            await messaging.sendMessage(
+              externalId,
+              expenseCopies.invalidDate(resolveRecoveryContext(effective)),
+            );
+          } catch {
+            opts.logger.error({
+              msg: 'Failed to send date validation guidance',
+              endpoint: 'processMessageJob',
+              code: 'FALLBACK_SEND_FAILED',
+              userId,
+            });
+          }
           return;
+        }
         opts.logger.error({
-          msg: 'Initial expense interpretation failed; state recovered',
+          msg: 'process-message handler threw unexpectedly',
           endpoint: 'processMessageJob',
-          code: err.code,
-          ...(err.reason === undefined
-            ? {}
-            : { stage: 'expense_date_validation', reason: err.reason }),
+          code: 'UNEXPECTED_HANDLER_ERROR',
           userId,
-          correlationId: `${channel}:${data.externalMessageId}`,
+          ...(err instanceof SpreadsheetError
+            ? { providerDiagnostic: err.providerDiagnostic }
+            : {}),
+          errorType: err instanceof Error ? err.constructor.name : 'unknown',
+          error: err instanceof Error ? err.message : String(err),
         });
         try {
-          await messaging.sendMessage(
-            externalId,
-            err.code === 'EXPENSE_DATE_INVALID'
-              ? expenseCopies.invalidDateRecovered()
-              : err.code === 'LLM_TIMEOUT'
-                ? expenseCopies.extractionTimeout()
-                : expenseCopies.extractionFailed(),
+          const effective = await readRecoveryState(() =>
+            opts.getConversationState.execute({ userId }),
           );
-        } catch {
+          const context = resolveRecoveryContext(effective);
+          const message =
+            context === 'cancellable' &&
+            effective?.currentState.startsWith('SETTINGS_') &&
+            effective.revision === conversationState?.revision &&
+            effective.currentState === conversationState?.currentState &&
+            err instanceof SpreadsheetError
+              ? spreadsheetRecoveryCopies.readFailure(err, 'settings', 'la misma selección')
+              : expenseCopies.fallbackError(context);
+          await messaging.sendMessage(externalId, message);
+        } catch (sendErr) {
           opts.logger.error({
-            msg: 'Failed to send extraction recovery message',
+            msg: 'Failed to send fallback error after handler failure',
             endpoint: 'processMessageJob',
             code: 'FALLBACK_SEND_FAILED',
             userId,
+            error: sendErr instanceof Error ? sendErr.message : String(sendErr),
           });
         }
+      }
+    };
+    if (!leaseValid) return;
+    try {
+      if (conversationState)
+        await opts.transitionState.runWithState(conversationState, processObservedMessage);
+      else await opts.transitionState.runForUser(userId, processObservedMessage);
+    } catch (error) {
+      if (!leaseValid || error instanceof StaleConversationStateError) {
+        opts.observeSemanticRouting.recordAdmissionRejected?.(
+          earlySemanticTurn,
+          leaseValid ? 'stale_context' : 'lease_lost',
+        );
         return;
       }
-      if (err instanceof ExpenseDateInvalidError) {
-        if (!leaseValid) return;
-        opts.logger.error({
-          msg: 'Expense date validation failed',
-          endpoint: 'processMessageJob',
-          code: err.code,
-          stage: 'expense_date_validation',
-          reason: err.reason,
-          userId,
-          correlationId: `${channel}:${data.externalMessageId}`,
-        });
-        const effective = await readRecoveryState(() =>
-          opts.getConversationState.execute({ userId }),
-        );
-        try {
-          await messaging.sendMessage(
-            externalId,
-            expenseCopies.invalidDate(resolveRecoveryContext(effective)),
-          );
-        } catch {
-          opts.logger.error({
-            msg: 'Failed to send date validation guidance',
-            endpoint: 'processMessageJob',
-            code: 'FALLBACK_SEND_FAILED',
-            userId,
-          });
-        }
-        return;
-      }
-      opts.logger.error({
-        msg: 'process-message handler threw unexpectedly',
-        endpoint: 'processMessageJob',
-        code: 'UNEXPECTED_HANDLER_ERROR',
-        userId,
-        ...(err instanceof SpreadsheetError ? { providerDiagnostic: err.providerDiagnostic } : {}),
-        errorType: err instanceof Error ? err.constructor.name : 'unknown',
-        error: err instanceof Error ? err.message : String(err),
-      });
-      try {
-        const effective = await readRecoveryState(() =>
-          opts.getConversationState.execute({ userId }),
-        );
-        const context = resolveRecoveryContext(effective);
-        const message =
-          context === 'cancellable' &&
-          effective?.currentState.startsWith('SETTINGS_') &&
-          effective.revision === conversationState?.revision &&
-          effective.currentState === conversationState?.currentState &&
-          err instanceof SpreadsheetError
-            ? spreadsheetRecoveryCopies.readFailure(err, 'settings', 'la misma selección')
-            : expenseCopies.fallbackError(context);
-        await messaging.sendMessage(externalId, message);
-      } catch (sendErr) {
-        opts.logger.error({
-          msg: 'Failed to send fallback error after handler failure',
-          endpoint: 'processMessageJob',
-          code: 'FALLBACK_SEND_FAILED',
-          userId,
-          error: sendErr instanceof Error ? sendErr.message : String(sendErr),
-        });
-      }
+      throw error;
     }
   } finally {
     clearInterval(renewalTimer);
@@ -877,6 +1022,30 @@ export async function processMessageJob(
       });
     }
   }
+}
+
+async function consumeImmediateUndoEligibility(
+  state: ConversationState,
+  opts: MessageWorkerDeps,
+): Promise<ConversationState> {
+  if (
+    !['IDLE', 'EXPENSE_REVIEW'].includes(state.currentState) ||
+    !state.statePayload?.immediateUndoExpenseId ||
+    getFinancialExecutionClaim(state.statePayload) !== null ||
+    (state.expiresAt !== null && state.expiresAt.getTime() <= Date.now())
+  )
+    return state;
+  const payload = { ...state.statePayload };
+  delete payload.immediateUndoExpenseId;
+  const result = await opts.transitionState.execute({
+    userId: state.userId,
+    targetState: state.currentState,
+    payload: Object.keys(payload).length ? payload : null,
+    expiresAt: state.expiresAt,
+    expected: opts.transitionState.precondition(state, 'unexpired'),
+  });
+  if (result.status !== 'updated') throw new StaleConversationStateError(result);
+  return result.state;
 }
 
 async function handleAccountDeletionPreview(
@@ -998,13 +1167,8 @@ async function routeByState(
 
   // The immediate-undo token is valid for precisely the next inbound message.
   // Clear it before any other routing path, including global cancellation.
-  const isImmediateUndoCommand = currentState === 'IDLE' && isUndoIntent(rawMessage);
-  if (
-    currentState === 'IDLE' &&
-    conversationState?.statePayload?.immediateUndoExpenseId &&
-    !isImmediateUndoCommand
-  ) {
-    await opts.transitionState.execute({ userId, targetState: 'IDLE', payload: null });
+  if (conversationState && !isUndoIntent(rawMessage)) {
+    conversationState = await consumeImmediateUndoEligibility(conversationState, opts);
   }
 
   if (
@@ -1458,6 +1622,8 @@ async function routeByState(
     const outcome = await opts.queuePendingExpense.execute({ userId, rawMessage, channel });
     if (outcome.status === 'full') {
       await messaging.sendMessage(externalId, expenseCopies.expenseQueueFull());
+    } else {
+      await acknowledgeQueuedExpense(outcome.pendingCount, userId, messaging, externalId, opts);
     }
     return;
   }
@@ -2726,11 +2892,45 @@ async function handleExpenseCorrection(
     const queueOutcome = await opts.queuePendingExpense.execute({ userId, rawMessage, channel });
     if (queueOutcome.status === 'full') {
       await messaging.sendMessage(externalId, expenseCopies.expenseQueueFull());
+    } else {
+      await acknowledgeQueuedExpense(
+        queueOutcome.pendingCount,
+        userId,
+        messaging,
+        externalId,
+        opts,
+      );
     }
     return;
   }
 
   await renderExpenseReviewReplyOutcome(outcome, userId, messaging, externalId, opts);
+}
+
+async function acknowledgeQueuedExpense(
+  pendingCount: 1 | 2,
+  userId: string,
+  messaging: MessagingOutputPort,
+  externalId: string,
+  opts: MessageWorkerDeps,
+): Promise<void> {
+  // Admission is already durable. Delivery failure must not invite a replay or
+  // turn a successful enqueue into generic handler-failure guidance.
+  try {
+    const delivery = await messaging.sendMessage(
+      externalId,
+      expenseCopies.expenseQueued(pendingCount),
+    );
+    if (delivery.status === 'success') return;
+  } catch {
+    // Keep the accepted expense and the active review unchanged.
+  }
+  opts.logger.error({
+    msg: 'Failed to deliver pending expense acknowledgment',
+    endpoint: 'processMessageJob',
+    code: 'EXPENSE_QUEUE_NOTICE_FAILED',
+    userId,
+  });
 }
 
 async function renderExpenseReviewReplyOutcome(
@@ -2746,7 +2946,9 @@ async function renderExpenseReviewReplyOutcome(
   switch (outcome.status) {
     case 'action_handled':
     case 'handled':
+      return;
     case 'expense_queued':
+      await acknowledgeQueuedExpense(outcome.pendingCount, userId, messaging, externalId, opts);
       return;
     case 'review_required':
       await presentExpenseSummary(userId, outcome.payload, messaging, externalId, opts);
@@ -3008,7 +3210,9 @@ function semanticExpenseGuidance(
     }
   }
   if (conversationState.currentState === 'EXPENSE_REVIEW') {
-    return expenseGuidanceBlocks.ambiguousReview();
+    return reason === 'router_failure'
+      ? expenseGuidanceBlocks.interpretationUnavailableReview()
+      : expenseGuidanceBlocks.ambiguousReview();
   }
   return { action: expenseCopies.semanticExpenseGuidance(expenseReason) };
 }

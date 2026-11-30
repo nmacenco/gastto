@@ -208,6 +208,7 @@ export async function registerWorkers(
     classifyFreeTextExpenseIntent: new ClassifyFreeTextExpenseIntent(),
     deterministicRoutingPolicy: deps.deterministicRoutingPolicy,
     observeSemanticRouting: deps.observeSemanticRouting,
+    getContextualHelp: deps.getContextualHelp,
     dispatchExpenseSemanticAction: deps.dispatchExpenseSemanticAction,
     dispatchControlSemanticAction: deps.dispatchControlSemanticAction,
     dispatchOptionSelection: deps.dispatchOptionSelection ?? null,

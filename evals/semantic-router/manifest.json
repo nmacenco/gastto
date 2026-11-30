@@ -1,13 +1,13 @@
 {
-  "corpusVersion": "semantic-corpus-v7",
-  "labelVersion": "semantic-labels-v7",
-  "frozenOn": "2026-11-28",
-  "corpusSha256": "bd7887a3ee513ee07612d9b25a6e48ad21191492603a60b249a49bd5cc4300d5",
-  "responsesSha256": "22d72dde1569c6d675bef3e4dd4a3efde357bbacbe1978fd162286a251f34cf3",
-  "labelReview": "Version 7 appends category-query language and one new action column across eleven protocol scopes without relabeling earlier cases. Labels were authored from the phase 1 specification before candidate evaluation; independent review remains pending.",
+  "corpusVersion": "semantic-corpus-v9",
+  "labelVersion": "semantic-labels-v9",
+  "frozenOn": "2026-11-30",
+  "corpusSha256": "03b7576b0a7deeff0355f38d717b7ca6cb5d953560b81d75eef43aa3f8317e42",
+  "responsesSha256": "c83664f0976d7216e4cc702cb490ae59272b701fd3c3435a27b841dc9f605b25",
+  "labelReview": "Version 9 appends two user-reported Spanish development regressions for standalone correction and queued expense after help. Labels follow the intended operations in the user transcript; provider predictions were observed during diagnosis. The existing held-out split is unchanged. Independent human review and deployed-model acceptance remain pending.",
   "liveEvaluations": [],
   "splitCounts": {
-    "development": 240,
-    "held_out": 53
+    "development": 263,
+    "held_out": 59
   }
 }

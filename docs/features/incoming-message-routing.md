@@ -1,6 +1,6 @@
 # Feature: Receive, Parse and Route Incoming Messages
 
-With Telegram access approval enabled, the message worker handles pending email requests and approved `continuar` before semantic observation or expense routing. This prevents shadow router model calls before a usable Google OAuth credential exists. See [Telegram access approval](./telegram-access-approval.md).
+With Telegram access approval enabled, pending email requests and exact `continuar` retain their existing admission paths. Approved users may receive read-only [contextual help](./contextual-help.md) before OAuth admission; all other effects still require ordinary admission and current-state validation. Unapproved users receive no semantic call. See [Telegram access approval](./telegram-access-approval.md).
 
 After identity and access approval, exact cancellation of an active flow is routed through its guarded FSM handler before the missing-credential gate. Financial claims retain priority. With missing credentials, exact `continuar` starts or renews OAuth only from `IDLE`, `ONBOARDING_START`, or `ONBOARDING_DRIVE`; other active states receive an explicit safe-exit instruction.
 
@@ -180,7 +180,7 @@ The worker dispatches one validated application operation. It checks the current
 
 The application returns `available` with actual labels, `empty`, `missing_configuration`, or `unavailable`. Controlled Spanish replies present these results and explain how to continue correcting or explicitly confirming the expense. No model-generated category names enter the reply. This read does not change the draft, conversation revision, review binding, expiry or pending queue, and cannot save an expense or mutate the catalog. Exact confirmations and callbacks retain their existing authorization paths.
 
-Off mode uses existing deterministic behavior; shadow mode records the proposal without dispatching the read. Switching an active review back to off therefore stops category tool dispatch. Enabled dispatch observations use `semantic_router_observation` with `proposedAction`, `toolDispatched` and `toolResultCode`, without labels or raw user text. Contract, policy and prompt versions are `semantic-contract-v3`, `semantic-policy-v4` and runtime `semantic-router-v5` (the standalone OpenAI evaluator retains `semantic-openai-v4`). The evaluation corpus is `semantic-corpus-v7` with `semantic-labels-v7`, adding the new protocol column and Spanish development examples. Prior release reports remain historical evidence and do not establish acceptance of these versions.
+Off mode uses existing deterministic behavior; shadow mode records the proposal without dispatching the read. Switching an active review back to off therefore stops category tool dispatch. Enabled dispatch observations use `semantic_router_observation` with `proposedAction`, `toolDispatched` and `toolResultCode`, without labels or raw user text. Contract, policy and prompt versions are `semantic-contract-v4`, `semantic-policy-v5` and runtime `semantic-router-v7` (the standalone OpenAI evaluator retains `semantic-openai-v6`). The active evaluation corpus is `semantic-corpus-v9` with `semantic-labels-v9`, including category/help protocol cases and Spanish development regressions. The two reported correction/queue messages are development cases; the held-out split was not changed by this follow-up. Prior release reports remain historical evidence and do not establish acceptance of these versions.
 
 Verification covers strict tool arguments, active and foreign catalog filtering, lookup failures, stale/expired/unpresented reviews and post-read races. The database-backed webhook suite covers both Spanish questions, duplicate ingestion, mixed-intent clarification, correction followed by exactly one explicit save, and rollback to shadow/off. Router responses in automated tests are controlled fixtures; they do not measure live language understanding.
 
@@ -192,3 +192,27 @@ Semantic routing now uses the same primary provider, model and credential as exp
 The infrastructure factory translates OpenAI/Groq strict JSON Schema, NVIDIA JSON mode, and Anthropic's forced single tool proposal into the same closed decision schema. Vendor formatting does not execute a tool. Common validation rejects extra arguments, malformed output, multiple/unsolicited tool calls and oversized/truncated responses. Timeouts, cancellation and schema failures preserve existing fail-closed worker behavior. Metadata identifies the provider actually called. Provider-specific support is covered by mocked HTTP contracts; live compatibility must be validated for the deployed model before expanding a rollout.
 
 The off/shadow/enabled flags, per-state action policy, snapshot checks and deterministic financial authorization are unchanged. The initial-extraction fallback remains extraction-specific. A routing failure cannot silently invoke a different provider or authorize a financial write. The standalone OpenAI evaluator remains an explicit isolated evaluation tool, separate from runtime selection.
+
+
+## Contextual-help dispatch
+
+The existing resolver returns a `help_action` for a strict `request_contextual_help` topic in idle or presented review. One read-only operation checks identity, snapshot and stored setup status, then application copies render reviewed instructions. No settings flow or deferred request is created. An early informational proposal is reused after ordinary admission for non-help routing, without another model call. Metadata records safe topic/content version, dispatch/result and delivery outcome. See [contextual help](./contextual-help.md) for the exact scope and preserved invariants.
+
+
+## Review safety corrections (2026-11-30)
+
+One owned execution context now spans OAuth admission and dispatch. Losing the lease invalidates that context; nested same-user scopes cannot reopen it, and snapshot/dispatcher checks retain the invalidation. An undispatched proposal rejected by OAuth or lease loss records `toolDispatched: false` with `oauth_rejected` or `lease_lost`. A stale rejected scope can record `stale_context`. Cancellation uses whole-message commands rather than prefixes in both the initial policy and the downstream review resolver. Informational turns also expire the previous save's immediate-undo grant during queued review without changing its binding, deadline or queue. See [contextual help](./contextual-help.md) and [expense cancellation](./expense-cancellation.md).
+
+
+## Generation rejection during review (2026-11-30)
+
+Groq HTTP 400 errors with `json_validate_failed` or `tool_use_failed` map to `INVALID_OUTPUT`; other unsupported request/model errors retain `UNSUPPORTED_CONFIGURATION`, and rate limiting retains `PROVIDER_ERROR`. Rejected bodies are never salvaged or logged, and no second call or fallback provider is used. Enabled routing carries a typed `router_failure` continuation to the worker. During review it explicitly reports that the message was not interpreted or queued, preserving the current review and FIFO queue. Shadow/off behavior is unchanged.
+
+The runtime prompt is `semantic-router-v7` (isolated OpenAI evaluator `semantic-openai-v6`). It distinguishes a standalone amount correction after help from a separate completed expense. Groq's exact `openai/gpt-oss-20b` and `openai/gpt-oss-120b` models use low reasoning inside the configured completion-token cap; other model/provider protocols keep their existing options. The opt-in local Compose trial sets that cap to 1,024. See the [provider-profile ADR](../adr/2026-11-30-bound-groq-semantic-reasoning.md).
+
+
+## Pending-expense admission feedback (2026-11-30)
+
+The initial processing receipt is followed by an explicit Spanish acknowledgment once an additional expense is durably queued. Both semantic and deterministic admission paths report the number of waiting expenses and ask the user to finish or cancel the current one. This acknowledgment does not re-present or replace the active review, refresh its deadline or authorize a save. A full queue returns its existing limit message, without a success acknowledgment.
+
+Failure to deliver the acknowledgment records `EXPENSE_QUEUE_NOTICE_FAILED` without repeating the queue operation or sending generic resend guidance. Separate message identities still represent separate requests, even if their text is identical. The [expense confirmation contract](./expense-confirmation.md) documents counts during admission and FIFO continuation.

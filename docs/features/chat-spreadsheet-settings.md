@@ -56,3 +56,13 @@ The menu preserves options 1–7 and separates the number prompt from cancellati
 ## Final readability audit (2026-11-16)
 
 The expiry notice separates its outcome from the `configuración` command. No cancellation is advertised after the flow has expired. See [conversational message formatting](./conversational-message-formatting.md) for scope and intentional exceptions.
+
+
+## Procedural questions
+
+[Contextual help](./contextual-help.md) explains the existing menu and sheet-change procedure from idle or presented expense review. Asking how to configure never opens the menu or creates a candidate. Review guidance requires finishing/cancelling active expenses first, including queued reviews, and does not retain a settings request for later. Runtime capabilities determine which options can be advertised.
+
+
+## Reconnecting without access approval
+
+For an already selected Google file/sheet with missing or revoked stored credentials and access approval disabled, contextual help points to `configuración` then `2. Volver a autorizar Google`, when that handler is wired. `empezar` is reserved for incomplete initial configuration. Help itself neither opens settings nor starts OAuth.

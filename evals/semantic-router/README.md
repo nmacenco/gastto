@@ -6,12 +6,12 @@ required. This smoke set and its separate `offline-responses.json` stay intact.
 
 ## Expanded corpus
 
-`corpus.json` contains 293 cases under `semantic-corpus-v7`:
+`corpus.json` contains 322 cases under `semantic-corpus-v9`:
 
 | Split       | Language | Protocol | Deterministic only | Total |
 | ----------- | -------: | -------: | -----------------: | ----: |
-| development |      102 |      134 |                  4 |   240 |
-| held_out    |       52 |        1 |                  0 |    53 |
+| development |      114 |      145 |                  4 |   263 |
+| held_out    |       58 |        1 |                  0 |    59 |
 
 Every eligible scope has language examples in each split. The eleven scopes are
 IDLE, EXPENSE_RECEIVING, EXPENSE_CLARIFYING, EXPENSE_REVIEW, EXPENSE_CORRECTING,
@@ -21,7 +21,7 @@ ONBOARDING_SHEET at the normal step, plus ONBOARDING_SHEET `idk` and
 development cases carry effect-free resolution expectations for file/default,
 sheet/default, and sheet/idk snapshots; they do not enable runtime selection.
 
-The development protocol grid covers all eleven actions in each of these eleven scopes.
+The development protocol grid covers all twelve actions in each of these eleven scopes.
 Other protocol cases exercise all safe error codes and malformed output. Tags
 include `protocol` for boundary-only stimuli, which never enter live language
 scoring. Explicit confirmations are `deterministic_only`, not semantic authority.
@@ -30,15 +30,17 @@ are listed by the report, not falsely recorded as model-tested.
 
 ## Label and split provenance
 
-Labels were authored from ADR-023 and scenario meaning and reviewed without candidate
-predictions. The v2 labels were frozen on 2026-09-12; the appended stateful v3,
+Earlier labels were authored from ADR-023 and scenario meaning and reviewed without
+candidate predictions. Version 9 adds two user-reported development regressions whose
+candidate predictions were observed during diagnosis; provenance records that distinction. The v2 labels were frozen on 2026-09-12; the appended stateful v3,
 effect-free option-resolution v4/v5, and control-flow v6 labels were frozen before
 running their corresponding fixtures. The v6 labels were frozen on 2026-09-18.
-No live candidate was evaluated or used for prompt tuning. Independent human label
-adjudication remains pending. These synthetic labels should not be presented as a
+The reported v9 messages informed the current prompt adjustment; they are development
+cases, not an independent comparison. The existing held-out split is unchanged by v9.
+Independent human label adjudication remains pending. These synthetic labels should not be presented as a
 representative, externally reviewed benchmark.
 
-- Label version: `semantic-labels-v7`.
+- Label version: `semantic-labels-v9`.
 - Split version: `family-split-v5`.
 - Leakage-check normalization: `nfkc-case-whitespace-v1` (NFKC, Spanish lowercase,
   collapse whitespace, trim). Messages sent to the router retain their original text.
@@ -171,3 +173,8 @@ ownership. Implementation and fixture success alone do not activate a state.
 
 
 Version 7 (2026-11-28) adds eleven protocol cases for the parameterless category query and five development language cases covering Spanish paraphrases and mixed requests. Existing held-out cases and decisions remain unchanged; no held-out category language set or live category-query result is claimed. Corpus and label versions change because the action contract expanded. Historical v6 release reports remain unchanged.
+
+
+## Contextual help and reported continuations (active corpus v9)
+
+The active corpus is `semantic-corpus-v9` / `semantic-labels-v9`: 263 development and 59 held-out cases. Version 8 added eleven help protocol cases and sixteen Spanish language cases. Version 9 adds `El importe era 12 euros` and `Taxi 20 euros TC` as development regressions for correction and additional-expense admission during review. No earlier decision or held-out case was relabeled. Help decisions compare both action and topic. Active schema/policy versions remain v4/v5; prompts are runtime `semantic-router-v7` and isolated evaluator `semantic-openai-v6`. Manifest hashes pin the artifact bytes; historical release artifacts remain unchanged. Independent human review and a live held-out evaluation remain pending; offline fixtures and small diagnostic real-provider probes are not model accuracy or completed chat evidence.

@@ -65,3 +65,8 @@ Apply migration `0006_add_undo_confirming_state.sql` with `pnpm db:migrate` to e
 ## Expense message formatting (2026-11-16)
 
 Undo confirmation separates the record identity/time, the `sí` instruction, and optional cancellation footer. Failure guidance separates the outcome from the next action. Operation claims, confirmation binding, deletion rules, and timestamp/amount formatting are unchanged. See [conversational message formatting](./conversational-message-formatting.md).
+
+
+## Informational messages after a save
+
+An accepted [contextual-help](./contextual-help.md) question counts as the next inbound non-undo message. The worker consumes the one-message immediate-undo marker before the help snapshot in both idle and a queued expense review. A guarded self-transition removes only that field and increments the conversation row revision; review data, confirmation binding, expiry and pending queue are preserved. A later `deshacer` cannot delete the previous saved expense through the consumed grant. During another review, its normal active-flow restrictions still apply.

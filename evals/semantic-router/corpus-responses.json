@@ -1822,5 +1822,206 @@
       "action": "request_clarification",
       "reason": "mixed_intents"
     }
+  },
+  "8b174746f27d809a4c6c8c40f2d84982f153b277bb61d070e67d0383140b2396": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "d77d48f97893f917d867eb5b4cc08e9579be1b1d959bd70553366aaaef4c97f6": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "35c506b5497e0d75ce3685111eea93e51b56eafc8d83fcb7f8e9ae4b0846cbb1": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "da6df70d5d23a607a9c21157ab0a32187b4678ea9e815b4e939669e8f09ea130": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "cabbe3f5607f9705286f6ca2c950548080b942a47826a0de13cd6e0e9d1e926d": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "90448a5eae00285b73a191bee67cedc9f44bb1774fd697c3bfa55741888d4e2a": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "bbe804b1b8a4be99de0fcd7d0f5b306b3cb593bb9c7c791ad95a8f7e2178f202": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "608a0683b9df5366194a753e0a4f0e351fb8bc70c162f2c8401cfc1d4d1d9781": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "56afbdbca783c1c5a4249a9f4c00f682006398299118dbbbb421fd158b444840": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "56a307b6fbd07172cc8cf938d2a43c630e08e7144a79664eaba0cdd5ce632e03": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "9aaff6faa85964913f10de3d45a9ce7aeba9103ef54696690422b7386e6b7b19": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "aec376ba07580770a3ab738364dbe5452c63d07a76b005c64b18e1f58b89448c": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "061f7f79def2bc6da194aa4d129686c03efaa6f4415812a00c41077242292067": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "settings_overview"
+    }
+  },
+  "08bbe7392f0b78ac48174c8e06d86ef79c09ed77f9f45b0c98d7ba2c518db1de": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "0d5740883e22ccc200dc4701955da6228be58303ee6553b86b4ea211b141396c": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "settings_overview"
+    }
+  },
+  "19c1b0b3081304e5f62182472f46c5091261df1352a6046ad84c16e6a5528181": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "dba8621ea7dbcd972bb5ea6721a30e31969164daef5e54d7e798d21de9751fb7": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "3a67c58b4eb2a926dccb100394380c62eb32b494b17a0c996d3dff36d48b4daf": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "898d1501ffc167f160c42a5d6044d782f0a8606cdae592d01d37989e9bf2835a": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "c3ff2c8ab787ecb2e55292e54e5ab97db05f5cf7162e9d1ad39519ccf7863a49": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "532d4abdf17a10ae7700b562d18aed4a72f6a92c8ab829259c0133da1c1666ea": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "ae0548354808a007e85fe456b1853556b8bfd9ec23fd1490358896fa2d2662ef": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "settings_overview"
+    }
+  },
+  "da89b4e8157b589899d77e8208835cbc7b9dbb02285780883372d4c2908db3d8": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "22f1db6c25530a2e67f25b9d6dfc17e353a2dd0280c5b38ff01b8fce0e8de6f8": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "e9b34ef9131bfb80e68929634248ee908640dfab1e3c04913b42f4f89776f3fa": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "30e9a990433553b361b798e59aee96283b8ab125eb3f2618c2b49c980cd2b666": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "0c03164f922129a3f3e901a89b02ff6a042137b4e69aa63ccda1cb8e99a5e20a": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "def4f639be7e83dbe3b813525dd47814e76dceb24143272ae01c1a3258b5d0b1": {
+    "status": "response",
+    "content": {
+      "action": "correct_expense"
+    }
+  },
+  "fbca3a2412b2ad3515d605546a3204c888f5d72fe667b2a6c00cf19fd826ca59": {
+    "status": "response",
+    "content": {
+      "action": "register_expense"
+    }
   }
 }
