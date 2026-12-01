@@ -215,11 +215,7 @@ Every `ONBOARDING_*` state has an explicit transition to `IDLE`. Generic onboard
 
 Release measurement does not add an FSM state or transition. Expense eligibility starts at the same application-owned admission boundary for deterministic and candidate cohorts. Clarification, correction, queue advancement, and retry continue the original task; they do not create a second denominator entry. Save is the only completed-expense terminal. Cancellation, timeout, failure, and unknown outcome are distinct non-completed terminals. Displayed-option selection and control actions are measured under separate capabilities, so neither can count as a completed expense.
 
-> **Never add conditional conversational flow logic outside the FSM.**
-
-All branching based on "what the user said" or "what step we are in" must be expressed as a state transition inside the FSM. If you find yourself writing an `if` in a service that checks `user.status === 'onboarding'` or `if (message.includes('cancelar'))`, that logic belongs inside the FSM transition table, not in the service layer.
-
-The only place where branching on state is allowed is the **FSM engine** (`src/application/services/ConversationFSM.ts` or equivalent). Everywhere else, the code receives a state and executes the action associated with that state, without deciding what the next state should be.
+The normative ownership requirement is [ARCH-02](../engineering/quality-rules.md#arch-02-business-ownership-and-composition). Application policies and use cases interpret validated state and own guarded transitions. Transport entrypoints adapt and orchestrate without duplicating business authorization. The earlier reference to a single `ConversationFSM.ts` was conceptual; it is not a requirement to invent that file or prohibit legitimate state-aware application policies.
 
 
 ## Contextual help eligibility

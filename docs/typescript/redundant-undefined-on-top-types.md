@@ -2,7 +2,7 @@
 
 ## Convention
 
-Do not add `| undefined` to optional properties whose base type is already a top type (`unknown` or `any`). Since `unknown` includes every possible value, `unknown | undefined` is semantically identical to `unknown` and will trigger `@typescript-eslint/no-redundant-type-constituents`.
+The normative requirement is [TS-01](../engineering/quality-rules.md#ts-01-honest-typescript-contracts). The examples illustrate why top types already include undefined.
 
 ## Benefits
 
