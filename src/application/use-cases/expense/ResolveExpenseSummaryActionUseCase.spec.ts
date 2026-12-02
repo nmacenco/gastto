@@ -608,6 +608,12 @@ describe('ResolveExpenseSummaryActionUseCase', () => {
       chatId: '123456789',
       currentState: 'EXPENSE_REVIEW',
       source: 'callback',
+      callbackData: {
+        action: 'cancel',
+        version: 1,
+        operationId: 'abcdefghijklmnopqrstuv',
+        reviewRevision: 1,
+      },
     });
     expect(sendMessageMock).not.toHaveBeenCalled();
   });

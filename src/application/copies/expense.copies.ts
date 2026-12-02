@@ -1,3 +1,4 @@
+import { reviewControlsGuidance } from '../services/expense-review-controls';
 import { CANCEL_EXIT_HINT, composeMessage, type MessageBlocks } from './compose-message';
 import type { RecoveryContext } from '../services/recovery-context';
 function formatCategoryLabel(
@@ -58,15 +59,19 @@ export const expenseCopies = {
       explanation: highAmount
         ? 'Este monto supera notablemente tu gasto promedio. ¿Confirmamos que es correcto?'
         : '',
-      action: '¿Confirmamos? Responde *sí* o *corregir campo: valor*.',
-      exit: CANCEL_EXIT_HINT,
+      action: highAmount
+        ? '¿Confirmamos? Responde *sí* o *corregir campo: valor*.'
+        : reviewControlsGuidance,
+      exit: highAmount ? CANCEL_EXIT_HINT : '',
     }),
 
-  paymentUnresolved: () =>
+  paymentUnresolved: (explicitControls = false) =>
     composeMessage({
       explanation: 'Antes de guardar, elegí una opción:',
       action: '• medio de pago: Nombre\n• agregar medio de pago\n• sin medio de pago',
-      exit: CANCEL_EXIT_HINT,
+      exit: explicitControls
+        ? 'Podés tocar Corregir o Cancelar. Para recuperar los botones, enviá /revisar; para descartar, /cancelar.'
+        : CANCEL_EXIT_HINT,
     }),
   clarificationAmount: () => composeMessage(expenseGuidanceBlocks.clarificationAmount()),
   clarificationCurrency: () => composeMessage(expenseGuidanceBlocks.clarificationCurrency()),

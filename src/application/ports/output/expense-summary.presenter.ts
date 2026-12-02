@@ -4,13 +4,14 @@
 
 import type { ExpenseSummary } from '../../dtos/expense-summary.dto';
 import type { ExpenseReviewBinding } from '../../../domain/value-objects/expense-review-binding';
+import type { SendResult } from './messaging.port';
 
 export interface ExpenseSummaryPresenter {
-  presentSummary(summary: ExpenseSummary, binding: ExpenseReviewBinding): Promise<void>;
+  presentSummary(summary: ExpenseSummary, binding: ExpenseReviewBinding): Promise<SendResult>;
   showTimeoutWarning(pendingCount?: number): Promise<void>;
   notifyCancellation(): Promise<void>;
   requestHighAmountConfirmation(
     summary: ExpenseSummary,
     binding: ExpenseReviewBinding,
-  ): Promise<void>;
+  ): Promise<SendResult>;
 }

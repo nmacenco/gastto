@@ -1,3 +1,4 @@
+import { isExplicitReviewScope } from '../expense-review-controls';
 // LAYER: Application. Allowlisted projection of persisted state into untrusted model input.
 import {
   getFinancialExecutionClaim,
@@ -52,6 +53,7 @@ export class ProjectSemanticRouterInput {
 
   execute(input: {
     readonly rawMessage: string;
+    readonly channel?: 'telegram' | 'whatsapp';
     readonly conversationState: ConversationState;
   }): SemanticInputProjection {
     const { conversationState } = input;
@@ -78,11 +80,15 @@ export class ProjectSemanticRouterInput {
     const context = this.projectContext(state, substep, conversationState);
     if (!context) return { status: 'unsupported', code: 'INVALID_STATE_CONTEXT' };
 
+    const scope = isExplicitReviewScope(conversationState, input.channel);
+    const scopedActions = allowedActions.filter((action) =>
+      scope ? action !== 'cancel_current_flow' : action !== 'request_review_controls',
+    );
     const projected: SemanticRouterInput = {
       rawMessage: input.rawMessage,
       state,
       substep,
-      allowedActions,
+      allowedActions: scopedActions,
       context: {
         ...context,
         help: allowedActions.includes('request_contextual_help')

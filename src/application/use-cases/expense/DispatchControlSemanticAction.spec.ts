@@ -95,7 +95,7 @@ describe('DispatchControlSemanticAction', () => {
         dispatcher.execute({
           userId: 'user-1',
           externalId: 'chat-1',
-          channel: 'telegram',
+          channel: 'whatsapp',
           conversationState: current,
           expected: stateExpected,
           decision: { action: 'cancel_current_flow' },
@@ -108,7 +108,7 @@ describe('DispatchControlSemanticAction', () => {
         chatId: 'chat-1',
         currentState,
         source: 'semantic',
-        channel: 'telegram',
+        channel: 'whatsapp',
         expected: stateExpected,
       });
       expect(undoLastExpense.execute).not.toHaveBeenCalled();
@@ -133,7 +133,7 @@ describe('DispatchControlSemanticAction', () => {
         dispatcher.execute({
           userId: 'user-1',
           externalId: 'chat-1',
-          channel: 'telegram',
+          channel: 'whatsapp',
           conversationState: current,
           expected: { ...expected, currentState },
           decision: { action: 'cancel_current_flow' },
@@ -155,7 +155,7 @@ describe('DispatchControlSemanticAction', () => {
         dispatcher.execute({
           userId: 'user-1',
           externalId: 'chat-1',
-          channel: 'telegram',
+          channel: 'whatsapp',
           conversationState: current,
           expected,
           decision: { action: 'cancel_current_flow' },
@@ -190,7 +190,7 @@ describe('DispatchControlSemanticAction', () => {
       dispatcher.execute({
         userId: 'user-1',
         externalId: 'chat-1',
-        channel: 'telegram',
+        channel: 'whatsapp',
         conversationState: current,
         expected: idleExpected,
         decision: { action: 'undo_last_expense' },
@@ -249,7 +249,7 @@ describe('DispatchControlSemanticAction', () => {
       dispatcher.execute({
         userId: 'user-1',
         externalId: 'chat-1',
-        channel: 'telegram',
+        channel: 'whatsapp',
         conversationState: current,
         expected: retryExpected,
         decision: { action: 'request_reconfiguration' },
@@ -260,7 +260,7 @@ describe('DispatchControlSemanticAction', () => {
     expect(startSpreadsheetReconfiguration.execute).toHaveBeenCalledWith({
       userId: 'user-1',
       chatId: 'chat-1',
-      channel: 'telegram',
+      channel: 'whatsapp',
       expected: retryExpected,
     });
   });
@@ -276,7 +276,7 @@ describe('DispatchControlSemanticAction', () => {
       dispatcher.execute({
         userId: 'user-1',
         externalId: 'chat-1',
-        channel: 'telegram',
+        channel: 'whatsapp',
         conversationState: current,
         expected: {
           revision: '5',

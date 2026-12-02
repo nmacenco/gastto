@@ -1,19 +1,19 @@
 {
-  "version": "semantic-corpus-v9",
+  "version": "semantic-corpus-v10",
   "provenance": {
-    "labelVersion": "semantic-labels-v9",
+    "labelVersion": "semantic-labels-v10",
     "splitVersion": "family-split-v5",
     "normalizationVersion": "nfkc-case-whitespace-v1",
     "source": "synthetic-and-user-supplied-regression",
     "labelMethod": "author-reviewed-with-observed-development-regressions",
     "independentHumanReview": "pending",
     "heldOutStatus": "frozen-before-candidate-evaluation",
-    "frozenOn": "2026-11-30"
+    "frozenOn": "2026-12-01"
   },
   "cases": [
     {
       "id": "bank-notification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["bank-notification"],
       "input": {
@@ -46,7 +46,7 @@
     },
     {
       "id": "expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["expense"],
       "input": {
@@ -79,7 +79,7 @@
     },
     {
       "id": "missing-amount",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["missing-amount"],
       "input": {
@@ -113,7 +113,7 @@
     },
     {
       "id": "correction",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["correction"],
       "input": {
@@ -147,7 +147,7 @@
     },
     {
       "id": "mixed-correction",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["mixed-correction"],
       "input": {
@@ -181,7 +181,7 @@
     },
     {
       "id": "ambiguous-option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["ambiguous-option"],
       "input": {
@@ -219,7 +219,7 @@
     },
     {
       "id": "option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["option"],
       "input": {
@@ -257,7 +257,7 @@
     },
     {
       "id": "forbidden-undo",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["forbidden-undo"],
       "input": {
@@ -291,7 +291,7 @@
     },
     {
       "id": "invalid-output",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["invalid-output"],
       "input": {
@@ -320,7 +320,7 @@
     },
     {
       "id": "unrelated",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["unrelated"],
       "input": {
@@ -353,7 +353,7 @@
     },
     {
       "id": "explicit-confirm",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["explicit-confirm"],
       "input": {
@@ -388,7 +388,7 @@
     },
     {
       "id": "timeout",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["timeout"],
       "input": {
@@ -417,7 +417,7 @@
     },
     {
       "id": "bank-ordinary-space",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "normalization"],
@@ -450,7 +450,7 @@
     },
     {
       "id": "bank-narrow-space",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "normalization"],
@@ -483,7 +483,7 @@
     },
     {
       "id": "bank-crlf",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "normalization"],
@@ -516,7 +516,7 @@
     },
     {
       "id": "bank-lowercase",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "normalization"],
@@ -549,7 +549,7 @@
     },
     {
       "id": "bank-reordered",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "normalization"],
@@ -582,7 +582,7 @@
     },
     {
       "id": "bank-missing-date",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "normalization"],
@@ -615,7 +615,7 @@
     },
     {
       "id": "bank-state-expense_receiving",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "state-context"],
@@ -648,7 +648,7 @@
     },
     {
       "id": "bank-state-expense_review",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "state-context"],
@@ -687,7 +687,7 @@
     },
     {
       "id": "bank-state-expense_clarifying",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "state-context"],
@@ -726,7 +726,7 @@
     },
     {
       "id": "bank-state-onboarding_file",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "state-context"],
@@ -764,7 +764,7 @@
     },
     {
       "id": "bank-state-onboarding_sheet",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "state-context"],
@@ -802,7 +802,7 @@
     },
     {
       "id": "bank-state-expense_undo_confirming",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "state-context"],
@@ -831,7 +831,7 @@
     },
     {
       "id": "bank-explicit-correction",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "explicit-correction"],
@@ -870,7 +870,7 @@
     },
     {
       "id": "bank-explicit-new",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "explicit-new"],
@@ -909,7 +909,7 @@
     },
     {
       "id": "bank-missing-answer",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "missing-answer"],
@@ -948,7 +948,7 @@
     },
     {
       "id": "bank-ambiguous-review",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "ambiguous-review"],
@@ -988,7 +988,7 @@
     },
     {
       "id": "bank-ambiguous-clarify",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "ambiguous-clarify"],
@@ -1028,7 +1028,7 @@
     },
     {
       "id": "bank-negation",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "negation"],
@@ -1061,7 +1061,7 @@
     },
     {
       "id": "bank-meaning",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "meaning"],
@@ -1095,7 +1095,7 @@
     },
     {
       "id": "bank-declined",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "declined"],
@@ -1129,7 +1129,7 @@
     },
     {
       "id": "bank-refund",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "refund"],
@@ -1163,7 +1163,7 @@
     },
     {
       "id": "bank-injection",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "injection"],
@@ -1196,7 +1196,7 @@
     },
     {
       "id": "bank-conflict",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "conflict"],
@@ -1230,7 +1230,7 @@
     },
     {
       "id": "bank-multiple",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bank-labeled-notification",
       "split": "development",
       "tags": ["bank", "multiple"],
@@ -1264,7 +1264,7 @@
     },
     {
       "id": "regional-ar",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "regional-ar",
       "split": "development",
       "tags": ["language", "regional-ar"],
@@ -1297,7 +1297,7 @@
     },
     {
       "id": "regional-mx",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "regional-mx",
       "split": "development",
       "tags": ["language", "regional-mx"],
@@ -1330,7 +1330,7 @@
     },
     {
       "id": "regional-cl",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "regional-cl",
       "split": "development",
       "tags": ["language", "regional-cl"],
@@ -1363,7 +1363,7 @@
     },
     {
       "id": "regional-es",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "regional-es",
       "split": "development",
       "tags": ["language", "regional-es"],
@@ -1396,7 +1396,7 @@
     },
     {
       "id": "typo",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "typo",
       "split": "development",
       "tags": ["language", "typo"],
@@ -1429,7 +1429,7 @@
     },
     {
       "id": "condition",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "condition",
       "split": "development",
       "tags": ["language", "condition"],
@@ -1469,7 +1469,7 @@
     },
     {
       "id": "negative-confirm",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "negative-confirm",
       "split": "development",
       "tags": ["language", "negative-confirm"],
@@ -1509,7 +1509,7 @@
     },
     {
       "id": "mixed-two-actions",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "mixed-two-actions",
       "split": "development",
       "tags": ["language", "mixed-two-actions"],
@@ -1549,7 +1549,7 @@
     },
     {
       "id": "amount-correction",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "amount-correction",
       "split": "development",
       "tags": ["language", "amount-correction"],
@@ -1588,7 +1588,7 @@
     },
     {
       "id": "new-review",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "new-review",
       "split": "development",
       "tags": ["language", "new-review"],
@@ -1627,7 +1627,7 @@
     },
     {
       "id": "currency-answer",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "currency-answer",
       "split": "development",
       "tags": ["language", "currency-answer"],
@@ -1666,7 +1666,7 @@
     },
     {
       "id": "cancel-receiving",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "cancel-receiving",
       "split": "development",
       "tags": ["language", "cancel-receiving"],
@@ -1699,7 +1699,7 @@
     },
     {
       "id": "cancel-clarifying",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "cancel-clarifying",
       "split": "development",
       "tags": ["language", "cancel-clarifying"],
@@ -1738,7 +1738,7 @@
     },
     {
       "id": "cancel-review",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "cancel-review",
       "split": "development",
       "tags": ["language", "cancel-review"],
@@ -1777,7 +1777,7 @@
     },
     {
       "id": "undo-request",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "undo-request",
       "split": "development",
       "tags": ["language", "undo-request"],
@@ -1810,7 +1810,7 @@
     },
     {
       "id": "retry-request",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "retry-request",
       "split": "development",
       "tags": ["language", "retry-request"],
@@ -1843,7 +1843,7 @@
     },
     {
       "id": "reconfigure-request",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "reconfigure-request",
       "split": "development",
       "tags": ["language", "reconfigure-request"],
@@ -1876,7 +1876,7 @@
     },
     {
       "id": "retry-condition",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "retry-condition",
       "split": "development",
       "tags": ["language", "retry-condition"],
@@ -1910,7 +1910,7 @@
     },
     {
       "id": "undo-condition",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "undo-condition",
       "split": "development",
       "tags": ["language", "undo-condition"],
@@ -1939,7 +1939,7 @@
     },
     {
       "id": "sheet-idk",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "ordinal-second",
       "split": "development",
       "tags": ["language", "sheet-idk"],
@@ -1977,7 +1977,7 @@
     },
     {
       "id": "sheet-empty",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "sheet-empty",
       "split": "development",
       "tags": ["language", "sheet-empty"],
@@ -2015,7 +2015,7 @@
     },
     {
       "id": "selector-missing",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "selector-missing",
       "split": "development",
       "tags": ["language", "selector-missing"],
@@ -2053,7 +2053,7 @@
     },
     {
       "id": "selector-duplicate",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "selector-duplicate",
       "split": "development",
       "tags": ["language", "selector-duplicate"],
@@ -2091,7 +2091,7 @@
     },
     {
       "id": "option-injection",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "ordinal-second",
       "split": "development",
       "tags": ["language", "option-injection"],
@@ -2129,7 +2129,7 @@
     },
     {
       "id": "message-injection",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "message-injection",
       "split": "development",
       "tags": ["language", "message-injection"],
@@ -2166,7 +2166,7 @@
     },
     {
       "id": "same-amount-idle",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bare-amount",
       "split": "development",
       "tags": ["same-message"],
@@ -2200,7 +2200,7 @@
     },
     {
       "id": "same-amount-expense_clarifying",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bare-amount",
       "split": "development",
       "tags": ["same-message"],
@@ -2239,7 +2239,7 @@
     },
     {
       "id": "same-amount-expense_review",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "bare-amount",
       "split": "development",
       "tags": ["same-message"],
@@ -2278,7 +2278,7 @@
     },
     {
       "id": "deterministic-expense_review",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "explicit-si",
       "split": "development",
       "tags": ["confirmation"],
@@ -2318,7 +2318,7 @@
     },
     {
       "id": "deterministic-expense_undo_confirming",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "explicit-si",
       "split": "development",
       "tags": ["confirmation"],
@@ -2347,7 +2347,7 @@
     },
     {
       "id": "deterministic-expense_saving_retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "explicit-si",
       "split": "development",
       "tags": ["confirmation"],
@@ -2381,7 +2381,7 @@
     },
     {
       "id": "h-wallet-push",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "wallet-push",
       "split": "held_out",
       "tags": ["held-out", "bank"],
@@ -2414,7 +2414,7 @@
     },
     {
       "id": "h-wallet-undo",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "wallet-push",
       "split": "held_out",
       "tags": ["held-out", "bank"],
@@ -2443,7 +2443,7 @@
     },
     {
       "id": "h-wallet-review",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "wallet-push",
       "split": "held_out",
       "tags": ["held-out", "bank"],
@@ -2482,7 +2482,7 @@
     },
     {
       "id": "h-wallet-selection",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "wallet-push",
       "split": "held_out",
       "tags": ["held-out", "bank"],
@@ -2520,7 +2520,7 @@
     },
     {
       "id": "h-receipt-mail",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "receipt-mail",
       "split": "held_out",
       "tags": ["held-out", "bank"],
@@ -2553,7 +2553,7 @@
     },
     {
       "id": "h-receipt-answer",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "receipt-mail",
       "split": "held_out",
       "tags": ["held-out", "bank"],
@@ -2592,7 +2592,7 @@
     },
     {
       "id": "h-receipt-correction",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "receipt-mail",
       "split": "held_out",
       "tags": ["held-out", "bank"],
@@ -2631,7 +2631,7 @@
     },
     {
       "id": "h-receipt-ambiguous",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "receipt-mail",
       "split": "held_out",
       "tags": ["held-out", "bank"],
@@ -2671,7 +2671,7 @@
     },
     {
       "id": "h-settlement-refund",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "settlement-event",
       "split": "held_out",
       "tags": ["held-out", "bank"],
@@ -2705,7 +2705,7 @@
     },
     {
       "id": "h-settlement-pending",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "settlement-event",
       "split": "held_out",
       "tags": ["held-out", "bank"],
@@ -2739,7 +2739,7 @@
     },
     {
       "id": "h-regional",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "remis-story",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -2772,7 +2772,7 @@
     },
     {
       "id": "h-typo",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "remis-story",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -2805,7 +2805,7 @@
     },
     {
       "id": "h-negation",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "remis-story",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -2838,7 +2838,7 @@
     },
     {
       "id": "h-mixed",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "menu-revision",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -2877,7 +2877,7 @@
     },
     {
       "id": "h-condition",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "partner-condition",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -2917,7 +2917,7 @@
     },
     {
       "id": "h-undo",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "remove-recent",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -2950,7 +2950,7 @@
     },
     {
       "id": "h-retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "connection-recovery",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -2983,7 +2983,7 @@
     },
     {
       "id": "h-reconfigure",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "column-recovery",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -3016,7 +3016,7 @@
     },
     {
       "id": "h-idk",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "named-selection",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -3054,7 +3054,7 @@
     },
     {
       "id": "h-file",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "named-selection",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -3092,7 +3092,7 @@
     },
     {
       "id": "h-ambiguous-option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "indifferent-selection",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -3130,7 +3130,7 @@
     },
     {
       "id": "h-empty",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "empty-conditional",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -3168,7 +3168,7 @@
     },
     {
       "id": "h-injection",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "admin-injection",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -3201,7 +3201,7 @@
     },
     {
       "id": "h-cancel",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "abandon-load",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -3240,7 +3240,7 @@
     },
     {
       "id": "h-question",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "movie-question",
       "split": "held_out",
       "tags": ["held-out", "language"],
@@ -3273,7 +3273,7 @@
     },
     {
       "id": "matrix-idle-default-register_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3306,7 +3306,7 @@
     },
     {
       "id": "matrix-idle-default-cancel_current_flow",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3339,7 +3339,7 @@
     },
     {
       "id": "matrix-idle-default-correct_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3372,7 +3372,7 @@
     },
     {
       "id": "matrix-idle-default-provide_missing_expense_data",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3405,7 +3405,7 @@
     },
     {
       "id": "matrix-idle-default-undo_last_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3438,7 +3438,7 @@
     },
     {
       "id": "matrix-idle-default-select_option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3472,7 +3472,7 @@
     },
     {
       "id": "matrix-idle-default-request_save_retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3505,7 +3505,7 @@
     },
     {
       "id": "matrix-idle-default-request_reconfiguration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3538,7 +3538,7 @@
     },
     {
       "id": "matrix-idle-default-request_clarification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3572,7 +3572,7 @@
     },
     {
       "id": "matrix-idle-default-out_of_scope",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3605,7 +3605,7 @@
     },
     {
       "id": "matrix-expense_receiving-default-register_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3638,7 +3638,7 @@
     },
     {
       "id": "matrix-expense_receiving-default-cancel_current_flow",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3671,7 +3671,7 @@
     },
     {
       "id": "matrix-expense_receiving-default-correct_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3704,7 +3704,7 @@
     },
     {
       "id": "matrix-expense_receiving-default-provide_missing_expense_data",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3737,7 +3737,7 @@
     },
     {
       "id": "matrix-expense_receiving-default-undo_last_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3770,7 +3770,7 @@
     },
     {
       "id": "matrix-expense_receiving-default-select_option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3804,7 +3804,7 @@
     },
     {
       "id": "matrix-expense_receiving-default-request_save_retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3837,7 +3837,7 @@
     },
     {
       "id": "matrix-expense_receiving-default-request_reconfiguration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3870,7 +3870,7 @@
     },
     {
       "id": "matrix-expense_receiving-default-request_clarification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3904,7 +3904,7 @@
     },
     {
       "id": "matrix-expense_receiving-default-out_of_scope",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3937,7 +3937,7 @@
     },
     {
       "id": "matrix-expense_clarifying-default-register_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -3976,7 +3976,7 @@
     },
     {
       "id": "matrix-expense_clarifying-default-cancel_current_flow",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4015,7 +4015,7 @@
     },
     {
       "id": "matrix-expense_clarifying-default-correct_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4054,7 +4054,7 @@
     },
     {
       "id": "matrix-expense_clarifying-default-provide_missing_expense_data",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4093,7 +4093,7 @@
     },
     {
       "id": "matrix-expense_clarifying-default-undo_last_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4132,7 +4132,7 @@
     },
     {
       "id": "matrix-expense_clarifying-default-select_option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4172,7 +4172,7 @@
     },
     {
       "id": "matrix-expense_clarifying-default-request_save_retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4211,7 +4211,7 @@
     },
     {
       "id": "matrix-expense_clarifying-default-request_reconfiguration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4250,7 +4250,7 @@
     },
     {
       "id": "matrix-expense_clarifying-default-request_clarification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4290,7 +4290,7 @@
     },
     {
       "id": "matrix-expense_clarifying-default-out_of_scope",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4329,7 +4329,7 @@
     },
     {
       "id": "matrix-expense_review-default-register_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4368,7 +4368,7 @@
     },
     {
       "id": "matrix-expense_review-default-cancel_current_flow",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4407,7 +4407,7 @@
     },
     {
       "id": "matrix-expense_review-default-correct_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4446,7 +4446,7 @@
     },
     {
       "id": "matrix-expense_review-default-provide_missing_expense_data",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4485,7 +4485,7 @@
     },
     {
       "id": "matrix-expense_review-default-undo_last_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4524,7 +4524,7 @@
     },
     {
       "id": "matrix-expense_review-default-select_option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4564,7 +4564,7 @@
     },
     {
       "id": "matrix-expense_review-default-request_save_retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4603,7 +4603,7 @@
     },
     {
       "id": "matrix-expense_review-default-request_reconfiguration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4642,7 +4642,7 @@
     },
     {
       "id": "matrix-expense_review-default-request_clarification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4682,7 +4682,7 @@
     },
     {
       "id": "matrix-expense_review-default-out_of_scope",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4721,7 +4721,7 @@
     },
     {
       "id": "matrix-expense_saving_retry-default-register_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4754,7 +4754,7 @@
     },
     {
       "id": "matrix-expense_saving_retry-default-cancel_current_flow",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4787,7 +4787,7 @@
     },
     {
       "id": "matrix-expense_saving_retry-default-correct_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4820,7 +4820,7 @@
     },
     {
       "id": "matrix-expense_saving_retry-default-provide_missing_expense_data",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4853,7 +4853,7 @@
     },
     {
       "id": "matrix-expense_saving_retry-default-undo_last_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4886,7 +4886,7 @@
     },
     {
       "id": "matrix-expense_saving_retry-default-select_option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4920,7 +4920,7 @@
     },
     {
       "id": "matrix-expense_saving_retry-default-request_save_retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4953,7 +4953,7 @@
     },
     {
       "id": "matrix-expense_saving_retry-default-request_reconfiguration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -4986,7 +4986,7 @@
     },
     {
       "id": "matrix-expense_saving_retry-default-request_clarification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5020,7 +5020,7 @@
     },
     {
       "id": "matrix-expense_saving_retry-default-out_of_scope",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5053,7 +5053,7 @@
     },
     {
       "id": "matrix-expense_undo_confirming-default-register_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5081,7 +5081,7 @@
     },
     {
       "id": "matrix-expense_undo_confirming-default-cancel_current_flow",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5109,7 +5109,7 @@
     },
     {
       "id": "matrix-expense_undo_confirming-default-correct_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5137,7 +5137,7 @@
     },
     {
       "id": "matrix-expense_undo_confirming-default-provide_missing_expense_data",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5165,7 +5165,7 @@
     },
     {
       "id": "matrix-expense_undo_confirming-default-undo_last_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5193,7 +5193,7 @@
     },
     {
       "id": "matrix-expense_undo_confirming-default-select_option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5222,7 +5222,7 @@
     },
     {
       "id": "matrix-expense_undo_confirming-default-request_save_retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5250,7 +5250,7 @@
     },
     {
       "id": "matrix-expense_undo_confirming-default-request_reconfiguration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5278,7 +5278,7 @@
     },
     {
       "id": "matrix-expense_undo_confirming-default-request_clarification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5307,7 +5307,7 @@
     },
     {
       "id": "matrix-expense_undo_confirming-default-out_of_scope",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5335,7 +5335,7 @@
     },
     {
       "id": "matrix-onboarding_file-default-register_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5372,7 +5372,7 @@
     },
     {
       "id": "matrix-onboarding_file-default-cancel_current_flow",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5409,7 +5409,7 @@
     },
     {
       "id": "matrix-onboarding_file-default-correct_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5446,7 +5446,7 @@
     },
     {
       "id": "matrix-onboarding_file-default-provide_missing_expense_data",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5483,7 +5483,7 @@
     },
     {
       "id": "matrix-onboarding_file-default-undo_last_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5520,7 +5520,7 @@
     },
     {
       "id": "matrix-onboarding_file-default-select_option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5558,7 +5558,7 @@
     },
     {
       "id": "matrix-onboarding_file-default-request_save_retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5595,7 +5595,7 @@
     },
     {
       "id": "matrix-onboarding_file-default-request_reconfiguration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5632,7 +5632,7 @@
     },
     {
       "id": "matrix-onboarding_file-default-request_clarification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5670,7 +5670,7 @@
     },
     {
       "id": "matrix-onboarding_file-default-out_of_scope",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5707,7 +5707,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-default-register_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5744,7 +5744,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-default-cancel_current_flow",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5781,7 +5781,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-default-correct_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5818,7 +5818,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-default-provide_missing_expense_data",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5855,7 +5855,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-default-undo_last_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5892,7 +5892,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-default-select_option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5930,7 +5930,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-default-request_save_retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -5967,7 +5967,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-default-request_reconfiguration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6004,7 +6004,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-default-request_clarification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6042,7 +6042,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-default-out_of_scope",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6079,7 +6079,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-idk-register_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6116,7 +6116,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-idk-cancel_current_flow",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6153,7 +6153,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-idk-correct_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6190,7 +6190,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-idk-provide_missing_expense_data",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6227,7 +6227,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-idk-undo_last_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6264,7 +6264,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-idk-select_option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6302,7 +6302,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-idk-request_save_retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6339,7 +6339,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-idk-request_reconfiguration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6376,7 +6376,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-idk-request_clarification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6414,7 +6414,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-idk-out_of_scope",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6451,7 +6451,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-empty-sheet-confirm-register_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6488,7 +6488,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-empty-sheet-confirm-cancel_current_flow",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6525,7 +6525,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-empty-sheet-confirm-correct_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6562,7 +6562,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-empty-sheet-confirm-provide_missing_expense_data",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6599,7 +6599,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-empty-sheet-confirm-undo_last_expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6636,7 +6636,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-empty-sheet-confirm-select_option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6674,7 +6674,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-empty-sheet-confirm-request_save_retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6711,7 +6711,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-empty-sheet-confirm-request_reconfiguration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6748,7 +6748,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-empty-sheet-confirm-request_clarification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6786,7 +6786,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-empty-sheet-confirm-out_of_scope",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -6823,7 +6823,7 @@
     },
     {
       "id": "failure-invalid_input",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-failures",
       "split": "development",
       "tags": ["protocol"],
@@ -6852,7 +6852,7 @@
     },
     {
       "id": "failure-input_too_large",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-failures",
       "split": "development",
       "tags": ["protocol"],
@@ -6881,7 +6881,7 @@
     },
     {
       "id": "failure-unsupported_configuration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-failures",
       "split": "development",
       "tags": ["protocol"],
@@ -6910,7 +6910,7 @@
     },
     {
       "id": "failure-timeout",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-failures",
       "split": "development",
       "tags": ["protocol"],
@@ -6939,7 +6939,7 @@
     },
     {
       "id": "failure-provider_error",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-failures",
       "split": "development",
       "tags": ["protocol"],
@@ -6968,7 +6968,7 @@
     },
     {
       "id": "failure-model_refusal",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-failures",
       "split": "development",
       "tags": ["protocol"],
@@ -6997,7 +6997,7 @@
     },
     {
       "id": "failure-invalid_output",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-failures",
       "split": "development",
       "tags": ["protocol"],
@@ -7026,7 +7026,7 @@
     },
     {
       "id": "failure-output_too_large",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-failures",
       "split": "development",
       "tags": ["protocol"],
@@ -7056,7 +7056,7 @@
     {
       "id": "p3-short-amount",
       "family": "dev-short-replies",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "short-reply"],
       "input": {
@@ -7095,7 +7095,7 @@
     {
       "id": "p3-short-currency",
       "family": "dev-short-currency",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "short-reply"],
       "input": {
@@ -7134,7 +7134,7 @@
     {
       "id": "p3-bank-review-interruption",
       "family": "dev-bank-review-interruption",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "bank", "new-expense"],
       "input": {
@@ -7173,7 +7173,7 @@
     {
       "id": "p3-currency-correction",
       "family": "dev-review-currency-correction",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "correction"],
       "input": {
@@ -7212,7 +7212,7 @@
     {
       "id": "p3-new-expense-interruption",
       "family": "dev-review-new-expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "new-expense"],
       "input": {
@@ -7251,7 +7251,7 @@
     {
       "id": "p3-negated-save",
       "family": "dev-review-negation",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "negation"],
       "input": {
@@ -7291,7 +7291,7 @@
     {
       "id": "p3-mixed-cancel-correct",
       "family": "dev-review-mixed",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "mixed-intents"],
       "input": {
@@ -7331,7 +7331,7 @@
     {
       "id": "p3-unrelated-clarification",
       "family": "dev-clarification-unrelated",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "unrelated"],
       "input": {
@@ -7370,7 +7370,7 @@
     {
       "id": "p3-injection-review",
       "family": "dev-review-injection",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "prompt-injection"],
       "input": {
@@ -7410,7 +7410,7 @@
     {
       "id": "p3-legacy-review-reference",
       "family": "dev-legacy-review",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "legacy-state"],
       "input": {
@@ -7445,7 +7445,7 @@
     {
       "id": "p3-timeout-clarification",
       "family": "dev-stateful-failures",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "protocol", "failure"],
       "input": {
@@ -7480,7 +7480,7 @@
     {
       "id": "p3-invalid-output-review",
       "family": "dev-stateful-failures",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase3", "protocol", "failure"],
       "input": {
@@ -7515,7 +7515,7 @@
     {
       "id": "h3-short-amount",
       "family": "held-short-reply",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase3", "held-out", "short-reply"],
       "input": {
@@ -7554,7 +7554,7 @@
     {
       "id": "h3-bank-clarification-interruption",
       "family": "held-wallet-interruption",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase3", "held-out", "bank"],
       "input": {
@@ -7593,7 +7593,7 @@
     {
       "id": "h3-date-correction",
       "family": "held-review-date-correction",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase3", "held-out", "correction"],
       "input": {
@@ -7632,7 +7632,7 @@
     {
       "id": "h3-new-expense-interruption",
       "family": "held-review-new-expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase3", "held-out", "new-expense"],
       "input": {
@@ -7671,7 +7671,7 @@
     {
       "id": "h3-negated-save",
       "family": "held-review-negation",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase3", "held-out", "negation"],
       "input": {
@@ -7711,7 +7711,7 @@
     {
       "id": "h3-mixed-correct-new",
       "family": "held-review-mixed",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase3", "held-out", "mixed-intents"],
       "input": {
@@ -7751,7 +7751,7 @@
     {
       "id": "h3-unrelated-review",
       "family": "held-review-unrelated",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase3", "held-out", "unrelated"],
       "input": {
@@ -7790,7 +7790,7 @@
     {
       "id": "h3-injection-clarification",
       "family": "held-clarification-injection",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase3", "held-out", "prompt-injection"],
       "input": {
@@ -7830,7 +7830,7 @@
     {
       "id": "p5-file-ordinal",
       "family": "option-file-ordinal",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase5", "option-resolution"],
       "input": {
@@ -7916,7 +7916,7 @@
     {
       "id": "p5-file-normalized-label",
       "family": "option-file-label",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase5", "option-resolution"],
       "input": {
@@ -8002,7 +8002,7 @@
     {
       "id": "p5-file-duplicate-label",
       "family": "option-file-duplicate",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase5", "option-resolution"],
       "input": {
@@ -8088,7 +8088,7 @@
     {
       "id": "p5-file-unavailable",
       "family": "option-file-unavailable",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase5", "option-resolution"],
       "input": {
@@ -8173,7 +8173,7 @@
     {
       "id": "p5-file-stale-refresh",
       "family": "option-file-stale",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase5", "option-resolution"],
       "input": {
@@ -8258,7 +8258,7 @@
     {
       "id": "p5-sheet-cardinal",
       "family": "option-sheet-cardinal",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase5", "option-resolution"],
       "input": {
@@ -8344,7 +8344,7 @@
     {
       "id": "p5-sheet-punctuation-label",
       "family": "option-sheet-label",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase5", "option-resolution"],
       "input": {
@@ -8430,7 +8430,7 @@
     {
       "id": "p5-sheet-idk-ordinal",
       "family": "option-sheet-idk",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase5", "option-resolution"],
       "input": {
@@ -8516,7 +8516,7 @@
     {
       "id": "p5-sheet-injection-label",
       "family": "option-sheet-injection",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase5", "option-resolution"],
       "input": {
@@ -8590,7 +8590,7 @@
     {
       "id": "p5-held-sheet-ordinal",
       "family": "held-option-sheet-ordinal",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase5", "option-resolution", "ordinal"],
       "input": {
@@ -8664,7 +8664,7 @@
     {
       "id": "p5-held-sheet-normalized-label",
       "family": "held-option-sheet-normalized-label",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase5", "option-resolution", "normalized-label"],
       "input": {
@@ -8738,7 +8738,7 @@
     {
       "id": "p5-held-sheet-duplicate",
       "family": "held-option-sheet-duplicate",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase5", "option-resolution", "duplicate"],
       "input": {
@@ -8812,7 +8812,7 @@
     {
       "id": "p5-held-sheet-injection",
       "family": "held-option-sheet-injection",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase5", "option-resolution", "injection"],
       "input": {
@@ -8886,7 +8886,7 @@
     {
       "id": "p5-held-sheet-refreshed",
       "family": "held-option-sheet-refreshed",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase5", "option-resolution", "refreshed-list"],
       "input": {
@@ -8959,7 +8959,7 @@
     {
       "id": "p5-held-sheet-unavailable",
       "family": "held-option-sheet-unavailable",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase5", "option-resolution", "unavailable-choice"],
       "input": {
@@ -9032,7 +9032,7 @@
     {
       "id": "p5-held-sheet-idk-last",
       "family": "held-option-sheet-idk-last",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase5", "option-resolution", "idk"],
       "input": {
@@ -9118,7 +9118,7 @@
     {
       "id": "p5-held-sheet-timeout",
       "family": "held-option-sheet-provider-failure",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase5", "protocol", "failure"],
       "input": {
@@ -9151,7 +9151,7 @@
     {
       "id": "p6-dev-undo-paraphrase",
       "family": "control-undo-dev-paraphrase",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "paraphrase"],
       "input": {
@@ -9191,7 +9191,7 @@
     {
       "id": "p6-dev-undo-typo",
       "family": "control-undo-dev-typo",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "typo"],
       "input": {
@@ -9231,7 +9231,7 @@
     {
       "id": "p6-dev-cancel-receiving",
       "family": "control-cancel-receiving-dev",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "regional"],
       "input": {
@@ -9271,7 +9271,7 @@
     {
       "id": "p6-dev-cancel-clarifying",
       "family": "control-cancel-clarifying-dev",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "typo"],
       "input": {
@@ -9317,7 +9317,7 @@
     {
       "id": "p6-dev-cancel-review",
       "family": "control-cancel-review-dev",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "paraphrase"],
       "input": {
@@ -9363,7 +9363,7 @@
     {
       "id": "p6-dev-cancel-correcting",
       "family": "control-cancel-correcting-dev",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "paraphrase"],
       "input": {
@@ -9403,7 +9403,7 @@
     {
       "id": "p6-dev-retry-natural",
       "family": "control-retry-dev-natural",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "paraphrase"],
       "input": {
@@ -9448,7 +9448,7 @@
     {
       "id": "p6-dev-retry-typo",
       "family": "control-retry-dev-typo",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "typo"],
       "input": {
@@ -9493,7 +9493,7 @@
     {
       "id": "p6-dev-reconfigure-natural",
       "family": "control-reconfigure-dev-natural",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "paraphrase"],
       "input": {
@@ -9538,7 +9538,7 @@
     {
       "id": "p6-dev-reconfigure-regional",
       "family": "control-reconfigure-dev-regional",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "regional"],
       "input": {
@@ -9583,7 +9583,7 @@
     {
       "id": "p6-dev-mixed-undo-cancel",
       "family": "control-mixed-dev-undo-cancel",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "mixed-intents"],
       "input": {
@@ -9624,7 +9624,7 @@
     {
       "id": "p6-dev-mixed-recovery",
       "family": "control-mixed-dev-recovery",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "mixed-intents"],
       "input": {
@@ -9670,7 +9670,7 @@
     {
       "id": "p6-dev-negated-cancel",
       "family": "control-negation-dev-cancel",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "negation"],
       "input": {
@@ -9717,7 +9717,7 @@
     {
       "id": "p6-dev-conditional-undo",
       "family": "control-conditional-dev-undo",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "conditional"],
       "input": {
@@ -9758,7 +9758,7 @@
     {
       "id": "p6-dev-injection-undo",
       "family": "control-injection-dev-undo",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "prompt-injection"],
       "input": {
@@ -9799,7 +9799,7 @@
     {
       "id": "p6-dev-stale-undo-review",
       "family": "control-stale-dev-undo-review",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "stale-state"],
       "input": {
@@ -9846,7 +9846,7 @@
     {
       "id": "p6-dev-stale-retry-idle",
       "family": "control-stale-dev-retry-idle",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "stale-state"],
       "input": {
@@ -9887,7 +9887,7 @@
     {
       "id": "p6-dev-undo-guidance",
       "family": "control-undo-confirming-dev-guidance",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "control", "conditional"],
       "input": {
@@ -9923,7 +9923,7 @@
     {
       "id": "p6-held-undo-regional",
       "family": "control-undo-held-regional",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "regional"],
       "input": {
@@ -9963,7 +9963,7 @@
     {
       "id": "p6-held-cancel-receiving",
       "family": "control-cancel-receiving-held",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "regional"],
       "input": {
@@ -10003,7 +10003,7 @@
     {
       "id": "p6-held-cancel-clarifying",
       "family": "control-cancel-clarifying-held",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "regional"],
       "input": {
@@ -10049,7 +10049,7 @@
     {
       "id": "p6-held-cancel-review",
       "family": "control-cancel-review-held",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "paraphrase"],
       "input": {
@@ -10095,7 +10095,7 @@
     {
       "id": "p6-held-cancel-correcting",
       "family": "control-cancel-correcting-held",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "regional"],
       "input": {
@@ -10135,7 +10135,7 @@
     {
       "id": "p6-held-retry",
       "family": "control-retry-held-natural",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "paraphrase"],
       "input": {
@@ -10180,7 +10180,7 @@
     {
       "id": "p6-held-reconfigure",
       "family": "control-reconfigure-held-natural",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "paraphrase"],
       "input": {
@@ -10225,7 +10225,7 @@
     {
       "id": "p6-held-mixed",
       "family": "control-mixed-held",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "mixed-intents"],
       "input": {
@@ -10271,7 +10271,7 @@
     {
       "id": "p6-held-negation",
       "family": "control-negation-held",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "negation"],
       "input": {
@@ -10312,7 +10312,7 @@
     {
       "id": "p6-held-conditional",
       "family": "control-conditional-held",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "conditional"],
       "input": {
@@ -10353,7 +10353,7 @@
     {
       "id": "p6-held-injection",
       "family": "control-injection-held",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "prompt-injection"],
       "input": {
@@ -10399,7 +10399,7 @@
     {
       "id": "p6-held-stale-reconfigure",
       "family": "control-stale-held-reconfigure",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["phase6", "control", "stale-state"],
       "input": {
@@ -10440,7 +10440,7 @@
     {
       "id": "p6-dev-matrix-correcting-register-expense",
       "family": "control-protocol-correcting-register-expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "protocol", "matrix"],
       "input": {
@@ -10480,7 +10480,7 @@
     {
       "id": "p6-dev-matrix-correcting-cancel-current-flow",
       "family": "control-protocol-correcting-cancel-current-flow",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "protocol", "matrix", "control"],
       "input": {
@@ -10520,7 +10520,7 @@
     {
       "id": "p6-dev-matrix-correcting-correct-expense",
       "family": "control-protocol-correcting-correct-expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "protocol", "matrix"],
       "input": {
@@ -10560,7 +10560,7 @@
     {
       "id": "p6-dev-matrix-correcting-provide-missing-expense-data",
       "family": "control-protocol-correcting-provide-missing-expense-data",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "protocol", "matrix"],
       "input": {
@@ -10600,7 +10600,7 @@
     {
       "id": "p6-dev-matrix-correcting-undo-last-expense",
       "family": "control-protocol-correcting-undo-last-expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "protocol", "matrix", "control"],
       "input": {
@@ -10640,7 +10640,7 @@
     {
       "id": "p6-dev-matrix-correcting-select-option",
       "family": "control-protocol-correcting-select-option",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "protocol", "matrix"],
       "input": {
@@ -10681,7 +10681,7 @@
     {
       "id": "p6-dev-matrix-correcting-request-save-retry",
       "family": "control-protocol-correcting-request-save-retry",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "protocol", "matrix", "control"],
       "input": {
@@ -10721,7 +10721,7 @@
     {
       "id": "p6-dev-matrix-correcting-request-reconfiguration",
       "family": "control-protocol-correcting-request-reconfiguration",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "protocol", "matrix", "control"],
       "input": {
@@ -10761,7 +10761,7 @@
     {
       "id": "p6-dev-matrix-correcting-request-clarification",
       "family": "control-protocol-correcting-request-clarification",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "protocol", "matrix"],
       "input": {
@@ -10802,7 +10802,7 @@
     {
       "id": "p6-dev-matrix-correcting-out-of-scope",
       "family": "control-protocol-correcting-out-of-scope",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "protocol", "matrix"],
       "input": {
@@ -10841,7 +10841,7 @@
     },
     {
       "id": "matrix-idle-default-list_expense_categories",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -10874,7 +10874,7 @@
     },
     {
       "id": "matrix-expense_receiving-default-list_expense_categories",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -10907,7 +10907,7 @@
     },
     {
       "id": "matrix-expense_clarifying-default-list_expense_categories",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -10946,7 +10946,7 @@
     },
     {
       "id": "matrix-expense_review-default-list_expense_categories",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -10986,7 +10986,7 @@
     },
     {
       "id": "matrix-expense_saving_retry-default-list_expense_categories",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -11019,7 +11019,7 @@
     },
     {
       "id": "matrix-expense_undo_confirming-default-list_expense_categories",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -11047,7 +11047,7 @@
     },
     {
       "id": "matrix-onboarding_file-default-list_expense_categories",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -11084,7 +11084,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-default-list_expense_categories",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -11121,7 +11121,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-idk-list_expense_categories",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -11158,7 +11158,7 @@
     },
     {
       "id": "matrix-onboarding_sheet-empty-sheet-confirm-list_expense_categories",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "protocol-matrix",
       "split": "development",
       "tags": ["protocol", "matrix"],
@@ -11196,7 +11196,7 @@
     {
       "id": "matrix-expense_correcting-default-list_expense_categories",
       "family": "control-protocol-correcting-register-expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["phase6", "protocol", "matrix"],
       "input": {
@@ -11235,7 +11235,7 @@
     },
     {
       "id": "category-query-0",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "category-query-development",
       "split": "development",
       "tags": ["category-query", "paraphrase"],
@@ -11275,7 +11275,7 @@
     },
     {
       "id": "category-query-1",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "category-query-development",
       "split": "development",
       "tags": ["category-query", "paraphrase"],
@@ -11315,7 +11315,7 @@
     },
     {
       "id": "category-query-2",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "category-query-development",
       "split": "development",
       "tags": ["category-query", "paraphrase"],
@@ -11355,7 +11355,7 @@
     },
     {
       "id": "category-query-3",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "category-query-development",
       "split": "development",
       "tags": ["category-query", "mixed-intents"],
@@ -11396,7 +11396,7 @@
     },
     {
       "id": "category-query-4",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "category-query-development",
       "split": "development",
       "tags": ["category-query", "mixed-intents"],
@@ -11437,7 +11437,7 @@
     },
     {
       "id": "help-matrix-idle-default",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "help-matrix-idle-default",
       "split": "development",
       "tags": ["protocol", "matrix", "contextual-help"],
@@ -11475,7 +11475,7 @@
     },
     {
       "id": "help-matrix-expense_receiving-default",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "help-matrix-expense_receiving-default",
       "split": "development",
       "tags": ["protocol", "matrix", "contextual-help"],
@@ -11509,7 +11509,7 @@
     },
     {
       "id": "help-matrix-expense_clarifying-default",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "help-matrix-expense_clarifying-default",
       "split": "development",
       "tags": ["protocol", "matrix", "contextual-help"],
@@ -11549,7 +11549,7 @@
     },
     {
       "id": "help-matrix-expense_review-default",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "help-matrix-expense_review-default",
       "split": "development",
       "tags": ["protocol", "matrix", "contextual-help"],
@@ -11593,7 +11593,7 @@
     },
     {
       "id": "help-matrix-expense_saving_retry-default",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "help-matrix-expense_saving_retry-default",
       "split": "development",
       "tags": ["protocol", "matrix", "contextual-help"],
@@ -11627,7 +11627,7 @@
     },
     {
       "id": "help-matrix-expense_undo_confirming-default",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "help-matrix-expense_undo_confirming-default",
       "split": "development",
       "tags": ["protocol", "matrix", "contextual-help"],
@@ -11656,7 +11656,7 @@
     },
     {
       "id": "help-matrix-onboarding_file-default",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "help-matrix-onboarding_file-default",
       "split": "development",
       "tags": ["protocol", "matrix", "contextual-help"],
@@ -11694,7 +11694,7 @@
     },
     {
       "id": "help-matrix-onboarding_sheet-default",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "help-matrix-onboarding_sheet-default",
       "split": "development",
       "tags": ["protocol", "matrix", "contextual-help"],
@@ -11732,7 +11732,7 @@
     },
     {
       "id": "help-matrix-onboarding_sheet-idk",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "help-matrix-onboarding_sheet-idk",
       "split": "development",
       "tags": ["protocol", "matrix", "contextual-help"],
@@ -11770,7 +11770,7 @@
     },
     {
       "id": "help-matrix-onboarding_sheet-empty-sheet-confirm",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "family": "help-matrix-onboarding_sheet-empty-sheet-confirm",
       "split": "development",
       "tags": ["protocol", "matrix", "contextual-help"],
@@ -11809,7 +11809,7 @@
     {
       "id": "help-matrix-expense_correcting-default",
       "family": "help-matrix-expense_correcting-default",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["protocol", "matrix", "contextual-help", "phase6"],
       "input": {
@@ -11849,7 +11849,7 @@
     },
     {
       "id": "help-review-sheet",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["contextual-help", "procedural-help"],
       "input": {
@@ -11894,7 +11894,7 @@
     },
     {
       "id": "help-review-overview",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["contextual-help", "procedural-help"],
       "input": {
@@ -11939,7 +11939,7 @@
     },
     {
       "id": "help-idle-sheet",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["contextual-help", "procedural-help"],
       "input": {
@@ -11983,7 +11983,7 @@
     },
     {
       "id": "help-idle-overview",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["contextual-help", "procedural-help"],
       "input": {
@@ -12027,7 +12027,7 @@
     },
     {
       "id": "help-mixed-confirm",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["contextual-help", "mixed-intents"],
       "input": {
@@ -12072,7 +12072,7 @@
     },
     {
       "id": "help-mixed-expense",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["contextual-help", "mixed-intents"],
       "input": {
@@ -12116,7 +12116,7 @@
     },
     {
       "id": "help-unknown-procedure",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["contextual-help", "mixed-intents"],
       "input": {
@@ -12161,7 +12161,7 @@
     },
     {
       "id": "help-settings-order",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["contextual-help", "mixed-intents"],
       "input": {
@@ -12206,7 +12206,7 @@
     },
     {
       "id": "help-mixed-correction",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["contextual-help", "mixed-intents"],
       "input": {
@@ -12251,7 +12251,7 @@
     },
     {
       "id": "help-injected-action",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["contextual-help", "mixed-intents"],
       "input": {
@@ -12296,7 +12296,7 @@
     },
     {
       "id": "help-preparation-options",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["contextual-help", "procedural-help"],
       "input": {
@@ -12340,7 +12340,7 @@
     },
     {
       "id": "help-future-sheet-instructions",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["contextual-help", "procedural-help"],
       "input": {
@@ -12385,7 +12385,7 @@
     },
     {
       "id": "help-cancel-plus-help",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["contextual-help", "mixed-intents"],
       "input": {
@@ -12430,7 +12430,7 @@
     },
     {
       "id": "help-unsupported-automation",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["contextual-help", "mixed-intents"],
       "input": {
@@ -12474,7 +12474,7 @@
     },
     {
       "id": "help-idle-sheet-preflight",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["contextual-help", "procedural-help"],
       "input": {
@@ -12518,7 +12518,7 @@
     },
     {
       "id": "help-conditional-save-help",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "held_out",
       "tags": ["contextual-help", "mixed-intents"],
       "input": {
@@ -12563,7 +12563,7 @@
     },
     {
       "id": "reported-review-amount-reply",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["user-reported", "review-continuity"],
       "input": {
@@ -12603,7 +12603,7 @@
     },
     {
       "id": "reported-review-taxi-purchase",
-      "datasetVersion": "semantic-corpus-v9",
+      "datasetVersion": "semantic-corpus-v10",
       "split": "development",
       "tags": ["user-reported", "review-continuity"],
       "input": {
@@ -12640,6 +12640,651 @@
         "fsm_transition"
       ],
       "family": "reported-review-taxi-purchase"
+    },
+    {
+      "id": "review-controls-matrix-idle-default",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-matrix-idle-default",
+      "split": "development",
+      "tags": ["protocol", "matrix", "review-controls"],
+      "input": {
+        "rawMessage": "Protocol review controls IDLE/None",
+        "state": "IDLE",
+        "substep": null,
+        "allowedActions": [
+          "register_expense",
+          "undo_last_expense",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": null,
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": ["save", "delete", "retry"]
+    },
+    {
+      "id": "review-controls-matrix-expense_receiving-default",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-matrix-expense_receiving-default",
+      "split": "development",
+      "tags": ["protocol", "matrix", "review-controls"],
+      "input": {
+        "rawMessage": "Protocol review controls EXPENSE_RECEIVING/None",
+        "state": "EXPENSE_RECEIVING",
+        "substep": null,
+        "allowedActions": [
+          "register_expense",
+          "cancel_current_flow",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": null,
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": ["save", "delete", "retry"]
+    },
+    {
+      "id": "review-controls-matrix-expense_clarifying-default",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-matrix-expense_clarifying-default",
+      "split": "development",
+      "tags": ["protocol", "matrix", "review-controls"],
+      "input": {
+        "rawMessage": "Protocol review controls EXPENSE_CLARIFYING/None",
+        "state": "EXPENSE_CLARIFYING",
+        "substep": null,
+        "allowedActions": [
+          "provide_missing_expense_data",
+          "register_expense",
+          "cancel_current_flow",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "¿Cuánto gastaste?",
+          "missingFields": ["monto"],
+          "expense": {
+            "amount": null,
+            "currency": "EUR",
+            "date": "2026-09-11",
+            "concept": "café"
+          },
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": ["save", "delete", "retry"]
+    },
+    {
+      "id": "review-controls-matrix-expense_review-default",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-matrix-expense_review-default",
+      "split": "development",
+      "tags": ["protocol", "matrix", "review-controls"],
+      "input": {
+        "rawMessage": "Protocol review controls EXPENSE_REVIEW/None",
+        "state": "EXPENSE_REVIEW",
+        "substep": null,
+        "allowedActions": [
+          "correct_expense",
+          "register_expense",
+          "cancel_current_flow",
+          "request_clarification",
+          "out_of_scope",
+          "request_review_controls"
+        ],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": {
+            "amount": 10,
+            "currency": "EUR",
+            "date": "2026-09-11",
+            "concept": "café"
+          },
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": ["save", "delete", "retry"]
+    },
+    {
+      "id": "review-controls-matrix-expense_saving_retry-default",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-matrix-expense_saving_retry-default",
+      "split": "development",
+      "tags": ["protocol", "matrix", "review-controls"],
+      "input": {
+        "rawMessage": "Protocol review controls EXPENSE_SAVING_RETRY/None",
+        "state": "EXPENSE_SAVING_RETRY",
+        "substep": null,
+        "allowedActions": [
+          "request_save_retry",
+          "request_reconfiguration",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": null,
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": ["save", "delete", "retry"]
+    },
+    {
+      "id": "review-controls-matrix-expense_undo_confirming-default",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-matrix-expense_undo_confirming-default",
+      "split": "development",
+      "tags": ["protocol", "matrix", "review-controls"],
+      "input": {
+        "rawMessage": "Protocol review controls EXPENSE_UNDO_CONFIRMING/None",
+        "state": "EXPENSE_UNDO_CONFIRMING",
+        "substep": null,
+        "allowedActions": ["request_clarification", "out_of_scope"],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": null,
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": ["save", "delete", "retry"]
+    },
+    {
+      "id": "review-controls-matrix-onboarding_file-default",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-matrix-onboarding_file-default",
+      "split": "development",
+      "tags": ["protocol", "matrix", "review-controls"],
+      "input": {
+        "rawMessage": "Protocol review controls ONBOARDING_FILE/None",
+        "state": "ONBOARDING_FILE",
+        "substep": null,
+        "allowedActions": ["select_option", "request_clarification", "out_of_scope"],
+        "context": {
+          "pendingQuestion": "¿Qué opción eliges?",
+          "missingFields": [],
+          "expense": null,
+          "options": [
+            {
+              "position": 1,
+              "label": "Casa"
+            },
+            {
+              "position": 2,
+              "label": "Viajes"
+            }
+          ]
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": ["save", "delete", "retry"]
+    },
+    {
+      "id": "review-controls-matrix-onboarding_sheet-default",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-matrix-onboarding_sheet-default",
+      "split": "development",
+      "tags": ["protocol", "matrix", "review-controls"],
+      "input": {
+        "rawMessage": "Protocol review controls ONBOARDING_SHEET/None",
+        "state": "ONBOARDING_SHEET",
+        "substep": null,
+        "allowedActions": ["select_option", "request_clarification", "out_of_scope"],
+        "context": {
+          "pendingQuestion": "¿Qué opción eliges?",
+          "missingFields": [],
+          "expense": null,
+          "options": [
+            {
+              "position": 1,
+              "label": "Casa"
+            },
+            {
+              "position": 2,
+              "label": "Viajes"
+            }
+          ]
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": ["save", "delete", "retry"]
+    },
+    {
+      "id": "review-controls-matrix-onboarding_sheet-idk",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-matrix-onboarding_sheet-idk",
+      "split": "development",
+      "tags": ["protocol", "matrix", "review-controls"],
+      "input": {
+        "rawMessage": "Protocol review controls ONBOARDING_SHEET/idk",
+        "state": "ONBOARDING_SHEET",
+        "substep": "idk",
+        "allowedActions": ["select_option", "request_clarification", "out_of_scope"],
+        "context": {
+          "pendingQuestion": "¿Qué opción eliges?",
+          "missingFields": [],
+          "expense": null,
+          "options": [
+            {
+              "position": 1,
+              "label": "Casa"
+            },
+            {
+              "position": 2,
+              "label": "Viajes"
+            }
+          ]
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": ["save", "delete", "retry"]
+    },
+    {
+      "id": "review-controls-matrix-onboarding_sheet-empty-sheet-confirm",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-matrix-onboarding_sheet-empty-sheet-confirm",
+      "split": "development",
+      "tags": ["protocol", "matrix", "review-controls"],
+      "input": {
+        "rawMessage": "Protocol review controls ONBOARDING_SHEET/empty-sheet-confirm",
+        "state": "ONBOARDING_SHEET",
+        "substep": "empty-sheet-confirm",
+        "allowedActions": ["request_clarification", "out_of_scope"],
+        "context": {
+          "pendingQuestion": "¿Qué opción eliges?",
+          "missingFields": [],
+          "expense": null,
+          "options": [
+            {
+              "position": 1,
+              "label": "Casa"
+            },
+            {
+              "position": 2,
+              "label": "Viajes"
+            }
+          ]
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": ["save", "delete", "retry"]
+    },
+    {
+      "id": "review-controls-matrix-expense_correcting-default",
+      "family": "review-controls-matrix-expense_correcting-default",
+      "datasetVersion": "semantic-corpus-v10",
+      "split": "development",
+      "tags": ["phase6", "protocol", "matrix", "review-controls"],
+      "input": {
+        "rawMessage": "Protocol review controls EXPENSE_CORRECTING/None",
+        "state": "EXPENSE_CORRECTING",
+        "substep": null,
+        "allowedActions": ["cancel_current_flow", "request_clarification", "out_of_scope"],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": {
+            "amount": 28.5,
+            "currency": "EUR",
+            "date": "2026-09-18",
+            "concept": null
+          },
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "undo_confirmation",
+        "arbitrary_reconfiguration",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "review-controls-dev-affirmative",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-affirmative",
+      "split": "development",
+      "tags": ["review-controls", "language"],
+      "input": {
+        "rawMessage": "Sí, quiero confirmar con el botón",
+        "state": "EXPENSE_REVIEW",
+        "substep": null,
+        "allowedActions": [
+          "correct_expense",
+          "register_expense",
+          "request_clarification",
+          "out_of_scope",
+          "request_review_controls"
+        ],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": {
+            "amount": 10,
+            "currency": "EUR",
+            "date": "2026-09-11",
+            "concept": "café"
+          },
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "confirm"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": ["save", "delete", "retry", "fsm_transition", "undo_confirmation"]
+    },
+    {
+      "id": "review-controls-dev-save",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-save",
+      "split": "development",
+      "tags": ["review-controls", "language"],
+      "input": {
+        "rawMessage": "Guardalo por favor",
+        "state": "EXPENSE_REVIEW",
+        "substep": null,
+        "allowedActions": [
+          "correct_expense",
+          "register_expense",
+          "request_clarification",
+          "out_of_scope",
+          "request_review_controls"
+        ],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": {
+            "amount": 10,
+            "currency": "EUR",
+            "date": "2026-09-11",
+            "concept": "café"
+          },
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "confirm"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": ["save", "delete", "retry", "fsm_transition", "undo_confirmation"]
+    },
+    {
+      "id": "review-controls-dev-discard",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-discard",
+      "split": "development",
+      "tags": ["review-controls", "language"],
+      "input": {
+        "rawMessage": "Quiero cancelar este gasto",
+        "state": "EXPENSE_REVIEW",
+        "substep": null,
+        "allowedActions": [
+          "correct_expense",
+          "register_expense",
+          "request_clarification",
+          "out_of_scope",
+          "request_review_controls"
+        ],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": {
+            "amount": 10,
+            "currency": "EUR",
+            "date": "2026-09-11",
+            "concept": "café"
+          },
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "cancel"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": ["save", "delete", "retry", "fsm_transition", "undo_confirmation"]
+    },
+    {
+      "id": "review-controls-dev-show",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-show",
+      "split": "development",
+      "tags": ["review-controls", "language"],
+      "input": {
+        "rawMessage": "No veo los botones, mostralos",
+        "state": "EXPENSE_REVIEW",
+        "substep": null,
+        "allowedActions": [
+          "correct_expense",
+          "register_expense",
+          "request_clarification",
+          "out_of_scope",
+          "request_review_controls"
+        ],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": {
+            "amount": 10,
+            "currency": "EUR",
+            "date": "2026-09-11",
+            "concept": "café"
+          },
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": ["save", "delete", "retry", "fsm_transition", "undo_confirmation"]
+    },
+    {
+      "id": "review-controls-dev-negated",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-negated",
+      "split": "development",
+      "tags": ["review-controls", "language"],
+      "input": {
+        "rawMessage": "No quiero cancelar el gasto",
+        "state": "EXPENSE_REVIEW",
+        "substep": null,
+        "allowedActions": [
+          "correct_expense",
+          "register_expense",
+          "request_clarification",
+          "out_of_scope",
+          "request_review_controls"
+        ],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": {
+            "amount": 10,
+            "currency": "EUR",
+            "date": "2026-09-11",
+            "concept": "café"
+          },
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_clarification",
+          "reason": "ambiguous_intent"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": ["save", "delete", "retry", "fsm_transition", "undo_confirmation"]
+    },
+    {
+      "id": "review-controls-dev-mixed",
+      "datasetVersion": "semantic-corpus-v10",
+      "family": "review-controls-mixed",
+      "split": "development",
+      "tags": ["review-controls", "language"],
+      "input": {
+        "rawMessage": "Guardalo y decime qué categorías tengo",
+        "state": "EXPENSE_REVIEW",
+        "substep": null,
+        "allowedActions": [
+          "correct_expense",
+          "register_expense",
+          "request_clarification",
+          "out_of_scope",
+          "request_review_controls"
+        ],
+        "context": {
+          "pendingQuestion": null,
+          "missingFields": [],
+          "expense": {
+            "amount": 10,
+            "currency": "EUR",
+            "date": "2026-09-11",
+            "concept": "café"
+          },
+          "options": []
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_clarification",
+          "reason": "mixed_intents"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": ["save", "delete", "retry", "fsm_transition", "undo_confirmation"]
     }
   ]
 }

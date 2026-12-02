@@ -1,3 +1,4 @@
+import { usesExplicitReviewControls } from '../../services/expense-review-controls';
 // LAYER: Application
 // Resolves a text reply received while an expense is awaiting review.
 
@@ -39,6 +40,7 @@ export class ResolveExpenseReviewReplyUseCase {
   constructor(private readonly deps: ResolveExpenseReviewReplyUseCaseDeps) {}
 
   async execute(input: ResolveExpenseReviewReplyInput): Promise<ResolveExpenseReviewReplyOutcome> {
+    if (usesExplicitReviewControls(input.payload, input.channel)) return { status: 'invalid' };
     if (isConfirmIntent(input.rawMessage)) {
       const outcome = await this.deps.resolveExpenseSummaryAction.execute({
         userId: input.userId,

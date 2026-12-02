@@ -1,5 +1,12 @@
 # Feature: Receive, Parse and Route Incoming Messages
 
+## Normal Telegram review routing (2026-12-02)
+
+The [explicit review-control contract](./review-action-controls.md) migrates normal `EXPENSE_REVIEW/default`. Admitted conversational text reaches the existing router before lexical settings/cancel/payment/confirmation branches in enabled mode. The strict `request_review_controls` action only requests current controls; it cannot save or discard. Snapshot-bound payment correction uses the application dispatcher and separate catalog consent. Current callbacks and exact `/revisar` / `/cancelar` bypass the model after the ordinary identity/access/claim/lease barriers.
+
+Action presenters expose successful/failed delivery; only the same successfully delivered binding can be recorded presented. Actual Redis-token checks span relevant processing awaits and application writes/effects. Router off/shadow/cohort changes retain explicit authorization and do not restore retired review text commands. Zero/high reviews and other states/channels remain explicit compatibility scopes. Versions are `semantic-contract-v5`, `semantic-policy-v6`, runtime `semantic-router-v8` and isolated evaluator `semantic-openai-v7`; earlier versioned records below are historical.
+
+
 With Telegram access approval enabled, pending email requests and exact `continuar` retain their existing admission paths. Approved users may receive read-only [contextual help](./contextual-help.md) before OAuth admission; all other effects still require ordinary admission and current-state validation. Unapproved users receive no semantic call. See [Telegram access approval](./telegram-access-approval.md).
 
 After identity and access approval, exact cancellation of an active flow is routed through its guarded FSM handler before the missing-credential gate. Financial claims retain priority. With missing credentials, exact `continuar` starts or renews OAuth only from `IDLE`, `ONBOARDING_START`, or `ONBOARDING_DRIVE`; other active states receive an explicit safe-exit instruction.

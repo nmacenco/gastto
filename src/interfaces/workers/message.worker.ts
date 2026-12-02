@@ -1,3 +1,10 @@
+import type { RequestExpenseReviewControls } from '../../application/use-cases/expense/RequestExpenseReviewControls';
+import {
+  isExplicitReviewScope,
+  parseReviewRecoveryCommand,
+  reviewControlsGuidance,
+  parseExpensePaymentCommand,
+} from '../../application/services/expense-review-controls';
 import { ExpenseDateInvalidError } from '../../application/services/ExpenseDateInvalidError';
 import type { MessageBlocks } from '../../application/copies/compose-message';
 // LAYER: Interfaces
@@ -38,7 +45,10 @@ import type { SendExpenseGuidance } from '../../application/use-cases/conversati
 import type { ObserveSemanticRouting } from '../../application/services/semantic-router/ObserveSemanticRouting';
 import type { GetContextualHelp } from '../../application/use-cases/conversation/GetContextualHelp';
 import { contextualHelpCopies } from '../../application/copies/contextual-help.copies';
-import type { DeterministicRoutingPolicy } from '../../application/services/semantic-router/deterministic-routing';
+import type {
+  DeterministicRoutingPolicy,
+  DeterministicRoutingDecision,
+} from '../../application/services/semantic-router/deterministic-routing';
 import type {
   ResolveExpenseReviewReplyOutcome,
   ResolveExpenseReviewReplyUseCase,
@@ -117,10 +127,7 @@ import type { StartSettingsReauthorization } from '../../application/use-cases/s
 import type { SettingsOAuthCleanup } from '../../application/use-cases/spreadsheet/SettingsOAuthCleanup';
 import type { SettingsDestinationFlow } from '../../application/use-cases/spreadsheet/SettingsDestinationFlow';
 import type { SettingsVocabularyFlow } from '../../application/use-cases/spreadsheet/SettingsVocabularyFlow';
-import type {
-  ResolveExpensePaymentMethod,
-  ResolveExpensePaymentAction,
-} from '../../application/use-cases/expense/ResolveExpensePaymentMethod';
+import type { ResolveExpensePaymentMethod } from '../../application/use-cases/expense/ResolveExpensePaymentMethod';
 import type { ResolveExpenseCategoryChoice } from '../../application/use-cases/expense/ResolveExpenseCategoryChoice';
 import {
   parseExpenseCategoryChoice,
@@ -158,6 +165,7 @@ const USER_LOCK_TTL_MS = 180_000;
 const USER_LOCK_RENEW_MS = 30_000;
 
 export interface MessageWorkerDeps {
+  requestExpenseReviewControls?: Pick<RequestExpenseReviewControls, 'execute'> | undefined;
   getContextualHelp?: Pick<GetContextualHelp, 'execute'> | undefined;
   restoreGuard?: { assertCurrent(): Promise<void> };
   accountDeletionEnabled?: boolean;
@@ -264,6 +272,17 @@ export async function processMessageJob(
 
   let renewalInFlight = false;
   let leaseValid = true;
+  const ownsExecution = async (): Promise<boolean> => {
+    if (!leaseValid) return false;
+    try {
+      const owned = await opts.userProcessingLock.isOwned(userId, lockToken);
+      if (!owned) leaseValid = false;
+      return owned;
+    } catch {
+      leaseValid = false;
+      return false;
+    }
+  };
   const renewalTimer = setInterval(() => {
     if (renewalInFlight) return;
     renewalInFlight = true;
@@ -306,28 +325,32 @@ export async function processMessageJob(
     let earlySemanticTurn: Awaited<ReturnType<ObserveSemanticRouting['execute']>> | undefined;
     const processObservedMessage = async () => {
       if (!leaseValid) return;
-      opts.transitionState.assertExecutionIsValid(userId);
+      await opts.transitionState.assertExecutionIsCurrent(userId);
       const currentState = conversationState?.currentState ?? 'IDLE';
+      const migratedReview = isExplicitReviewScope(conversationState, channel);
       let earlySemanticObserved = false;
       const observeHelpBeforeOAuth = async (): Promise<boolean> => {
         if (
           earlySemanticObserved ||
-          !opts.getContextualHelp ||
+          (!opts.getContextualHelp && !migratedReview) ||
           !conversationState ||
           !['IDLE', 'EXPENSE_REVIEW'].includes(currentState) ||
           data.callbackData !== undefined ||
-          data.rawMessage.trim().toLowerCase() === 'continuar' ||
-          isStartOnboardingCommand(data.rawMessage) ||
-          isSettingsCommand(data.rawMessage) ||
-          parseExpensePaymentCommand(data.rawMessage) !== null
+          (!migratedReview &&
+            (data.rawMessage.trim().toLowerCase() === 'continuar' ||
+              isStartOnboardingCommand(data.rawMessage) ||
+              isSettingsCommand(data.rawMessage) ||
+              parseExpensePaymentCommand(data.rawMessage) !== null))
         )
           return false;
-        const deterministicDecision = opts.deterministicRoutingPolicy.decide({
-          state: currentState,
-          rawMessage: data.rawMessage,
-          hasCallback: false,
-        });
-        if (deterministicDecision.kind === 'sensitive_command') return false;
+        const deterministicDecision: DeterministicRoutingDecision = migratedReview
+          ? { kind: 'fsm_handler' }
+          : opts.deterministicRoutingPolicy.decide({
+              state: currentState,
+              rawMessage: data.rawMessage,
+              hasCallback: false,
+            });
+        if (!migratedReview && deterministicDecision.kind === 'sensitive_command') return false;
         earlySemanticObserved = true;
         try {
           return await opts.transitionState.runWithState(conversationState, async () => {
@@ -336,7 +359,7 @@ export async function processMessageJob(
               return true;
             }
             // An informational message must not prolong the one-message immediate-undo grant.
-            if (conversationState && !isUndoIntent(data.rawMessage)) {
+            if (conversationState && (migratedReview || !isUndoIntent(data.rawMessage))) {
               conversationState = await consumeImmediateUndoEligibility(conversationState, opts);
             }
             if (!conversationState) return false;
@@ -346,24 +369,26 @@ export async function processMessageJob(
               rawMessage: data.rawMessage,
               conversationState,
               deterministicDecision,
+              channel,
             });
-            opts.transitionState.assertExecutionIsValid(userId);
+            await opts.transitionState.assertExecutionIsCurrent(userId);
             if (earlySemanticTurn.status !== 'help_action') return false;
+            if (!opts.getContextualHelp) return false;
             const turn = earlySemanticTurn;
-            const result = await opts.getContextualHelp!.execute({
+            const result = await opts.getContextualHelp.execute({
               userId,
               externalId,
               channel,
               expected: turn.expected,
               topic: turn.decision.topic,
             });
-            opts.transitionState.assertExecutionIsValid(userId);
+            await opts.transitionState.assertExecutionIsCurrent(userId);
             if (!leaseValid) return true;
             try {
               const delivery = await messaging.sendMessage(
                 externalId,
                 result.code === 'stale_context' || result.code === 'invalid_state_context'
-                  ? await currentSemanticGuidance(opts, userId, 'stale_context')
+                  ? await currentSemanticGuidance(opts, userId, channel, 'stale_context')
                   : contextualHelpCopies.render(result),
               );
               opts.observeSemanticRouting.recordHelpDispatch?.(turn, result, delivery.status);
@@ -388,10 +413,57 @@ export async function processMessageJob(
           });
           await messaging.sendMessage(
             externalId,
-            await currentSemanticGuidance(opts, userId, 'unsupported_action'),
+            await currentSemanticGuidance(opts, userId, channel, 'unsupported_action'),
           );
           return true;
         }
+      };
+      const handleReviewRecovery = async (): Promise<boolean> => {
+        const command =
+          data.callbackData === undefined ? parseReviewRecoveryCommand(data.rawMessage) : null;
+        if (!command || !migratedReview || !conversationState) return false;
+        await opts.transitionState.assertExecutionIsCurrent(userId);
+        if (getFinancialExecutionClaim(conversationState.statePayload)) {
+          await messaging.sendMessage(externalId, expenseCopies.financialOutcomeUnknown());
+          return true;
+        }
+        conversationState = await consumeImmediateUndoEligibility(conversationState, opts);
+        const expected = opts.transitionState.precondition(conversationState, 'unexpired');
+        if (command === '/cancelar') {
+          const completedCount = tryNormalizeExpenseReviewPayload(
+            conversationState.statePayload,
+          )?.queueRegisteredCount;
+          const result = await opts.cancelExpenseRegistration.execute({
+            userId,
+            chatId: externalId,
+            currentState: 'EXPENSE_REVIEW',
+            channel,
+            source: 'formal',
+            ...(completedCount === undefined ? {} : { completedCount }),
+            expected,
+            rawMessage: data.rawMessage,
+          });
+          if (result.status !== 'cancelled')
+            await messaging.sendMessage(externalId, expenseCopies.staleFinancialAction());
+        } else {
+          const result = await opts.requestExpenseReviewControls?.execute({
+            userId,
+            externalId,
+            channel,
+            expected,
+            intent: 'show',
+            sourceMessageId: data.externalMessageId,
+          });
+          await opts.transitionState.assertExecutionIsCurrent(userId);
+          if (result?.status !== 'presented')
+            await messaging.sendMessage(
+              externalId,
+              result?.status === 'delivery_failed'
+                ? 'No pude mostrar los botones. Volvé a enviar /revisar o usá /cancelar.'
+                : expenseCopies.staleFinancialAction(),
+            );
+        }
+        return true;
       };
       // The account option must remain reachable when Google access or access
       // approval is unavailable. The existing identity check and user lock ran above.
@@ -550,7 +622,9 @@ export async function processMessageJob(
           }
           return;
         }
+        if (await handleReviewRecovery()) return;
         if (
+          !migratedReview &&
           data.callbackData === undefined &&
           isExplicitCancelCommand(data.rawMessage) &&
           conversationState !== null &&
@@ -630,17 +704,21 @@ export async function processMessageJob(
         opts.observeSemanticRouting.recordAdmissionRejected?.(earlySemanticTurn, 'lease_lost');
         return;
       }
-      opts.transitionState.assertExecutionIsValid(userId);
+      await opts.transitionState.assertExecutionIsCurrent(userId);
+      if (await handleReviewRecovery()) return;
       if (await observeHelpBeforeOAuth()) return;
       const idleConfig =
         currentState === 'IDLE'
           ? await opts.spreadsheetConfigRepository.findByUserId(userId)
           : null;
-      const deterministicDecision = opts.deterministicRoutingPolicy.decide({
-        state: currentState,
-        rawMessage: data.rawMessage,
-        hasCallback: data.callbackData !== undefined,
-      });
+      const deterministicDecision: DeterministicRoutingDecision =
+        migratedReview && data.callbackData === undefined
+          ? { kind: 'fsm_handler' }
+          : opts.deterministicRoutingPolicy.decide({
+              state: currentState,
+              rawMessage: data.rawMessage,
+              hasCallback: data.callbackData !== undefined,
+            });
 
       // Route according to FSM state. Known business errors are already turned
       // into user-facing messages by each use case; this try/catch only catches
@@ -649,7 +727,7 @@ export async function processMessageJob(
       try {
         const route = async () => {
           if (!leaseValid) return;
-          opts.transitionState.assertExecutionIsValid(userId);
+          await opts.transitionState.assertExecutionIsCurrent(userId);
           if (
             currentState === 'SETTINGS_MENU' ||
             currentState === 'SETTINGS_OAUTH' ||
@@ -657,8 +735,12 @@ export async function processMessageJob(
             currentState === 'SETTINGS_SHEET' ||
             currentState === 'SETTINGS_MAPPING' ||
             currentState === 'SETTINGS_CATEGORIES' ||
-            (data.callbackData === undefined && isSettingsCommand(data.rawMessage)) ||
-            (data.callbackData === undefined && isExplicitCancelCommand(data.rawMessage)) ||
+            (!migratedReview &&
+              data.callbackData === undefined &&
+              isSettingsCommand(data.rawMessage)) ||
+            (!migratedReview &&
+              data.callbackData === undefined &&
+              isExplicitCancelCommand(data.rawMessage)) ||
             (currentState === 'IDLE' &&
               data.callbackData === undefined &&
               isStartOnboardingCommand(data.rawMessage)) ||
@@ -667,7 +749,8 @@ export async function processMessageJob(
               idleConfig?.categoriesConfirmedAt === null &&
               !isCancelIntent(data.rawMessage) &&
               !isUndoIntent(data.rawMessage)) ||
-            (currentState === 'EXPENSE_REVIEW' &&
+            (!migratedReview &&
+              currentState === 'EXPENSE_REVIEW' &&
               data.callbackData === undefined &&
               parseExpensePaymentCommand(data.rawMessage) !== null) ||
             (currentState === 'EXPENSE_CORRECTING' &&
@@ -685,6 +768,7 @@ export async function processMessageJob(
                 rawMessage: data.rawMessage,
                 conversationState,
                 deterministicDecision,
+                channel,
               });
             } catch {
               opts.logger.error({
@@ -694,18 +778,46 @@ export async function processMessageJob(
               });
             }
           }
-          opts.transitionState.assertExecutionIsValid(userId);
+          await opts.transitionState.assertExecutionIsCurrent(userId);
           if (semanticTurn?.status === 'clarification') {
             await messaging.sendMessage(
               externalId,
-              await currentSemanticGuidance(opts, userId, semanticTurn.reason),
+              await currentSemanticGuidance(opts, userId, channel, semanticTurn.reason),
             );
             return;
           }
           if (semanticTurn?.status === 'help_action') {
             await messaging.sendMessage(
               externalId,
-              await currentSemanticGuidance(opts, userId, 'unsupported_action'),
+              await currentSemanticGuidance(opts, userId, channel, 'unsupported_action'),
+            );
+            return;
+          }
+          if (semanticTurn?.status === 'review_controls') {
+            const result = await opts.requestExpenseReviewControls?.execute({
+              userId,
+              externalId,
+              channel,
+              expected: semanticTurn.expected,
+              intent: semanticTurn.decision.intent,
+              sourceMessageId: data.externalMessageId,
+            });
+            await opts.transitionState.assertExecutionIsCurrent(userId);
+            let delivery: 'success' | 'failure' =
+              result?.status === 'presented' ? 'success' : 'failure';
+            if (result?.status !== 'presented') {
+              const sent = await messaging.sendMessage(
+                externalId,
+                result?.status === 'current_controls'
+                  ? reviewControlsGuidance
+                  : await currentSemanticGuidance(opts, userId, channel, 'unsupported_action'),
+              );
+              delivery = sent.status;
+            }
+            opts.observeSemanticRouting.recordReviewControlsDispatch?.(
+              semanticTurn,
+              result?.status ?? 'unavailable',
+              delivery,
             );
             return;
           }
@@ -731,7 +843,7 @@ export async function processMessageJob(
               throw error;
             }
             opts.observeSemanticRouting.recordExpenseDispatch?.(semanticTurn, outcome);
-            opts.transitionState.assertExecutionIsValid(userId);
+            await opts.transitionState.assertExecutionIsCurrent(userId);
             if (
               semanticTurn.decision.action === 'register_expense' &&
               conversationState.currentState === 'EXPENSE_CLARIFYING' &&
@@ -740,7 +852,10 @@ export async function processMessageJob(
               await messaging.sendMessage(externalId, expenseCopies.clarificationInterrupted());
             }
             if (outcome.status === 'categories_result') {
-              await messaging.sendMessage(externalId, expenseCategoriesCopy(outcome.result));
+              await messaging.sendMessage(
+                externalId,
+                expenseCategoriesCopy(outcome.result, migratedReview),
+              );
             } else if (outcome.status === 'authorization_required') {
               await messaging.sendMessage(externalId, expenseCopies.saveAuthorizationFailure());
             } else if (outcome.status === 'missing_data') {
@@ -751,6 +866,11 @@ export async function processMessageJob(
                   : expenseCopies.clarificationCurrency(),
               );
             } else if (outcome.status === 'review_required') {
+              if (outcome.catalogEntryAdded)
+                await messaging.sendMessage(
+                  externalId,
+                  'El medio de pago se agregó al catálogo y permanecerá allí aunque canceles este gasto.',
+                );
               if (outcome.payload.awaitingZeroConfirmation === true) {
                 await presentZeroAmountConfirmation(
                   userId,
@@ -769,6 +889,7 @@ export async function processMessageJob(
                 messaging,
                 externalId,
                 opts,
+                channel,
               );
             } else if (outcome.status === 'expense_queued') {
               await acknowledgeQueuedExpense(
@@ -783,7 +904,7 @@ export async function processMessageJob(
             } else if (outcome.status === 'clarification_required') {
               await messaging.sendMessage(
                 externalId,
-                await currentSemanticGuidance(opts, userId, outcome.reason),
+                await currentSemanticGuidance(opts, userId, channel, outcome.reason),
               );
             }
             return;
@@ -796,7 +917,7 @@ export async function processMessageJob(
               });
               await messaging.sendMessage(
                 externalId,
-                await currentSemanticGuidance(opts, userId, 'unsupported_action', true),
+                await currentSemanticGuidance(opts, userId, channel, 'unsupported_action', true),
               );
               return;
             }
@@ -819,7 +940,7 @@ export async function processMessageJob(
               throw error;
             }
             opts.observeSemanticRouting.recordControlDispatch?.(semanticTurn, outcome);
-            opts.transitionState.assertExecutionIsValid(userId);
+            await opts.transitionState.assertExecutionIsCurrent(userId);
             if (outcome.status === 'undo_unavailable') {
               await messaging.sendMessage(externalId, expenseCopies.undoNotFound());
             } else if (outcome.status === 'explicit_command_required') {
@@ -827,7 +948,7 @@ export async function processMessageJob(
             } else if (outcome.status === 'clarification_required') {
               await messaging.sendMessage(
                 externalId,
-                await currentSemanticGuidance(opts, userId, outcome.reason, true),
+                await currentSemanticGuidance(opts, userId, channel, outcome.reason, true),
               );
             }
             return;
@@ -843,7 +964,7 @@ export async function processMessageJob(
               });
               await messaging.sendMessage(
                 externalId,
-                await currentSemanticGuidance(opts, userId, 'not_found'),
+                await currentSemanticGuidance(opts, userId, channel, 'not_found'),
               );
               return;
             }
@@ -866,13 +987,17 @@ export async function processMessageJob(
               throw error;
             }
             opts.observeSemanticRouting.recordOptionDispatch?.(semanticTurn, outcome);
-            opts.transitionState.assertExecutionIsValid(userId);
+            await opts.transitionState.assertExecutionIsCurrent(userId);
             if (outcome.status === 'clarification_required') {
               await messaging.sendMessage(
                 externalId,
-                await currentSemanticGuidance(opts, userId, outcome.reason),
+                await currentSemanticGuidance(opts, userId, channel, outcome.reason),
               );
             }
+            return;
+          }
+          if (migratedReview && data.callbackData === undefined) {
+            await messaging.sendMessage(externalId, reviewControlsGuidance);
             return;
           }
           return deterministicDecision.kind === 'expense_guidance'
@@ -996,8 +1121,12 @@ export async function processMessageJob(
     if (!leaseValid) return;
     try {
       if (conversationState)
-        await opts.transitionState.runWithState(conversationState, processObservedMessage);
-      else await opts.transitionState.runForUser(userId, processObservedMessage);
+        await opts.transitionState.runWithState(
+          conversationState,
+          processObservedMessage,
+          ownsExecution,
+        );
+      else await opts.transitionState.runForUser(userId, processObservedMessage, ownsExecution);
     } catch (error) {
       if (!leaseValid || error instanceof StaleConversationStateError) {
         opts.observeSemanticRouting.recordAdmissionRejected?.(
@@ -1987,14 +2116,6 @@ async function routeByState(
 
 const SETTINGS_TIMEOUT_MS = 30 * 60 * 1000;
 
-function parseExpensePaymentCommand(rawMessage: string): ResolveExpensePaymentAction | null {
-  const command = rawMessage.trim();
-  if (/^sin medio de pago$/iu.test(command)) return { kind: 'clear' };
-  if (/^agregar medio de pago$/iu.test(command)) return { kind: 'add' };
-  const selected = command.match(/^medio de pago:\s*(.+)$/iu);
-  return selected ? { kind: 'select', name: selected[1]!.trim() } : null;
-}
-
 function isSettingsCommand(rawMessage: string): boolean {
   return (
     rawMessage
@@ -2336,12 +2457,17 @@ async function presentExpenseSummary(
   }
 
   const presenter = opts.expenseSummaryPresenterFactory(messaging, externalId);
-  await opts.generateExpenseSummary.execute({
+  const presentation = await opts.generateExpenseSummary.execute({
     userId,
     payload,
     presenter,
     ...(forceNewBinding ? { forceNewBinding: true } : {}),
   });
+  if (presentation.status === 'delivery_failed')
+    await messaging.sendMessage(
+      externalId,
+      'No pude mostrar los botones. Volvé a enviar /revisar o usá /cancelar.',
+    );
 }
 
 async function presentZeroAmountConfirmation(
@@ -2777,7 +2903,14 @@ async function handleExpenseReview(
         sourceMessageId: jobData.externalMessageId,
       },
     });
-    await renderExpenseReviewReplyOutcome(outcome, userId, messaging, externalId, opts);
+    await renderExpenseReviewReplyOutcome(
+      outcome,
+      userId,
+      messaging,
+      externalId,
+      opts,
+      jobData.channel,
+    );
     return;
   }
 
@@ -2816,7 +2949,14 @@ async function handleExpenseReview(
     receivedAt: jobData.receivedAt,
     sourceMessageId: jobData.externalMessageId,
   });
-  await renderExpenseReviewReplyOutcome(outcome, userId, messaging, externalId, opts);
+  await renderExpenseReviewReplyOutcome(
+    outcome,
+    userId,
+    messaging,
+    externalId,
+    opts,
+    jobData.channel,
+  );
 }
 
 async function handleExpenseCorrection(
@@ -2904,7 +3044,14 @@ async function handleExpenseCorrection(
     return;
   }
 
-  await renderExpenseReviewReplyOutcome(outcome, userId, messaging, externalId, opts);
+  await renderExpenseReviewReplyOutcome(
+    outcome,
+    userId,
+    messaging,
+    externalId,
+    opts,
+    jobData.channel,
+  );
 }
 
 async function acknowledgeQueuedExpense(
@@ -2942,6 +3089,7 @@ async function renderExpenseReviewReplyOutcome(
   messaging: MessagingOutputPort,
   externalId: string,
   opts: MessageWorkerDeps,
+  channel: 'telegram' | 'whatsapp',
 ): Promise<void> {
   switch (outcome.status) {
     case 'action_handled':
@@ -2957,10 +3105,22 @@ async function renderExpenseReviewReplyOutcome(
       await messaging.sendMessage(externalId, expenseCopies.financialOutcomeUnknown());
       return;
     case 'payment_unresolved':
-      await messaging.sendMessage(externalId, expenseCopies.paymentUnresolved());
+      await messaging.sendMessage(
+        externalId,
+        expenseCopies.paymentUnresolved(
+          isExplicitReviewScope(opts.transitionState.currentState(userId), channel),
+        ),
+      );
       return;
     case 'expired': {
       const state = opts.transitionState.currentState(userId);
+      if (isExplicitReviewScope(state, channel)) {
+        await messaging.sendMessage(
+          externalId,
+          'Esta revisión venció. Revisá el estado actual antes de continuar.',
+        );
+        return;
+      }
       const payload = tryNormalizeExpenseReviewPayload(state?.statePayload);
       if (state?.currentState !== 'EXPENSE_REVIEW' || payload === null) {
         await messaging.sendMessage(externalId, expenseCopies.noActiveReview());
@@ -3220,12 +3380,26 @@ function semanticExpenseGuidance(
 async function currentSemanticGuidance(
   opts: MessageWorkerDeps,
   userId: string,
+  channel: 'telegram' | 'whatsapp',
   reason: Parameters<typeof semanticExpenseGuidance>[1],
   control = false,
 ): Promise<string> {
   const state = await readRecoveryState(() => opts.getConversationState.execute({ userId }));
   const context = resolveRecoveryContext(state);
   if (context === 'unknown') return expenseCopies.fallbackError(context);
+  if (
+    context === 'cancellable' &&
+    isExplicitReviewScope(state, channel) &&
+    tryNormalizeExpenseReviewPayload(state?.statePayload)?.paymentMethodSelection?.status ===
+      'unresolved'
+  )
+    return expenseCopies.paymentUnresolved(true);
+  if (context === 'cancellable' && isExplicitReviewScope(state, channel))
+    return (
+      (reason === 'router_failure'
+        ? 'No pude interpretar este mensaje. El gasto en revisión no cambió y este mensaje no se agregó a la cola. Volvé a enviarlo.\n\n'
+        : '') + reviewControlsGuidance
+    );
   const message =
     state && !control
       ? semanticExpenseGuidance(state, reason)

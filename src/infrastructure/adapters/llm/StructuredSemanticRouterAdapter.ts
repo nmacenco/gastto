@@ -20,7 +20,7 @@ import {
   SemanticRouterInputSchema,
 } from '../../../application/services/semantic-router/contracts';
 
-export const PROMPT_VERSION = 'semantic-openai-v6';
+export const PROMPT_VERSION = 'semantic-openai-v7';
 // Runtime model comes from the shared provider selection; the proposal boundary stays strict.
 export const StructuredRouterSettingsSchema = z
   .object({
@@ -56,6 +56,8 @@ export const DECISION_RESPONSE_FORMAT = {
             const properties: Record<string, unknown> = {
               action: { type: 'string', enum: [action] },
             };
+            if (action === 'request_review_controls')
+              properties.intent = { type: 'string', enum: ['confirm', 'cancel', 'show'] };
             if (action === 'request_contextual_help')
               properties.topic = { type: 'string', enum: [...CONTEXTUAL_HELP_TOPICS] };
             if (action === 'select_option') properties.userReference = { type: 'string' };
@@ -81,6 +83,8 @@ During review, a clearly different transaction proposes register_expense; explic
 An explicit field correction does not need an imperative verb: during review “El importe era 12 euros” and “Eran 12 euros” mean correct_expense for the current draft, never confirmation or a new expense. A standalone complete expense such as “Taxi 20 euros TC” during review means register_expense for a different expense; the application queues it. Asking help in an earlier turn does not turn a later standalone correction or expense into mixed intents. Judge mixed intents within the current rawMessage, not by concatenating prior turns. Return only the action proposal; do not include amounts or other extracted arguments for either action.
 During a presented expense review, a question asking which categories are available (for example “¿Qué categorías tengo?” or “¿Con qué categorías puedo clasificar este gasto?”) proposes the parameterless read-only tool list_expense_categories only when allowedActions includes it. Never invent labels or identifiers. A category query mixed with a correction, new expense or confirmation requires request_clarification with mixed_intents; do not perform either request.
 Procedural product questions propose request_contextual_help with one topic from context.help.topics only when allowedActions permits it: change_sheet for how to change a sheet (¿Cómo cambio de hoja?), settings_overview for available settings (¿Qué puedo configurar?). These are read-only questions, never requests to open settings. A direct order such as Quiero cambiar de hoja is not a help question: request clarification, do not reinterpret it as permission to configure. A current-data question (¿Qué hoja estoy usando?) is not procedural help. Keep category-list queries on list_expense_categories. Unsupported help topics need ambiguous_intent clarification. Any help mixed with confirmation, correction, cancellation, a new expense, a conditional action or a settings order requires mixed_intents clarification; perform neither request. Never output instructions or invent procedures; the application supplies reviewed help content.
+Standalone payment instructions (medio de pago: Nombre, sin medio de pago, agregar medio de pago) in review propose correct_expense; catalog creation still needs its separate exact application confirmation and cannot be inferred. Mixed payment/information/confirmation messages require clarification.
+When request_review_controls is allowed during review, written affirmatives (sí, ok, guardalo), cancellation requests and requests to see the buttons propose request_review_controls with intent confirm, cancel or show respectively. This only requests controls and never authorizes saving or discarding. Do not propose cancel_current_flow in that scope. Negated cancellation is clarification with no action. A correction such as Sí, pero cambiá el importe a 15 remains correct_expense; a question mixed with an action needs mixed_intents clarification. Formal commands are handled outside this router. Settings orders during review require clarification; questions about procedures remain help.
 Control proposals describe one request only. Natural cancellation proposes cancel_current_flow only in an active expense draft. Natural undo proposes undo_last_expense, which always requires a later application-bound confirmation. Natural retry proposes request_save_retry, which only asks the application to request the exact retry command. A request to repair spreadsheet configuration proposes request_reconfiguration only in retry recovery. Negated, conditional, stale, or mixed control requests require clarification and never authorize an effect.
 For selection return only the complete user-facing reference grounded in the message and displayed options, never an identifier or a provider value. Preserve a numeric, ordinal or full-label reference so application code can resolve it against the exact displayed snapshot. Ambiguous, missing or multiple matches need ambiguous_reference. Use mixed_intents for unresolved competing requests, ambiguous_intent for unclear meaning, and out_of_scope for unrelated topics. Do not rewrite the message, extract financial fields, execute tools, or explain reasoning.`;
 

@@ -1,3 +1,4 @@
+import { reviewControlsGuidance } from '../../application/services/expense-review-controls';
 import { GetContextualHelp } from '../../application/use-cases/conversation/GetContextualHelp';
 import { GetSpreadsheetSettings } from '../../application/use-cases/spreadsheet/GetSpreadsheetSettings';
 import { ObserveSemanticRouting } from '../../application/services/semantic-router/ObserveSemanticRouting';
@@ -139,6 +140,7 @@ function buildMockDeps(): MessageWorkerDeps {
     runForUser: <T>(_userId: string, operation: () => Promise<T>) => operation(),
     currentState: vi.fn().mockReturnValue(buildConversationState()),
     assertExecutionIsValid: vi.fn(),
+    assertExecutionIsCurrent: vi.fn().mockResolvedValue(undefined),
     precondition: (state: ConversationState, expiry: 'unexpired' | 'expired' | 'any') => ({
       revision: state.revision,
       currentState: state.currentState,
@@ -153,6 +155,7 @@ function buildMockDeps(): MessageWorkerDeps {
       info: mockLoggerInfo,
     } as unknown as MessageWorkerDeps['logger'],
     userProcessingLock: {
+      isOwned: vi.fn().mockResolvedValue(true),
       acquire: mockAcquireLock,
       renew: vi.fn().mockResolvedValue(true),
       release: mockReleaseLock,
@@ -194,12 +197,7 @@ function buildMockDeps(): MessageWorkerDeps {
     } as unknown as MessageWorkerDeps['correctExpense'],
     generateExpenseSummary: new GenerateExpenseSummaryUseCase(
       {
-        create: vi.fn(),
-        findLatestByUserId: vi.fn(),
-        findRecentCurrenciesByUserId: vi.fn(),
         findAverageAmountByUserId: vi.fn().mockResolvedValue(null),
-        softDelete: vi.fn(),
-        softDeleteWithAudit: vi.fn(),
       },
       10,
     ),
@@ -275,7 +273,7 @@ function buildMockDeps(): MessageWorkerDeps {
         ]
           .filter(Boolean)
           .join('\n');
-        await messaging.sendMessage(chatId, text);
+        return messaging.sendMessage(chatId, text);
       },
       showTimeoutWarning: async () => {
         await messaging.sendMessage(chatId, 'timeout warning');
@@ -284,7 +282,7 @@ function buildMockDeps(): MessageWorkerDeps {
         await messaging.sendMessage(chatId, 'cancelled');
       },
       requestHighAmountConfirmation: async (summary) => {
-        await messaging.sendMessage(chatId, `high amount ${summary.amount}`);
+        return messaging.sendMessage(chatId, `high amount ${summary.amount}`);
       },
     }),
     userProfilePort: {
@@ -595,21 +593,65 @@ describe('processMessageJob', () => {
       expect(mockTransitionStateExecute).not.toHaveBeenCalled();
     });
 
-    it('retains exact settings and confirmation command bypasses', async () => {
+    it.each(['sí', 'guardalo', 'cancelar', 'configuración', 'No quiero cancelar'])(
+      'routes normal review text %s before choosing an intent without financial execution',
+      async (rawMessage) => {
+        const h = helpWorker(true);
+        const lexical = vi.spyOn(h.deps.deterministicRoutingPolicy, 'decide');
+        h.decide.mockResolvedValue(
+          buildProposedRouterResult({ action: 'request_review_controls', intent: 'confirm' }),
+        );
+        h.deps.requestExpenseReviewControls = {
+          execute: vi.fn().mockResolvedValue({ status: 'current_controls' }),
+        };
+        await processMessageJob(buildJob({ ...baseJobData, rawMessage }), h.deps);
+        expect(h.decide).toHaveBeenCalledOnce();
+        expect(lexical).not.toHaveBeenCalled();
+        expect(mockResolveExpenseReviewReplyExecute).not.toHaveBeenCalled();
+        expect(mockCancelExpenseRegistrationExecute).not.toHaveBeenCalled();
+        expect(mockResolveExpenseSummaryActionExecute).not.toHaveBeenCalled();
+        expect(mockSendMessage).toHaveBeenCalledWith(
+          baseJobData.externalId,
+          reviewControlsGuidance,
+        );
+      },
+    );
+
+    it('a current Telegram callback bypasses the real semantic router even during outage', async () => {
       const h = helpWorker(true);
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), h.deps);
+      h.decide.mockRejectedValue(new Error('router unavailable'));
+      const binding = h.state.statePayload!.reviewBinding as {
+        operationId: string;
+        revision: number;
+      };
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          rawMessage: '',
+          callbackData: {
+            version: 1,
+            action: 'confirm',
+            operationId: binding.operationId,
+            reviewRevision: binding.revision,
+          },
+        }),
+        h.deps,
+      );
       expect(h.decide).not.toHaveBeenCalled();
-      expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalled();
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'configuración' }), h.deps);
+      expect(mockResolveExpenseSummaryActionExecute).toHaveBeenCalledOnce();
+    });
+
+    it('the formal recovery escape uses no model call', async () => {
+      const h = helpWorker(true);
+      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '/cancelar' }), h.deps);
       expect(h.decide).not.toHaveBeenCalled();
-      expect(mockSendMessage).toHaveBeenCalledWith(
-        baseJobData.externalId,
-        settingsCopies.finishExpense(),
+      expect(mockCancelExpenseRegistrationExecute).toHaveBeenCalledWith(
+        expect.objectContaining({ source: 'formal', rawMessage: '/cancelar' }),
       );
     });
 
     it.each(['off', 'shadow'] as const)(
-      'keeps %s on the existing deterministic route without help reads',
+      'keeps %s on button guidance without restoring legacy authorization',
       async (mode) => {
         const h = helpWorker(true, mode);
         await processMessageJob(
@@ -618,7 +660,11 @@ describe('processMessageJob', () => {
         );
         expect(h.tokenRepository.findByUserAndProvider).not.toHaveBeenCalled();
         expect(h.decide).toHaveBeenCalledTimes(mode === 'shadow' ? 1 : 0);
-        expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledOnce();
+        expect(mockResolveExpenseReviewReplyExecute).not.toHaveBeenCalled();
+        expect(mockSendMessage).toHaveBeenCalledWith(
+          baseJobData.externalId,
+          reviewControlsGuidance,
+        );
       },
     );
   });
@@ -2522,7 +2568,7 @@ describe('processMessageJob', () => {
         statePayload: buildReviewStatePayload(),
         decision: { action: 'correct_expense' as const },
         reason: 'invalid_subcategory' as const,
-        expectedCopy: expenseCopies.ambiguousResponse(),
+        expectedCopy: reviewControlsGuidance,
       },
       {
         name: 'correction failure',
@@ -2530,7 +2576,7 @@ describe('processMessageJob', () => {
         statePayload: buildReviewStatePayload(),
         decision: { action: 'correct_expense' as const },
         reason: 'dispatch_failed' as const,
-        expectedCopy: expenseCopies.ambiguousResponse(),
+        expectedCopy: reviewControlsGuidance,
       },
       {
         name: 'replacement extraction failure',
@@ -2711,8 +2757,13 @@ describe('processMessageJob', () => {
             }),
           );
         },
-        assertDeterministic: () =>
-          expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledOnce(),
+        assertDeterministic: () => {
+          expect(mockResolveExpenseReviewReplyExecute).not.toHaveBeenCalled();
+          expect(mockSendMessage).toHaveBeenCalledWith(
+            baseJobData.externalId,
+            reviewControlsGuidance,
+          );
+        },
       },
       {
         name: 'selection',
@@ -3293,7 +3344,9 @@ describe('processMessageJob', () => {
     });
   });
 
-  describe('EXPENSE_REVIEW state', () => {
+  describe('EXPENSE_REVIEW legacy WhatsApp state', () => {
+    const legacyReviewJob = (input: Partial<ProcessMessageJobData> = {}) =>
+      buildJob({ ...baseJobData, ...input, channel: 'whatsapp' });
     it('routes an exact payment selection through the bound resolution use case', async () => {
       const deps = buildMockDeps();
       const payload = buildReviewStatePayload({
@@ -3339,7 +3392,7 @@ describe('processMessageJob', () => {
       >;
       vi.spyOn(deps.transitionState, 'currentState').mockReturnValue(observed);
       await processMessageJob(
-        buildJob({ ...baseJobData, rawMessage: 'medio de pago: Visa' }),
+        legacyReviewJob({ ...baseJobData, rawMessage: 'medio de pago: Visa' }),
         deps,
       );
       expect(resolvePayment).toHaveBeenCalledWith(
@@ -3368,7 +3421,7 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'deshacer' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'deshacer' }), deps);
 
       expect(mockTransitionStateExecute).toHaveBeenCalledWith({
         userId: 'user-123',
@@ -3398,7 +3451,10 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'no, fueron 15' }), deps);
+      await processMessageJob(
+        legacyReviewJob({ ...baseJobData, rawMessage: 'no, fueron 15' }),
+        deps,
+      );
 
       expect(mockQueuePendingExpenseExecute).not.toHaveBeenCalled();
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith(
@@ -3419,7 +3475,7 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'Taxi 12 EUR' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'Taxi 12 EUR' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith(
         expect.objectContaining({ rawMessage: 'Taxi 12 EUR' }),
@@ -3445,7 +3501,7 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'Taxi 12 EUR' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'Taxi 12 EUR' }), deps);
 
       expect(mockSendMessage).toHaveBeenCalledWith('123456789', expenseCopies.expenseQueueFull());
       expect(mockQueuePendingExpenseExecute).not.toHaveBeenCalled();
@@ -3478,14 +3534,14 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'sí' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith({
         userId: 'user-123',
         rawMessage: 'sí',
         payload: hierarchyPayload,
         chatId: '123456789',
-        channel: 'telegram',
+        channel: 'whatsapp',
         receivedAt: baseJobData.receivedAt,
         sourceMessageId: baseJobData.externalMessageId,
       });
@@ -3510,14 +3566,14 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'sí' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith({
         userId: 'user-123',
         rawMessage: 'sí',
         payload: buildReviewStatePayload(),
         chatId: '123456789',
-        channel: 'telegram',
+        channel: 'whatsapp',
         receivedAt: baseJobData.receivedAt,
         sourceMessageId: baseJobData.externalMessageId,
       });
@@ -3534,7 +3590,7 @@ describe('processMessageJob', () => {
           }),
         );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'sí' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).not.toHaveBeenCalled();
       expect(mockLoggerError).toHaveBeenCalledWith(
@@ -3556,7 +3612,7 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'órale' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'órale' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith(
         expect.objectContaining({ rawMessage: 'órale' }),
@@ -3573,7 +3629,7 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'cancelar' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'cancelar' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith(
         expect.objectContaining({ rawMessage: 'cancelar' }),
@@ -3590,7 +3646,7 @@ describe('processMessageJob', () => {
       );
       mockResolveExpenseReviewReplyExecute.mockResolvedValue({ status: 'not_interpretable' });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'maybe' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'maybe' }), deps);
 
       expect(mockTransitionStateExecute).not.toHaveBeenCalled();
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledTimes(1);
@@ -3622,7 +3678,7 @@ describe('processMessageJob', () => {
       });
 
       await processMessageJob(
-        buildJob({
+        legacyReviewJob({
           ...baseJobData,
           rawMessage: 'eran 35 EUR y la categoria es transporte',
         }),
@@ -3633,7 +3689,7 @@ describe('processMessageJob', () => {
         expect.objectContaining({
           userId: 'user-123',
           rawMessage: 'eran 35 EUR y la categoria es transporte',
-          channel: 'telegram',
+          channel: 'whatsapp',
         }),
       );
       expect(mockCorrectExpenseExecute).not.toHaveBeenCalled();
@@ -3688,7 +3744,7 @@ describe('processMessageJob', () => {
         .mockResolvedValueOnce({ status: 'not_interpretable', pendingCount: 0 });
 
       await processMessageJob(
-        buildJob({
+        legacyReviewJob({
           ...baseJobData,
           externalMessageId: 'msg-correction',
           rawMessage: 'eran 35 EUR y la categoria es transporte',
@@ -3696,7 +3752,7 @@ describe('processMessageJob', () => {
         deps,
       );
       await processMessageJob(
-        buildJob({
+        legacyReviewJob({
           ...baseJobData,
           externalMessageId: 'msg-follow-up',
           rawMessage: 'y?',
@@ -3730,7 +3786,7 @@ describe('processMessageJob', () => {
         pendingCount: 1,
       });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'y?' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'y?' }), deps);
 
       expect(mockSendMessage).toHaveBeenCalledWith(
         '123456789',
@@ -3749,7 +3805,7 @@ describe('processMessageJob', () => {
       );
       mockResolveExpenseReviewReplyExecute.mockResolvedValue({ status: 'not_interpretable' });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '🤔' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: '🤔' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledTimes(1);
       expect(mockCorrectExpenseExecute).not.toHaveBeenCalled();
@@ -3772,7 +3828,7 @@ describe('processMessageJob', () => {
       mockResolveExpenseReviewReplyExecute.mockResolvedValue(rejection);
 
       await processMessageJob(
-        buildJob({ ...baseJobData, rawMessage: 'la subcategoría es Peajes' }),
+        legacyReviewJob({ ...baseJobData, rawMessage: 'la subcategoría es Peajes' }),
         deps,
       );
 
@@ -3824,7 +3880,7 @@ describe('processMessageJob', () => {
       });
 
       await processMessageJob(
-        buildJob({ ...baseJobData, rawMessage: 'categoría: Mascotas' }),
+        legacyReviewJob({ ...baseJobData, rawMessage: 'categoría: Mascotas' }),
         deps,
       );
 
@@ -3865,7 +3921,7 @@ describe('processMessageJob', () => {
       );
       mockResolveExpenseReviewReplyExecute.mockResolvedValue({ status: 'corrected', payload });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'sí' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -3894,7 +3950,10 @@ describe('processMessageJob', () => {
       );
       mockResolveExpenseReviewReplyExecute.mockResolvedValue({ status: 'corrected', payload });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'mantenelo así' }), deps);
+      await processMessageJob(
+        legacyReviewJob({ ...baseJobData, rawMessage: 'mantenelo así' }),
+        deps,
+      );
 
       expect(mockSendMessage).toHaveBeenCalledTimes(1);
       const text = mockSendMessage.mock.calls[0]?.[1] as string;
@@ -4282,7 +4341,7 @@ describe('processMessageJob', () => {
       deps.generateExpenseSummary = new GenerateExpenseSummaryUseCase(
         {
           findAverageAmountByUserId: vi.fn().mockResolvedValue(100),
-        } as never,
+        },
         10,
       );
       mockGetConversationStateExecute.mockResolvedValue(
@@ -5885,6 +5944,7 @@ describe('processMessageJob', () => {
           transitionState: {
             execute: mockTransitionStateExecute,
             assertExecutionIsValid: vi.fn(),
+            assertExecutionIsCurrent: vi.fn().mockResolvedValue(undefined),
             currentState: vi.fn().mockReturnValue(
               buildConversationState({
                 currentState: 'ONBOARDING_CATEGORIES',

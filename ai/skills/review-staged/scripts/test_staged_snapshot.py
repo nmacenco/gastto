@@ -5,6 +5,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -297,6 +298,39 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaises(subject.ReviewError):
             subject.materialize(self.repo, manifest, self.base / "redirect/new")
 
+    def test_cli_cyclic_output_parent_returns_bounded_error(self):
+        self.write("file", "source")
+        manifest = self.saved_manifest(subject.capture(self.repo))
+        (self.base / "cycle").symlink_to("cycle")
+        destination = self.base / "cycle" / "new"
+        cases = (
+            ["capture", "--manifest", str(destination)],
+            ["materialize", "--manifest", str(manifest), "--destination", str(destination)],
+        )
+        for args in cases:
+            with self.subTest(command=args[0]):
+                result = subprocess.run(
+                    [sys.executable, subject.__file__, *args, "--repo", str(self.repo)], capture_output=True,
+                )
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(json.loads(result.stdout), {"status": "error", "code": "unsafe_output_parent"})
+                self.assertEqual(result.stderr, b"")
+
+    def test_cli_cyclic_manifest_parent_returns_bounded_error(self):
+        (self.base / "cycle").symlink_to("cycle")
+        manifest = self.base / "cycle" / "manifest.json"
+        for command in ("verify", "read", "materialize"):
+            with self.subTest(command=command):
+                result = subprocess.run(
+                    [sys.executable, subject.__file__, command, "--repo", str(self.repo),
+                     "--manifest", str(manifest), "--path", "file", "--destination", str(self.base / "export")],
+                    capture_output=True,
+                )
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(json.loads(result.stdout), {"status": "error", "code": "protected_input"})
+                self.assertEqual(result.stderr, b"")
+                self.assertFalse((self.base / "export").exists())
+
     def test_manifest_cannot_replace_path_oid_or_exclusions_with_invalid_types(self):
         self.write("one", "one")
         self.write("two", "two")
@@ -353,7 +387,6 @@ class SnapshotTests(unittest.TestCase):
         manifest = str(self.base / "cli.json")
         def run(*args):
             return subprocess.run([sys.executable, script, *args, "--repo", str(self.repo), "--manifest", manifest], capture_output=True)
-        import sys
         captured = run("capture")
         self.assertEqual(captured.returncode, 0, captured.stderr)
         self.assertEqual(json.loads(captured.stdout)["status"], "captured")

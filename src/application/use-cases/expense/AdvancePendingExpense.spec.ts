@@ -1,3 +1,4 @@
+import { StaleConversationStateError } from '../../../domain/errors/StaleConversationStateError';
 import { ExpenseDateInvalidError } from '../../services/ExpenseDateInvalidError';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdvancePendingExpense } from './AdvancePendingExpense';
@@ -97,8 +98,38 @@ describe('AdvancePendingExpense', () => {
       payload: hierarchyReview,
     });
     sendMessage.mockResolvedValue({ status: 'success' });
-    generateSummary.mockResolvedValue(undefined);
+    generateSummary.mockResolvedValue({ status: 'presented', payload: hierarchyReview });
     dequeueFirst.mockResolvedValue({ id: 'queue-1' });
+  });
+
+  it('transfers a committed successor once even when both notice and button delivery fail', async () => {
+    sendMessage.mockRejectedValue(new Error('delivery unavailable'));
+    generateSummary.mockResolvedValue({ status: 'delivery_failed' });
+    await expect(
+      buildUseCase().execute({
+        userId: 'user-1',
+        chatId: 'chat-1',
+        channel: 'telegram',
+        reason: 'confirmed',
+        completedCount: 1,
+      }),
+    ).resolves.toEqual({ status: 'advanced', pendingCount: 1 });
+    expect(interpret).toHaveBeenCalledOnce();
+    expect(dequeueFirst).toHaveBeenCalledExactlyOnceWith('user-1', 'queue-1');
+  });
+
+  it('does not remove an item after a stale successor presentation', async () => {
+    generateSummary.mockResolvedValue({ status: 'stale' });
+    await expect(
+      buildUseCase().execute({
+        userId: 'user-1',
+        chatId: 'chat-1',
+        channel: 'telegram',
+        reason: 'confirmed',
+        completedCount: 1,
+      }),
+    ).rejects.toBeInstanceOf(StaleConversationStateError);
+    expect(dequeueFirst).not.toHaveBeenCalled();
   });
 
   it.each([1, 2] as const)(

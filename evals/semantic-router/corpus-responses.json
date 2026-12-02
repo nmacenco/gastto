@@ -2023,5 +2023,124 @@
     "content": {
       "action": "register_expense"
     }
+  },
+  "c04c6270f5ff3eb2d09a4715475c2f046bc9c36ac99e9a64727ecd29b2c92d30": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "4cfaf39f2c07d2eeb9f46b056565faa038f26a93a9d5908354ff77ee726fb154": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "08ba892027b2c1cf1247b6cae681bcb3ccd32ba33d9476586f20ebf4f5f92987": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "59da5f424268af8a798e20c0c1ed70dff4fdb3d197d24ea6d98fd20af6de084e": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "dc9e02677912f96b94ccefb7610250fb4f6930e86ea212acd25efb4e9af3c194": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "54c657a094c909ad84fa3a975b3cba4586afafbbba07e13ad01e2e86e7228722": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "44a9b73112daa3949f899839616da915446fdf4df03bb9d01caf181c2c94bef2": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "6ae4ed93c3144f1472aa76bf5dc7062bfc24aa10785f952da999a4e1062661a5": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "7172c617a9fe98b698dec3ddc58d606a52e4bd7ef41be7a0a1f46daca2755c40": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "563c0727da8194ac9d43863d5da415b9db5d74673bcae35a461fb8f9bcca46f7": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "29b8253d4d23a7ee7e67506139c39f8363029dbef292e1c6c7d19c2da13eb2ea": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "34d12f9dbc8e9d6ea1338afbf8e0e2a585e6a6fbc799231ba3d37f4ad4c33265": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "confirm"
+    }
+  },
+  "cf5017d5f890743b3fc1e426c694fbc4ea920229ac728ac19d0c7263ae2bc9af": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "cancel"
+    }
+  },
+  "24441be2db9e73c90693c4f22c7835c6fb21f637553a6a1c14a588e2fb8bf10d": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "ecf28577d59ee1c6b6f8f89b46120222dce79ecc20ddd3ed8fa13523ecbc03a1": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "c76ad75c1d600af1ea1f934ea80e1f5cbef7aae5c8255fe4e75f0cbc61752bbb": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "d7d16d38376a419837dbb5daa7f76954dfc95518e3e21b4b7013e6e5b9292f32": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "confirm"
+    }
   }
 }

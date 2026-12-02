@@ -52,8 +52,8 @@ export function buildProposedRouterResult(
     metadata: {
       provider: 'openai',
       model: 'gpt-4o-mini-2024-07-18',
-      promptVersion: 'semantic-openai-v6',
-      contractVersion: 'semantic-contract-v4',
+      promptVersion: 'semantic-openai-v7',
+      contractVersion: 'semantic-contract-v5',
       latencyMs: 10,
       inputTokens: 100,
       outputTokens: 10,

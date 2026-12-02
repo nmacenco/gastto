@@ -1,5 +1,10 @@
 # Feature: Contextual help
 
+## Normal review continuation (2026-12-02)
+
+In migrated normal Telegram review, confirming/cancelling means using the current buttons or the exact formal discard escape, as documented in [review controls](./review-action-controls.md). Help and category responses do not re-present those controls or restore written consent; their draft/binding/deadline and one-message undo invariants remain unchanged. Current protocol versions are contract v5, policy v6, runtime prompt v8 and isolated evaluator prompt v7. Earlier version-specific observations below remain historical.
+
+
 ## Purpose
 
 Answer procedural questions during expense review or from idle using actual Gastto capabilities, without starting another flow or changing the expense.

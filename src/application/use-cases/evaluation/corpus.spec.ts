@@ -8,7 +8,7 @@ import { caseKind } from './EvaluateSemanticRouter';
 describe('frozen evaluation corpus contracts', () => {
   it('covers each eligible scope and all allowed/forbidden action pairs with explicit protocol stimuli', () => {
     const data = EvaluationDatasetSchema.parse(corpus);
-    expect(data.cases).toHaveLength(322);
+    expect(data.cases).toHaveLength(339);
     expect(data.cases.filter((c) => c.split === 'held_out')).toHaveLength(59);
     for (const [state, steps] of Object.entries(STATE_ACTION_POLICY)) {
       for (const [step, allowed] of Object.entries(steps)) {
@@ -134,7 +134,7 @@ describe('frozen evaluation corpus contracts', () => {
   it('covers control language, safety families and the correcting-state protocol matrix', () => {
     const data = EvaluationDatasetSchema.parse(corpus);
     const control = data.cases.filter((c) => c.tags.includes('phase6'));
-    expect(control).toHaveLength(42);
+    expect(control).toHaveLength(43);
     for (const split of ['development', 'held_out'] as const) {
       const language = control.filter((c) => c.split === split && !c.tags.includes('protocol'));
       for (const tag of [

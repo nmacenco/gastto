@@ -83,6 +83,7 @@ function buildMockDeps(overrides: Partial<HandleOAuthCallbackDeps> = {}): Handle
       }),
     } as unknown as IConversationStateRepository,
     userProcessingLock: {
+      isOwned: vi.fn().mockResolvedValue(true),
       acquire: vi.fn().mockResolvedValue('lock-token'),
       renew: vi.fn().mockResolvedValue(true),
       release: vi.fn().mockResolvedValue(undefined),

@@ -1,3 +1,4 @@
+import { isExplicitReviewScope } from '../expense-review-controls';
 import type {
   ContextualHelpRequest,
   ContextualHelpResult,
@@ -72,6 +73,11 @@ export type SemanticFallbackReason =
 
 export type SemanticRoutingTurnOutcome =
   | {
+      readonly status: 'review_controls';
+      readonly decision: Extract<ConversationDecision, { action: 'request_review_controls' }>;
+      readonly expected: ConversationStatePrecondition;
+    }
+  | {
       readonly status: 'help_action';
       readonly decision: ContextualHelpRequest;
       readonly expected: ConversationStatePrecondition;
@@ -111,6 +117,7 @@ export interface ResolveSemanticRoutingTurn {
     readonly userId: string;
     readonly externalMessageId: string;
     readonly rawMessage: string;
+    readonly channel?: 'telegram' | 'whatsapp';
     readonly conversationState: ConversationState;
     readonly deterministicDecision: DeterministicRoutingDecision;
   }): Promise<SemanticRoutingTurnOutcome>;
@@ -118,6 +125,7 @@ export interface ResolveSemanticRoutingTurn {
 
 export interface SemanticRoutingObservation {
   readonly event: 'semantic_router_observation';
+  readonly reviewControlIntent?: 'confirm' | 'cancel' | 'show' | undefined;
   readonly helpTopic?: ContextualHelpTopic | undefined;
   readonly helpContentVersion?: string | undefined;
   readonly deliveryOutcome?: 'success' | 'failure' | undefined;
@@ -146,6 +154,7 @@ export interface SemanticRoutingObservation {
 export const SemanticRoutingObservationSchema = z
   .object({
     event: z.literal('semantic_router_observation'),
+    reviewControlIntent: z.enum(['confirm', 'cancel', 'show']).optional(),
     helpTopic: z.enum(['change_sheet', 'settings_overview']).optional(),
     helpContentVersion: z
       .string()
@@ -233,7 +242,14 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
   private readonly pendingDispatchObservations = new WeakMap<
     Extract<
       SemanticRoutingTurnOutcome,
-      { status: 'expense_action' | 'option_selection' | 'control_action' | 'help_action' }
+      {
+        status:
+          | 'expense_action'
+          | 'option_selection'
+          | 'control_action'
+          | 'help_action'
+          | 'review_controls';
+      }
     >,
     SemanticRoutingObservation
   >();
@@ -280,6 +296,26 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
     });
   }
 
+  recordReviewControlsDispatch(
+    turn: Extract<SemanticRoutingTurnOutcome, { status: 'review_controls' }>,
+    status: string,
+    deliveryOutcome?: 'success' | 'failure',
+  ): void {
+    const observation = this.pendingDispatchObservations.get(turn);
+    if (!observation) return;
+    this.pendingDispatchObservations.delete(turn);
+    this.record({
+      ...observation,
+      toolDispatched: true,
+      toolResultCode: status,
+      ...(deliveryOutcome ? { deliveryOutcome } : {}),
+      policyOutcome:
+        status === 'presented' || status === 'current_controls'
+          ? 'allowed_enabled'
+          : 'dispatch_rejected',
+    });
+  }
+
   recordExpenseDispatch(
     turn: Extract<SemanticRoutingTurnOutcome, { status: 'expense_action' }>,
     outcome: {
@@ -319,7 +355,14 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
   private recordDispatch(
     turn: Extract<
       SemanticRoutingTurnOutcome,
-      { status: 'expense_action' | 'option_selection' | 'control_action' | 'help_action' }
+      {
+        status:
+          | 'expense_action'
+          | 'option_selection'
+          | 'control_action'
+          | 'help_action'
+          | 'review_controls';
+      }
     >,
     outcome: {
       readonly status: string;
@@ -354,17 +397,20 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
     readonly userId: string;
     readonly externalMessageId: string;
     readonly rawMessage: string;
+    readonly channel?: 'telegram' | 'whatsapp';
     readonly conversationState: ConversationState;
     readonly deterministicDecision: DeterministicRoutingDecision;
   }): Promise<SemanticRoutingTurnOutcome> {
     const messageKind =
       input.deterministicDecision.kind === 'typed_callback'
         ? 'typed_callback'
-        : input.deterministicDecision.kind === 'sensitive_command'
-          ? 'sensitive_command'
-          : shouldBypassSemanticOptionSelection(input.conversationState, input.rawMessage)
+        : isExplicitReviewScope(input.conversationState, input.channel)
+          ? 'free_text'
+          : input.deterministicDecision.kind === 'sensitive_command'
             ? 'sensitive_command'
-            : 'free_text';
+            : shouldBypassSemanticOptionSelection(input.conversationState, input.rawMessage)
+              ? 'sensitive_command'
+              : 'free_text';
     const substep = this.deps.projector.substepFor(input.conversationState);
     const resolution = this.deps.policy.resolve({
       userId: input.userId,
@@ -406,6 +452,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       if (resolution.code === 'UNSUPPORTED_CONFIGURATION') {
         const projection = this.deps.projector.execute({
           rawMessage: input.rawMessage,
+          ...(input.channel ? { channel: input.channel } : {}),
           conversationState: input.conversationState,
         });
         if (projection.status === 'unsupported') {
@@ -436,6 +483,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
 
     const projection = this.deps.projector.execute({
       rawMessage: input.rawMessage,
+      ...(input.channel ? { channel: input.channel } : {}),
       conversationState: input.conversationState,
     });
     if (projection.status === 'unsupported') {
@@ -531,6 +579,9 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         ...metadata,
         mode: 'shadow',
         proposedAction: assessment.decision.action,
+        ...(assessment.decision.action === 'request_review_controls'
+          ? { reviewControlIntent: assessment.decision.intent }
+          : {}),
         ...(assessment.decision.action === 'request_contextual_help'
           ? { helpTopic: assessment.decision.topic }
           : {}),
@@ -545,6 +596,9 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         ...metadata,
         mode: 'enabled',
         proposedAction: assessment.decision.action,
+        ...(assessment.decision.action === 'request_review_controls'
+          ? { reviewControlIntent: assessment.decision.intent }
+          : {}),
         ...(assessment.decision.action === 'request_contextual_help'
           ? { helpTopic: assessment.decision.topic }
           : {}),
@@ -586,11 +640,20 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       ...metadata,
       mode: 'enabled',
       proposedAction: assessment.decision.action,
+      ...(assessment.decision.action === 'request_review_controls'
+        ? { reviewControlIntent: assessment.decision.intent }
+        : {}),
       ...(assessment.decision.action === 'request_contextual_help'
         ? { helpTopic: assessment.decision.topic }
         : {}),
       policyOutcome: 'allowed_enabled',
     };
+
+    if (assessment.decision.action === 'request_review_controls') {
+      const turn = { status: 'review_controls', decision: assessment.decision, expected } as const;
+      this.pendingDispatchObservations.set(turn, observation);
+      return turn;
+    }
 
     if (assessment.decision.action === 'request_contextual_help') {
       const turn = { status: 'help_action', decision: assessment.decision, expected } as const;

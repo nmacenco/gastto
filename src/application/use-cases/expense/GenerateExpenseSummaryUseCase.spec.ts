@@ -28,7 +28,9 @@ function buildMockExpenseRepo(): IExpenseRecordRepository {
 
 function buildMockPresenter() {
   return {
-    presentSummary: vi.fn<ExpenseSummaryPresenter['presentSummary']>(),
+    presentSummary: vi
+      .fn<ExpenseSummaryPresenter['presentSummary']>()
+      .mockResolvedValue({ status: 'success' }),
     showTimeoutWarning: vi.fn<ExpenseSummaryPresenter['showTimeoutWarning']>(),
     notifyCancellation: vi.fn<ExpenseSummaryPresenter['notifyCancellation']>(),
     requestHighAmountConfirmation:
@@ -308,6 +310,12 @@ describe('GenerateExpenseSummaryUseCase presentation binding', () => {
     });
     const transitionState = {
       currentState: () => state,
+      assertExecutionIsCurrent: vi.fn().mockResolvedValue(undefined),
+      precondition: (s: ConversationState) => ({
+        revision: s.revision,
+        currentState: s.currentState,
+        expiry: 'unexpired',
+      }),
       execute,
     } as unknown as TransitionConversationState;
     return {
@@ -342,9 +350,9 @@ describe('GenerateExpenseSummaryUseCase presentation binding', () => {
     presenter.presentSummary.mockRejectedValue(new Error('delivery uncertain'));
     const { useCase, execute, currentState } = buildBoundUseCase(payload);
 
-    await expect(useCase.execute({ userId: 'user-123', payload, presenter })).rejects.toThrow(
-      'delivery uncertain',
-    );
+    await expect(useCase.execute({ userId: 'user-123', payload, presenter })).resolves.toEqual({
+      status: 'delivery_failed',
+    });
 
     expect(execute).toHaveBeenCalledOnce();
     expect(

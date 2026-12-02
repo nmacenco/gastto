@@ -1,5 +1,10 @@
 # Feature: Semantic Router Evaluation
 
+## Normal review controls (2026-12-02)
+
+Current runtime contracts are `semantic-contract-v5` / `semantic-policy-v6`, runtime prompt `semantic-router-v8` and isolated evaluator prompt `semantic-openai-v7`. Corpus `semantic-corpus-v10` / labels `semantic-labels-v10` adds eleven request-controls protocol scope cases and six Spanish development cases: 280 development and 59 held-out. Prior labels/held-out examples remain unchanged; old legacy allowlists without request-controls continue to represent their narrower protocol scope. New examples have no independent held-out language acceptance. See [review controls](./review-action-controls.md) and its implementation record for verification limits. Historical release reports below are not current activation evidence.
+
+
 ## Purpose
 
 Evaluate ADR-023's constrained proposals through reproducible offline checks and explicitly budgeted OpenAI calls, without enabling chatbot routing or business effects.

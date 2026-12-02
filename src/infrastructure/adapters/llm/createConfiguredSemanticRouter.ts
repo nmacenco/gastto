@@ -135,6 +135,6 @@ export function createConfiguredSemanticRouter(
     { model: config.model, ...limits },
     config.provider,
     undefined,
-    'semantic-router-v7',
+    'semantic-router-v8',
   );
 }

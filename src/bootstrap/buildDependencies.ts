@@ -1,3 +1,4 @@
+import { RequestExpenseReviewControls } from '../application/use-cases/expense/RequestExpenseReviewControls';
 import { GetContextualHelp } from '../application/use-cases/conversation/GetContextualHelp';
 import { GetSpreadsheetSettings } from '../application/use-cases/spreadsheet/GetSpreadsheetSettings';
 // LAYER: Bootstrap
@@ -671,9 +672,8 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     provider: primaryLLM.provider,
     model: primaryLLM.model,
   });
-  const semanticSnapshotValidator = new ValidateConversationSnapshot(
-    conversationRepo,
-    (userId) => transitionState.currentState(userId) !== null,
+  const semanticSnapshotValidator = new ValidateConversationSnapshot(conversationRepo, (userId) =>
+    transitionState.isExecutionCurrent(userId),
   );
   const observeSemanticRouting = new ObserveSemanticRouting({
     policy: semanticRoutingPolicy,
@@ -792,7 +792,9 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     env.ACCESS_APPROVAL_ENABLED ? accessRequests : undefined,
     accountExternalWorkFence,
   );
-  const queuePendingExpense = new QueuePendingExpense(expenseQueueRepo);
+  const queuePendingExpense = new QueuePendingExpense(expenseQueueRepo, (userId) =>
+    transitionState.assertExecutionIsCurrent(userId),
+  );
   const completeExpenseClarification = new CompleteExpenseClarification(registerExpense);
 
   const generateExpenseSummary = new GenerateExpenseSummaryUseCase(
@@ -824,6 +826,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     env.EXPENSE_REVIEW_TIMEOUT_MINUTES,
   );
   const dispatchExpenseSemanticAction = new DispatchExpenseSemanticAction({
+    resolvePayment: { execute: (input) => resolveExpensePaymentMethod.execute(input) },
     listCategories: new ListExpenseCategories({
       users: userRepo,
       configs: spreadsheetConfigRepo,
@@ -915,7 +918,16 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
   });
   const expenseSummaryPresenterFactory = (messaging: MessagingOutputPort, chatId: string) =>
     new TelegramExpenseSummaryPresenter(messaging, telegram!.adapter, chatId);
+  const requestExpenseReviewControls = new RequestExpenseReviewControls({
+    users: userRepo,
+    snapshotValidator: semanticSnapshotValidator,
+    generateSummary: generateExpenseSummary,
+    presenter: (externalId) =>
+      telegram ? expenseSummaryPresenterFactory(messagingPort, externalId) : null,
+  });
   const advancePendingExpense = new AdvancePendingExpense({
+    logger: infra.rootLogger,
+    assertCurrent: (userId) => transitionState.assertExecutionIsCurrent(userId),
     expenseQueueRepository: expenseQueueRepo,
     registerExpense,
     generateExpenseSummary,
@@ -946,6 +958,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     advancePendingExpense,
   });
   const resolveExpenseSummaryAction = new ResolveExpenseSummaryActionUseCase({
+    logger: infra.rootLogger,
     registerExpense,
     transitionState,
     messagingPort,
@@ -1034,6 +1047,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     presentUndoConfirmation,
     retryExpenseSave,
     expenseSummaryPresenterFactory,
+    requestExpenseReviewControls,
     telegram,
     googleOAuth,
   };

@@ -294,6 +294,7 @@ function createHarness(options: HarnessOptions) {
     redis: {} as never,
     logger: logger as never,
     userProcessingLock: {
+      isOwned: vi.fn().mockResolvedValue(true),
       acquire: vi.fn().mockResolvedValue('lock-token'),
       renew: vi.fn().mockResolvedValue(true),
       release: vi.fn().mockResolvedValue(undefined),

@@ -27,6 +27,14 @@ class ReviewError(Exception):
         self.code = code
 
 
+def resolve_path(path, error_code):
+    try:
+        return path.resolve()
+    except RuntimeError:
+        # pathlib reports symlink loops as RuntimeError on Python <= 3.12.
+        raise ReviewError(error_code) from None
+
+
 def git(repo, *args, optional=False):
     # Do not let inherited Git selectors redirect reads to another index/repository.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -152,7 +160,7 @@ def capture(repo, excludes=()):
 
 def load_manifest(repo, path):
     path = Path(path).absolute()
-    if path.is_symlink() or path.parent.resolve() != path.parent or path_reason(path.as_posix().lstrip("/")):
+    if path.is_symlink() or resolve_path(path.parent, "protected_input") != path.parent or path_reason(path.as_posix().lstrip("/")):
         raise ReviewError("protected_input")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -231,15 +239,15 @@ def read_source(repo, manifest, path, origin="index"):
 
 def outside_path(repo, path):
     path = Path(path).absolute()
-    resolved = path.resolve()
+    resolved = resolve_path(path, "unsafe_output_parent")
     common = Path(os.fsdecode(git(repo, "rev-parse", "--git-common-dir").stdout).rstrip("\n"))
     if not common.is_absolute():
         common = Path(repo) / common
-    if resolved.is_relative_to(Path(repo)) or resolved.is_relative_to(common.resolve()):
+    if resolved.is_relative_to(Path(repo)) or resolved.is_relative_to(resolve_path(common, "unsafe_output_parent")):
         raise ReviewError("output_inside_repository")
     if path.exists() or path.is_symlink():
         raise ReviewError("output_exists")
-    if not path.parent.is_dir() or path.parent.resolve() != path.parent:
+    if not path.parent.is_dir() or resolve_path(path.parent, "unsafe_output_parent") != path.parent:
         raise ReviewError("unsafe_output_parent")
     return path
 

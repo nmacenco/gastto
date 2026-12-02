@@ -1,5 +1,10 @@
 # Feature: Expense summary review
 
+## Normal Telegram review migration (2026-12-02)
+
+[Explicit review controls](./review-action-controls.md) supersede legacy text fallback for normal Telegram review. The presenter returns `SendResult`; only successful delivery and a guarded write for the same prepared revision record presentation. A changed review or failed/uncertain send remains unbound. `/revisar` replaces controls without extending the deadline. Zero/high stage migration is pending; normal informational turns keep their existing binding and expiry.
+
+
 ## Purpose
 
 After the user describes an expense in natural language, the system interprets the message and presents a structured summary before saving anything. The summary lets the user verify the extracted concept, amount, currency, category, optional subcategory, and date, and choose to confirm, correct, or cancel the registration.

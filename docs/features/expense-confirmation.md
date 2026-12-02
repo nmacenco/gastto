@@ -1,5 +1,10 @@
 # Feature: Expense confirmation
 
+## Normal Telegram review controls (2026-12-02)
+
+Normal nonzero Telegram reviews without a pending high-amount stage now require current presented buttons for save/discard. Conversational text, including `sí`, requests controls through the router in enabled mode and cannot authorize either effect. Off/shadow keep button/formal recovery without restoring written consent. See [explicit review controls](./review-action-controls.md). Text-authority statements below apply only to legacy zero/high stages or non-migrated channels; shared binding, claim and save invariants continue to apply.
+
+
 ## Purpose
 
 Let a user finish an expense registration from `EXPENSE_REVIEW` with a minimal fixed-vocabulary reply, while ensuring that a correction or unknown reply cannot accidentally save the expense.

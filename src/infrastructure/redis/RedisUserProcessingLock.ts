@@ -44,6 +44,10 @@ export class RedisUserProcessingLock implements IUserProcessingLock {
     await this.redis.eval(RELEASE_SCRIPT, 1, lockKey(userId), token);
   }
 
+  async isOwned(userId: string, token: string): Promise<boolean> {
+    return (await this.redis.get(lockKey(userId))) === token;
+  }
+
   async renew(userId: string, token: string, ttlMs: number): Promise<boolean> {
     const result = await this.redis.eval(RENEW_SCRIPT, 1, lockKey(userId), token, ttlMs);
     return result === 1;

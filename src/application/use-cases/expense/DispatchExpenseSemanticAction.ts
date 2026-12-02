@@ -1,3 +1,5 @@
+import { parseExpensePaymentCommand } from '../../services/expense-review-controls';
+import type { ResolveExpensePaymentMethod } from './ResolveExpensePaymentMethod';
 import { ExpenseDateInvalidError } from '../../services/ExpenseDateInvalidError';
 // LAYER: Application. Executes only explicitly enabled semantic expense actions.
 import type {
@@ -42,7 +44,11 @@ export interface DispatchExpenseSemanticActionInput {
 
 export type DispatchExpenseSemanticActionOutcome =
   | { readonly status: 'categories_result'; readonly result: ExpenseCategoriesResult }
-  | { readonly status: 'review_required'; readonly payload: ExpenseReviewPayload }
+  | {
+      readonly status: 'review_required';
+      readonly payload: ExpenseReviewPayload;
+      readonly catalogEntryAdded?: boolean;
+    }
   | {
       readonly status: 'category_choice';
       readonly correction: Extract<
@@ -63,6 +69,7 @@ export type DispatchExpenseSemanticActionOutcome =
 export class DispatchExpenseSemanticAction {
   constructor(
     private readonly deps: {
+      readonly resolvePayment?: Pick<ResolveExpensePaymentMethod, 'execute'>;
       readonly snapshotValidator: Pick<ValidateConversationSnapshot, 'execute'>;
       readonly listCategories?: Pick<ListExpenseCategories, 'execute'>;
       readonly transitionState: Pick<TransitionConversationState, 'execute' | 'currentState'>;
@@ -177,6 +184,27 @@ export class DispatchExpenseSemanticAction {
         const payload = tryNormalizeExpenseReviewPayload(snapshot.state.statePayload);
         if (payload === null) {
           return { status: 'clarification_required', reason: 'invalid_state_context' };
+        }
+        const paymentAction = parseExpensePaymentCommand(input.rawMessage);
+        if (paymentAction && this.deps.resolvePayment) {
+          const result = await this.deps.resolvePayment.execute({
+            userId: input.userId,
+            expected: input.expected,
+            authorization: {
+              kind: 'draft_correction',
+              expected: input.expected,
+              receivedAt: input.receivedAt,
+              sourceMessageId: input.externalMessageId,
+            },
+            action: paymentAction,
+          });
+          return result.status === 'updated'
+            ? {
+                status: 'review_required',
+                payload: result.payload,
+                ...(result.added ? { catalogEntryAdded: true } : {}),
+              }
+            : { status: 'clarification_required', reason: 'invalid_state_context' };
         }
         const correction = await this.deps.correctExpense.execute({
           userId: input.userId,

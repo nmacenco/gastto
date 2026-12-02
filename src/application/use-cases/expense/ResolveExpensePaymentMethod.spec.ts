@@ -86,6 +86,7 @@ function setup(payload = review()) {
     authorization: { authorizeReview } as unknown as ResolveExpenseSummaryActionUseCase,
     transitionState: {
       currentState,
+      assertExecutionIsCurrent: vi.fn().mockResolvedValue(undefined),
       adoptCommittedState,
     } as unknown as TransitionConversationState,
     catalogRepository: {

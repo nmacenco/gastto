@@ -29,6 +29,7 @@ interface StateExecutionStore {
   current: ConversationState;
   valid: boolean;
   controller: AbortController;
+  ownership?: () => Promise<boolean>;
 }
 
 export class TransitionConversationState {
@@ -37,33 +38,45 @@ export class TransitionConversationState {
 
   constructor(private readonly conversationRepo: IConversationStateRepository) {}
 
-  async runWithState<T>(state: ConversationState, operation: () => Promise<T>): Promise<T> {
+  async runWithState<T>(
+    state: ConversationState,
+    operation: () => Promise<T>,
+    ownership?: () => Promise<boolean>,
+  ): Promise<T> {
     const existing = this.storage.getStore();
     if (existing?.current.userId === state.userId) {
-      this.assertExecutionIsValid(state.userId);
+      await this.assertExecutionIsCurrent(state.userId);
       return operation();
     }
     const store: StateExecutionStore = {
       current: state,
       valid: true,
       controller: new AbortController(),
+      ...(ownership === undefined ? {} : { ownership }),
     };
     const stores = this.activeStores.get(state.userId) ?? new Set<StateExecutionStore>();
     stores.add(store);
     this.activeStores.set(state.userId, stores);
     try {
-      return await this.storage.run(store, operation);
+      return await this.storage.run(store, async () => {
+        await this.assertExecutionIsCurrent(state.userId);
+        return operation();
+      });
     } finally {
       stores.delete(store);
       if (stores.size === 0) this.activeStores.delete(state.userId);
     }
   }
 
-  async runForUser<T>(userId: string, operation: () => Promise<T>): Promise<T> {
+  async runForUser<T>(
+    userId: string,
+    operation: () => Promise<T>,
+    ownership?: () => Promise<boolean>,
+  ): Promise<T> {
     const state =
       (await this.conversationRepo.findByUserId(userId)) ??
       (await this.conversationRepo.create(userId));
-    return this.runWithState(state, operation);
+    return this.runWithState(state, operation, ownership);
   }
 
   invalidateExecution(userId?: string): void {
@@ -107,10 +120,35 @@ export class TransitionConversationState {
     }
   }
 
-  async assertCanStartFinancialEffect(userId: string, claimId: string): Promise<void> {
+  async assertExecutionIsCurrent(userId: string): Promise<void> {
     this.assertExecutionIsValid(userId);
     const store = this.storage.getStore()!;
+    if (store.ownership) {
+      let owned = false;
+      try {
+        owned = await store.ownership();
+      } catch {
+        /* Ownership is unproven. */
+      }
+      if (!owned) this.invalidateExecution(userId);
+    }
+    this.assertExecutionIsValid(userId);
+  }
+
+  async isExecutionCurrent(userId: string): Promise<boolean> {
+    try {
+      await this.assertExecutionIsCurrent(userId);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async assertCanStartFinancialEffect(userId: string, claimId: string): Promise<void> {
+    await this.assertExecutionIsCurrent(userId);
+    const store = this.storage.getStore()!;
     const persisted = await this.conversationRepo.findByUserId(userId);
+    await this.assertExecutionIsCurrent(userId);
     if (getFinancialExecutionClaim(persisted?.statePayload ?? null)?.claimId !== claimId) {
       store.valid = false;
       store.controller.abort();
@@ -135,6 +173,7 @@ export class TransitionConversationState {
 
   async execute(input: TransitionConversationStateInput): Promise<ConversationStateWriteResult> {
     const store = this.storage.getStore();
+    if (store?.current.userId === input.userId) await this.assertExecutionIsCurrent(input.userId);
     if (store?.current.userId === input.userId && !store.valid) {
       throw new StaleConversationStateError({ status: 'stale' });
     }

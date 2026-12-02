@@ -1,3 +1,4 @@
+import type { RequestExpenseReviewControls } from '../application/use-cases/expense/RequestExpenseReviewControls';
 import type { GetContextualHelp } from '../application/use-cases/conversation/GetContextualHelp';
 // LAYER: Bootstrap
 // Shared types for the decomposed bootstrap modules.
@@ -168,6 +169,7 @@ export interface GoogleOAuthFeature {
 
 /** Structured dependency graph assembled at bootstrap time. */
 export interface Dependencies {
+  requestExpenseReviewControls?: RequestExpenseReviewControls;
   getContextualHelp?: GetContextualHelp;
   /** Drizzle ORM database handle. */
   db: DrizzleDatabase;

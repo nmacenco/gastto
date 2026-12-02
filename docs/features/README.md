@@ -1,5 +1,7 @@
 # Features
 
+- [`review-action-controls.md`](./review-action-controls.md): Normal Telegram review with request-only semantic controls, callback authorization, truthful delivery, live lock checks and exact `/revisar` / `/cancelar` recovery; zero/high migration remains pending.
+
 Canonical documentation for product features. **No `docs/features/<feature>.md` = the feature does not exist.**
 
 Use [`TEMPLATE.md`](./TEMPLATE.md) to create new feature documentation.

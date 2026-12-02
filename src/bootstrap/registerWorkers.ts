@@ -209,6 +209,7 @@ export async function registerWorkers(
     deterministicRoutingPolicy: deps.deterministicRoutingPolicy,
     observeSemanticRouting: deps.observeSemanticRouting,
     getContextualHelp: deps.getContextualHelp,
+    requestExpenseReviewControls: deps.requestExpenseReviewControls,
     dispatchExpenseSemanticAction: deps.dispatchExpenseSemanticAction,
     dispatchControlSemanticAction: deps.dispatchControlSemanticAction,
     dispatchOptionSelection: deps.dispatchOptionSelection ?? null,

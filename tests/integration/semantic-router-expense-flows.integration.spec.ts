@@ -1,3 +1,5 @@
+import { RequestExpenseReviewControls } from '../../src/application/use-cases/expense/RequestExpenseReviewControls';
+import { encodeExpenseReviewCallback } from '../../src/domain/value-objects/expense-review-callback';
 import { UndoLastExpenseUseCase } from '../../src/application/use-cases/expense/UndoLastExpense';
 import { StartSettingsReauthorization } from '../../src/application/use-cases/spreadsheet/StartSettingsReauthorization';
 import { SpreadsheetError } from '../../src/domain/errors/SpreadsheetError';
@@ -103,8 +105,8 @@ const REPORTED_RECEIPT =
 const ROUTER_METADATA = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v6',
-  contractVersion: 'semantic-contract-v4' as const,
+  promptVersion: 'semantic-openai-v7',
+  contractVersion: 'semantic-contract-v5' as const,
   latencyMs: 11,
   inputTokens: 18,
   outputTokens: 4,
@@ -263,10 +265,11 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       categoryVocabularyRepo,
       transitionState,
     });
-    const queuePendingExpense = new QueuePendingExpense(queueRepo);
-    const snapshotValidator = new ValidateConversationSnapshot(
-      stateRepo,
-      (userId) => transitionState.currentState(userId) !== null,
+    const queuePendingExpense = new QueuePendingExpense(queueRepo, (id) =>
+      transitionState.assertExecutionIsCurrent(id),
+    );
+    const snapshotValidator = new ValidateConversationSnapshot(stateRepo, (userId) =>
+      transitionState.isExecutionCurrent(userId),
     );
     const modes: Record<string, SemanticRoutingMode> = {
       IDLE: initialMode,
@@ -310,14 +313,14 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     const presenterFactory = (output: MessagingOutputPort, chatId: string) => ({
       presentSummary: async (summary: ExpenseSummary, binding: ExpenseReviewBinding) => {
         summaries.push({ summary, binding });
-        await output.sendMessage(
+        return output.sendMessage(
           chatId,
           `REVIEW ${summary.date} ${summary.amount} ${summary.currency}`,
         );
       },
       showTimeoutWarning: async () => undefined,
       notifyCancellation: async () => undefined,
-      requestHighAmountConfirmation: async () => undefined,
+      requestHighAmountConfirmation: async () => ({ status: 'success' as const }),
     });
     const advancePendingExpense = new AdvancePendingExpense({
       expenseQueueRepository: queueRepo,
@@ -355,6 +358,12 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       classifyFreeTextExpenseIntent: classifier,
       deterministicRoutingPolicy: new CurrentDeterministicRoutingPolicy(classifier),
       observeSemanticRouting,
+      requestExpenseReviewControls: new RequestExpenseReviewControls({
+        users: userRepo,
+        snapshotValidator,
+        generateSummary: generateExpenseSummary,
+        presenter: (id) => presenterFactory(messaging, id),
+      }),
       getContextualHelp: new GetContextualHelp({
         users: userRepo,
         configs: spreadsheetConfigRepo,
@@ -475,7 +484,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         statePayload: { extracted: { monto: 200, moneda: 'EUR' } },
       });
       expect(harness.appendRow).not.toHaveBeenCalled();
-      const confirm = job(harness, 'sí', 'confirm-recovered', futureTimestamp());
+      const confirm = await currentReviewCallback(harness, 'confirm-recovered');
       await processMessageJob(confirm, harness.deps);
       await processMessageJob(confirm, harness.deps);
       expect(harness.appendRow).toHaveBeenCalledOnce();
@@ -551,7 +560,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       });
       expect(harness.appendRow).not.toHaveBeenCalled();
       expect(await harness.expenseRepo.findLatestByUserId(harness.userId)).toBeNull();
-      const confirm = job(harness, 'sí', 'confirm-receipt-date', futureTimestamp());
+      const confirm = await currentReviewCallback(harness, 'confirm-receipt-date');
       await processMessageJob(confirm, harness.deps);
       await processMessageJob(confirm, harness.deps);
       expect(harness.appendRow).toHaveBeenCalledOnce();
@@ -605,7 +614,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       fechaRaw: '2026-11-31',
     });
     await processMessageJob(
-      job(harness, 'sí', 'confirm-before-invalid-queue', futureTimestamp()),
+      await currentReviewCallback(harness, 'confirm-before-invalid-queue'),
       harness.deps,
     );
     expect(await harness.queueRepo.findByUserId(harness.userId)).toEqual(queued);
@@ -653,7 +662,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     expect(harness.appendRow).not.toHaveBeenCalled();
     expect(await harness.expenseRepo.findLatestByUserId(harness.userId)).toBeNull();
 
-    await processMessageJob(job(harness, 'sí', 'confirm-1', futureTimestamp()), harness.deps);
+    await processMessageJob(await currentReviewCallback(harness, 'confirm-1'), harness.deps);
 
     const saved = await harness.expenseRepo.findLatestByUserId(harness.userId);
     expect(saved).toMatchObject({
@@ -676,9 +685,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         policyOutcome: 'allowed_enabled',
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v6',
-        contractVersion: 'semantic-contract-v4',
-        policyVersion: 'semantic-policy-v5',
+        promptVersion: 'semantic-openai-v7',
+        contractVersion: 'semantic-contract-v5',
+        policyVersion: 'semantic-policy-v6',
         latencyMs: 11,
       }),
       expect.objectContaining({ state: 'EXPENSE_REVIEW', policyOutcome: 'deterministic_bypass' }),
@@ -717,7 +726,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       'EXPENSE_REVIEW',
     );
 
-    await processMessageJob(job(harness, 'cancelar', 'cancel-1', futureTimestamp()), harness.deps);
+    await processMessageJob(job(harness, '/cancelar', 'cancel-1', futureTimestamp()), harness.deps);
 
     expect(await harness.queueRepo.findByUserId(harness.userId)).toEqual([]);
     expect(await harness.stateRepo.findByUserId(harness.userId)).toMatchObject({
@@ -1355,6 +1364,60 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     },
   );
 
+  it('keeps normal-review text read-only and uses recoverable current buttons through the webhook', async () => {
+    const h = await buildHarness();
+    await deliverWebhookAndProcess(h, 'Restaurante 10 EUR', 94001);
+    const before = (await h.stateRepo.findByUserId(h.userId))!;
+    for (const [index, text] of ['sí', 'guardalo', 'cancelar'].entries())
+      await deliverWebhookAndProcess(h, text, 94002 + index);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(h.appendRow).not.toHaveBeenCalled();
+    await deliverWebhookAndProcess(h, '/revisar', 94010);
+    const current = (await h.stateRepo.findByUserId(h.userId))!;
+    expect(current.expiresAt).toEqual(before.expiresAt);
+    const stale = before.statePayload!.reviewBinding as ExpenseReviewBinding;
+    const fresh = current.statePayload!.reviewBinding as ExpenseReviewBinding;
+    const oldJobs = await deliverWebhook(
+      h,
+      '',
+      94011,
+      encodeExpenseReviewCallback('confirm', stale.operationId, stale.revision),
+    );
+    await processMessageJob({ data: oldJobs[0] } as Job<ProcessMessageJobData>, h.deps);
+    expect(h.appendRow).not.toHaveBeenCalled();
+    h.routerDecide.mockRejectedValue(new Error('provider unavailable'));
+    const calls = h.routerDecide.mock.calls.length;
+    const jobs = await deliverWebhook(
+      h,
+      '',
+      94012,
+      encodeExpenseReviewCallback('confirm', fresh.operationId, fresh.revision),
+    );
+    await processMessageJob({ data: jobs[0] } as Job<ProcessMessageJobData>, h.deps);
+    await processMessageJob({ data: jobs[0] } as Job<ProcessMessageJobData>, h.deps);
+    expect(h.routerDecide).toHaveBeenCalledTimes(calls);
+    expect(h.appendRow).toHaveBeenCalledOnce();
+  });
+
+  it('rejects dispatch after Redis ownership changes before periodic renewal', async () => {
+    const h = await buildHarness();
+    await deliverWebhookAndProcess(h, 'Restaurante 10 EUR', 94101);
+    const before = await h.stateRepo.findByUserId(h.userId);
+    h.routerDecide.mockImplementationOnce(async (input) => {
+      await redis.set('process-message:lock:' + h.userId, 'successor-token', 'PX', 60000);
+      return {
+        status: 'proposed',
+        decision: semanticDecision(input.state, input.rawMessage),
+        metadata: ROUTER_METADATA,
+      };
+    });
+    await deliverWebhookAndProcess(h, 'Taxi 20 EUR', 94102);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(await h.queueRepo.findByUserId(h.userId)).toEqual([]);
+    expect(await redis.get('process-message:lock:' + h.userId)).toBe('successor-token');
+    expect(h.appendRow).not.toHaveBeenCalled();
+  });
+
   it('rolls queued work back from enabled to shadow and off with active payloads intact', async () => {
     const harness = await buildHarness('enabled');
     await processMessageJob(job(harness, 'Taxi en euros', 'clarification-start'), harness.deps);
@@ -1373,7 +1436,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
 
     const queuedReviewCancellation = job(
       harness,
-      'cancelar',
+      '/cancelar',
       'queued-before-off',
       futureTimestamp(),
     );
@@ -1393,10 +1456,17 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     ]);
   });
 
+  async function currentReviewCallback(harness: ExpenseFlowHarness, sourceId: string) {
+    const state = await harness.stateRepo.findByUserId(harness.userId);
+    const binding = state?.statePayload?.reviewBinding as ExpenseReviewBinding;
+    return callbackJob(harness, binding, sourceId, futureTimestamp());
+  }
+
   async function deliverWebhook(
     harness: ExpenseFlowHarness,
     text: string,
     updateId: number,
+    callbackData?: string,
   ): Promise<ProcessMessageJobData[]> {
     const incomingJobs: IncomingMessageJobData[] = [];
     const processJobs: ProcessMessageJobData[] = [];
@@ -1421,16 +1491,30 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       method: 'POST',
       url: '/webhook/telegram',
       headers: { 'x-telegram-bot-api-secret-token': WEBHOOK_SECRET },
-      payload: {
-        update_id: updateId,
-        message: {
-          message_id: updateId,
-          from: { id: Number(EXTERNAL_ID) },
-          chat: { id: Number(EXTERNAL_ID), type: 'private' },
-          text,
-          date: Math.floor(Date.now() / 1000),
-        },
-      },
+      payload: callbackData
+        ? {
+            update_id: updateId,
+            callback_query: {
+              id: String(updateId),
+              from: { id: Number(EXTERNAL_ID) },
+              data: callbackData,
+              message: {
+                message_id: updateId,
+                date: Math.floor(Date.now() / 1000),
+                chat: { id: Number(EXTERNAL_ID), type: 'private' },
+              },
+            },
+          }
+        : {
+            update_id: updateId,
+            message: {
+              message_id: updateId,
+              from: { id: Number(EXTERNAL_ID) },
+              chat: { id: Number(EXTERNAL_ID), type: 'private' },
+              text,
+              date: Math.floor(Date.now() / 1000),
+            },
+          },
     });
     expect(response.statusCode).toBe(200);
     expect(incomingJobs).toHaveLength(1);
@@ -1528,6 +1612,19 @@ function extractedFor(rawMessage: string) {
 }
 
 function semanticDecision(state: string, rawMessage: string) {
+  if (
+    state === 'EXPENSE_REVIEW' &&
+    ['sí', 'si', 'guardalo', 'cancelar', 'mostrame los botones'].includes(rawMessage)
+  )
+    return {
+      action: 'request_review_controls' as const,
+      intent:
+        rawMessage === 'cancelar'
+          ? ('cancel' as const)
+          : rawMessage === 'mostrame los botones'
+            ? ('show' as const)
+            : ('confirm' as const),
+    };
   if (state === 'EXPENSE_REVIEW' && rawMessage === 'El importe era 12 euros')
     return { action: 'correct_expense' as const };
   if (

@@ -9,9 +9,10 @@ import type { ConversationDecision } from '../../../domain/value-objects/convers
 import { CONTEXTUAL_HELP_TOPICS } from '../../../domain/value-objects/contextual-help';
 import { allowedActionsFor } from './policy';
 
-export const CONTRACT_VERSION = 'semantic-contract-v4';
+export const CONTRACT_VERSION = 'semantic-contract-v5';
 export const helpTopicSchema = z.enum(CONTEXTUAL_HELP_TOPICS);
 export const actionSchema = z.enum([
+  'request_review_controls',
   'register_expense',
   'cancel_current_flow',
   'correct_expense',
@@ -26,6 +27,12 @@ export const actionSchema = z.enum([
   'out_of_scope',
 ]);
 export const ConversationDecisionSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('request_review_controls'),
+      intent: z.enum(['confirm', 'cancel', 'show']),
+    })
+    .strict(),
   z.object({ action: z.literal('register_expense') }).strict(),
   z.object({ action: z.literal('cancel_current_flow') }).strict(),
   z.object({ action: z.literal('correct_expense') }).strict(),

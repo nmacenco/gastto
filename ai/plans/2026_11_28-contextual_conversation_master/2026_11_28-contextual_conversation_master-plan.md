@@ -74,6 +74,8 @@ See the [contextual help implementation plan](../2026_11_29-contextual_help/2026
 
 Deliver the target interaction contract through expense review before expanding semantic capabilities further. Derive and link a dedicated implementation plan after phase 2 acceptance. Its first runnable slice must let the user ask a free-text question and then explicitly confirm or discard the same current review through buttons. Valid controls must also work when the LLM is unavailable. This phase does not require converting every onboarding/settings screen first.
 
+See the [review routing and explicit controls plan](../2026_12_01-review_routing_and_explicit_controls/2026_12_01-review_routing_and_explicit_controls-plan.md), prepared at the user's request on 2026-12-01 while preceding live acceptance remains pending. The user approved two delivery slices and their contracts: normal Telegram review with explicit controls/recovery, then zero/high-amount review and migration closure. This is planning approval; implementation, preceding live acceptance and phase 2a acceptance are not claimed.
+
 - [ ] Inventory current bypasses and controls by state/substep/channel. Define the initial migrated review scope, the finite formal-command exceptions, temporary compatibility and the owners of later undo, retry, settings and onboarding migrations. Create the follow-up ADR and feature documentation required by the target contract.
 - [ ] Reuse or extend the application-owned presentation/callback contracts for explicit actions. Bind controls to the current operation and presented revision, with stage-specific zero/high-amount authorization, expiry, duplicate rejection and safe delivery recovery. Keep provider-specific details in channel adapters.
 - [ ] Route admitted review text through the existing semantic router in enabled mode. Remove lexical prefix bypasses; `Para cambiar de hoja, ¿qué tengo que hacer?`, negated cancellation and mixed affirmation/correction must preserve the draft until a validated correction or explicit action occurs.
@@ -84,9 +86,13 @@ Deliver the target interaction contract through expense review before expanding 
 - [ ] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
 - [ ] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
 
+Phase 2a execution update (2026-12-02): the [derived plan's phase 1 evidence](../2026_12_01-review_routing_and_explicit_controls/2026_12_01-review_routing_and_explicit_controls-plan.md#phase-1-execution-evidence-2026-12-02) records normal Telegram review implementation, current-button authorization, exact recovery commands, delivery validation and live execution-ownership guards. Automated checks recorded 3036 passing tests and a final 310-test worker follow-up; lint/typecheck and both offline fixture splits passed. Two container-setup suites failed and 226 tests were skipped without Docker, including 45 expense workflow cases. PostgreSQL/Redis and actual Spanish-chat acceptance remain pending; zero/high review is still the next implementation slice. These results do not complete master 2a, authorize rollout or lift phase 3's prerequisite.
+
 ### 3. Current data queries
 
 Let users inspect their active configuration from `IDLE` and compatible active-flow states after phase 2a acceptance. A pending expense is not a prerequisite for personal data queries. Apply the shared routing contract to each scope added here.
+
+See the [current-data queries implementation plan](../2026_12_01-current_data_queries/2026_12_01-current_data_queries-plan.md), created on 2026-12-01 with two selected delivery phases: active categories from idle and expense review, followed by the configured destination from both states. Execution remains conditional on phase 2a acceptance; this link records planning, not implementation or live validation.
 
 - [ ] Extend the phase 1 query path to the active destination sheet, explicitly include `IDLE`, and define additional compatible states in the derived plan. Reuse the category tool and resolve the active configuration from the authenticated user. Distinguish missing configuration, an empty catalog, unavailable data and successful results.
 - [ ] From `IDLE`, answer “¿Qué categorías tengo?” and “¿Qué hoja estoy usando?” using the user's actual active catalog and destination. When no spreadsheet is configured, explain the required setup rather than inventing values or starting a flow automatically.

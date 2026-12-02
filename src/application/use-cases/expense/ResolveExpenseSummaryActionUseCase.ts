@@ -1,3 +1,4 @@
+import type { Logger } from 'pino';
 // LAYER: Application
 // Use case: resolves the action chosen by the user on the interpreted expense
 // summary (confirm, correct, cancel). Keeps business logic out of the worker
@@ -28,7 +29,9 @@ import {
   advanceExpenseReviewBinding,
   createExpenseReviewBinding,
 } from '../../../domain/value-objects/expense-review-binding';
+import type { ConversationStatePrecondition } from '../../../domain/entities/ConversationState';
 import { getFinancialExecutionClaim } from '../../../domain/entities/ConversationState';
+import { usesExplicitReviewControls } from '../../services/expense-review-controls';
 
 export type ExpenseReviewAuthorizationEvidence =
   | {
@@ -37,7 +40,13 @@ export type ExpenseReviewAuthorizationEvidence =
       receivedAt: string;
       sourceMessageId: string;
     }
-  | { kind: 'text'; receivedAt: string; sourceMessageId: string };
+  | { kind: 'text'; receivedAt: string; sourceMessageId: string }
+  | {
+      kind: 'draft_correction';
+      expected: ConversationStatePrecondition;
+      receivedAt: string;
+      sourceMessageId: string;
+    };
 
 export type ResolveExpenseSummaryActionOutcome =
   | { status: 'handled'; action: ExpenseReviewAction }
@@ -64,6 +73,7 @@ export interface ResolveExpenseSummaryActionInput {
 }
 
 export interface ResolveExpenseSummaryActionDeps {
+  logger?: Pick<Logger, 'info' | 'warn'>;
   registerExpense: RegisterExpenseUseCase;
   transitionState: TransitionConversationState;
   messagingPort: MessagingOutputPort;
@@ -79,6 +89,20 @@ export class ResolveExpenseSummaryActionUseCase {
     input: ResolveExpenseSummaryActionInput,
   ): Promise<ResolveExpenseSummaryActionOutcome> {
     const authorization = this.authorizeReview(input);
+    this.deps.logger?.info({
+      event: 'review_action_authorization',
+      source: input.authorization?.kind ?? 'missing',
+      outcome: authorization.status,
+      ...(authorization.status === 'authorized'
+        ? {
+            stage: authorization.payload.awaitingZeroConfirmation
+              ? 'zero_amount'
+              : authorization.payload.pendingHighAmountConfirmation
+                ? 'high_amount'
+                : 'normal',
+          }
+        : {}),
+    });
     if (authorization.status !== 'authorized') return authorization;
     const { action, payload } = authorization;
 
@@ -123,6 +147,8 @@ export class ResolveExpenseSummaryActionUseCase {
     | { status: 'authorized'; action: ExpenseReviewAction; payload: ExpenseReviewPayload }
     | Exclude<ResolveExpenseSummaryActionOutcome, { status: 'handled' | 'review_required' }> {
     if (input.authorization === undefined) return { status: 'invalid' };
+    if (input.channel !== undefined && input.channel !== 'telegram' && input.channel !== 'whatsapp')
+      return { status: 'invalid' };
     const state = this.deps.transitionState.currentState(input.userId);
     if (!state || state.currentState !== 'EXPENSE_REVIEW') return { status: 'stale' };
     if (getFinancialExecutionClaim(state.statePayload) !== null) {
@@ -139,6 +165,24 @@ export class ResolveExpenseSummaryActionUseCase {
       return { status: 'invalid' };
     }
     const binding = payload.reviewBinding;
+    const reviewStep = state.statePayload?.step;
+    if (reviewStep !== undefined && reviewStep !== null && reviewStep !== 'default')
+      return { status: 'invalid' };
+    if (usesExplicitReviewControls(payload, input.channel)) {
+      if (state.expiresAt === null) return { status: 'expired' };
+      const step = state.statePayload?.step;
+      if (step !== undefined && step !== null && step !== 'default') return { status: 'invalid' };
+      if (
+        input.authorization.kind !== 'callback' &&
+        !(
+          input.authorization.kind === 'draft_correction' &&
+          input.action === 'correct' &&
+          input.authorization.expected.revision === state.revision &&
+          input.authorization.expected.currentState === state.currentState
+        )
+      )
+        return { status: 'invalid' };
+    }
     if (binding === null || binding === undefined || binding.presentedAt === null) {
       return { status: 'unbound' };
     }
@@ -192,7 +236,7 @@ export class ResolveExpenseSummaryActionUseCase {
       },
       claimId,
     });
-    await this.deps.messagingPort.sendMessage(input.chatId, expenseCopies.saving());
+    await this.sendFinancialNotice(input.chatId, expenseCopies.saving());
 
     let saveResult: { sheetName: string; rowIndex?: number | undefined; expenseId?: string };
     try {
@@ -208,7 +252,7 @@ export class ResolveExpenseSummaryActionUseCase {
       return;
     }
 
-    await this.deps.messagingPort.sendMessage(
+    await this.sendFinancialNotice(
       input.chatId,
       expenseCopies.expenseSavedConfirmation({
         concept: input.payload.rawMessage,
@@ -235,6 +279,16 @@ export class ResolveExpenseSummaryActionUseCase {
           expenseCopies.expenseQueueClosingSummary(input.payload.queueRegisteredCount + 1),
         );
       }
+    }
+  }
+
+  private async sendFinancialNotice(chatId: string, text: string): Promise<void> {
+    try {
+      const delivery = await this.deps.messagingPort.sendMessage(chatId, text);
+      if (delivery?.status !== 'success')
+        this.deps.logger?.warn({ event: 'review_effect_delivery', outcome: 'failure' });
+    } catch {
+      this.deps.logger?.warn({ event: 'review_effect_delivery', outcome: 'failure' });
     }
   }
 
@@ -371,6 +425,9 @@ export class ResolveExpenseSummaryActionUseCase {
       chatId: input.chatId,
       currentState: 'EXPENSE_REVIEW',
       source: input.cancellationSource ?? 'callback',
+      ...(input.authorization?.kind === 'callback'
+        ? { callbackData: input.authorization.callbackData }
+        : {}),
       ...(input.channel === undefined ? {} : { channel: input.channel }),
       ...(input.payload.queueRegisteredCount === undefined
         ? {}

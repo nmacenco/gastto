@@ -1,13 +1,13 @@
 {
-  "corpusVersion": "semantic-corpus-v9",
-  "labelVersion": "semantic-labels-v9",
-  "frozenOn": "2026-11-30",
-  "corpusSha256": "03b7576b0a7deeff0355f38d717b7ca6cb5d953560b81d75eef43aa3f8317e42",
-  "responsesSha256": "c83664f0976d7216e4cc702cb490ae59272b701fd3c3435a27b841dc9f605b25",
-  "labelReview": "Version 9 appends two user-reported Spanish development regressions for standalone correction and queued expense after help. Labels follow the intended operations in the user transcript; provider predictions were observed during diagnosis. The existing held-out split is unchanged. Independent human review and deployed-model acceptance remain pending.",
+  "corpusVersion": "semantic-corpus-v10",
+  "labelVersion": "semantic-labels-v10",
+  "frozenOn": "2026-12-01",
+  "corpusSha256": "5eeef8686c0f79c1b2eada955556262cc71183a0d3e8b279fd46bb4a700d3f95",
+  "responsesSha256": "40381874495ec2df0d118337d608db6e6e0f422e409a6005dde9d7fc7ec247e8",
+  "labelReview": "Version 10 adds eleven request-controls protocol scope cases and six Spanish normal-review development cases from the approved interaction contract. Historical held-out examples and labels are unchanged. Independent human review, new-scope held-out language coverage and live acceptance remain pending. Fixture responses are engineering protocol replay, not model accuracy.",
   "liveEvaluations": [],
   "splitCounts": {
-    "development": 263,
+    "development": 280,
     "held_out": 59
   }
 }

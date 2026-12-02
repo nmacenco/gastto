@@ -30,7 +30,7 @@ function buildPayload(): ExpenseReviewPayload {
   };
 }
 
-describe('ResolveExpenseReviewReplyUseCase', () => {
+describe('ResolveExpenseReviewReplyUseCase legacy WhatsApp compatibility', () => {
   const resolveActionExecute = vi.fn();
   const correctExpenseExecute = vi.fn();
   const queuePendingExpenseExecute = vi.fn();
@@ -53,7 +53,7 @@ describe('ResolveExpenseReviewReplyUseCase', () => {
     rawMessage: 'sí',
     payload: buildPayload(),
     chatId: 'chat-123',
-    channel: 'telegram' as const,
+    channel: 'whatsapp' as const,
     receivedAt: '2026-08-01T10:01:00.000Z',
     sourceMessageId: 'message-1',
   });
@@ -65,6 +65,18 @@ describe('ResolveExpenseReviewReplyUseCase', () => {
     queuePendingExpenseExecute.mockResolvedValue({ status: 'queued', pendingCount: 1 });
     countPendingExpenses.mockResolvedValue(0);
   });
+
+  it.each(['sí', 'cancelar', 'eran 15 euros', 'Taxi 20 EUR'])(
+    'rejects legacy Telegram dispatch for %s',
+    async (rawMessage) => {
+      await expect(
+        useCase.execute({ ...input(), channel: 'telegram', rawMessage }),
+      ).resolves.toEqual({ status: 'invalid' });
+      expect(resolveActionExecute).not.toHaveBeenCalled();
+      expect(correctExpenseExecute).not.toHaveBeenCalled();
+      expect(queuePendingExpenseExecute).not.toHaveBeenCalled();
+    },
+  );
 
   it('delegates a standard confirmation once to the summary action resolver', async () => {
     const request = input();

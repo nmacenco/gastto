@@ -1,5 +1,10 @@
 # Feature: Expense Cancellation
 
+## Normal Telegram review exception (2026-12-02)
+
+Normal Telegram review no longer accepts ordinary cancellation words or a semantic cancellation proposal as draft-discard authority. A matching current Cancelar callback or exact guarded `/cancelar` escape is required. `/revisar` only recovers controls. This overrides the text/semantic review-cancellation statements below for that migrated scope; zero/high stages and other state/channel contracts remain compatible until their planned migration. See [explicit review controls](./review-action-controls.md).
+
+
 ## Purpose
 
 Let users safely abandon an in-progress expense registration from any active expense state, without saving an expense or retaining the draft context.
