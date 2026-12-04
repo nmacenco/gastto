@@ -1,13 +1,13 @@
 {
-  "corpusVersion": "semantic-corpus-v10",
-  "labelVersion": "semantic-labels-v10",
-  "frozenOn": "2026-12-01",
-  "corpusSha256": "5eeef8686c0f79c1b2eada955556262cc71183a0d3e8b279fd46bb4a700d3f95",
-  "responsesSha256": "40381874495ec2df0d118337d608db6e6e0f422e409a6005dde9d7fc7ec247e8",
-  "labelReview": "Version 10 adds eleven request-controls protocol scope cases and six Spanish normal-review development cases from the approved interaction contract. Historical held-out examples and labels are unchanged. Independent human review, new-scope held-out language coverage and live acceptance remain pending. Fixture responses are engineering protocol replay, not model accuracy.",
+  "corpusVersion": "semantic-corpus-v11",
+  "labelVersion": "semantic-labels-v11",
+  "frozenOn": "2026-12-04",
+  "corpusSha256": "786509760f71188967dec8ccc4228aeb7056a517d47c5ea92e1150d8a4b90585",
+  "responsesSha256": "044531fa8d3be48337f8bcaf87a4956dc793d8d2f180da096dbff81ceebb4b10",
+  "labelReview": "Version 11 adds current-data-query development language and current-policy matrix cases for idle/review, zero/high context, mixed/negated queries and forbidden receiving scopes. Pre-existing decisions and held-out examples are preserved apart from datasetVersion. Independent human review, live provider/chat acceptance and promotion budgets remain pending. Fixture responses are engineering protocol replay, not model accuracy.",
   "liveEvaluations": [],
   "splitCounts": {
-    "development": 280,
+    "development": 308,
     "held_out": 59
   }
 }

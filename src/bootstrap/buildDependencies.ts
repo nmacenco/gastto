@@ -83,6 +83,7 @@ import { RegisterExpenseUseCase } from '../application/use-cases/expense/Registe
 import { ResolveExpensePaymentMethod } from '../application/use-cases/expense/ResolveExpensePaymentMethod';
 import { ResolveExpenseCategoryChoice } from '../application/use-cases/expense/ResolveExpenseCategoryChoice';
 import { ListExpenseCategories } from '../application/use-cases/expense/ListExpenseCategories';
+import { GetCurrentSpreadsheetDestination } from '../application/use-cases/conversation/GetCurrentSpreadsheetDestination';
 import { DispatchExpenseSemanticAction } from '../application/use-cases/expense/DispatchExpenseSemanticAction';
 import { DispatchControlSemanticAction } from '../application/use-cases/expense/DispatchControlSemanticAction';
 import { PresentUndoConfirmation } from '../application/use-cases/expense/PresentUndoConfirmation';
@@ -689,6 +690,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
       env.TELEGRAM_WEBHOOK_SECRET,
     ),
     controlActionAvailable: true,
+    queryActionAvailable: true,
   });
 
   // process-message jobs run side-effectful FSM handlers that send
@@ -825,14 +827,21 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     },
     env.EXPENSE_REVIEW_TIMEOUT_MINUTES,
   );
+  const listExpenseCategories = new ListExpenseCategories({
+    users: userRepo,
+    configs: spreadsheetConfigRepo,
+    categories: userCategoryRepo,
+    snapshotValidator: semanticSnapshotValidator,
+    logger: infra.rootLogger,
+  });
+  const getCurrentSpreadsheetDestination = new GetCurrentSpreadsheetDestination({
+    users: userRepo,
+    configs: spreadsheetConfigRepo,
+    snapshotValidator: semanticSnapshotValidator,
+    logger: infra.rootLogger,
+  });
   const dispatchExpenseSemanticAction = new DispatchExpenseSemanticAction({
     resolvePayment: { execute: (input) => resolveExpensePaymentMethod.execute(input) },
-    listCategories: new ListExpenseCategories({
-      users: userRepo,
-      configs: spreadsheetConfigRepo,
-      categories: userCategoryRepo,
-      logger: infra.rootLogger,
-    }),
     snapshotValidator: semanticSnapshotValidator,
     transitionState,
     registerExpense,
@@ -1018,6 +1027,8 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     semanticRouter,
     observeSemanticRouting,
     getContextualHelp,
+    listExpenseCategories,
+    getCurrentSpreadsheetDestination,
     dispatchExpenseSemanticAction,
     dispatchControlSemanticAction,
     dispatchOptionSelection,

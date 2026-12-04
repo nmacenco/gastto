@@ -1,4 +1,10 @@
 import { isExplicitReviewScope } from '../expense-review-controls';
+import { isCurrentDataQueryScope } from '../current-data-query';
+import {
+  isCurrentDataQueryDecision,
+  isCurrentDataQueryAction,
+  type CurrentDataQueryDecision,
+} from './query-capabilities';
 import type {
   ContextualHelpRequest,
   ContextualHelpResult,
@@ -72,6 +78,11 @@ export type SemanticFallbackReason =
   | 'shadow_only';
 
 export type SemanticRoutingTurnOutcome =
+  | {
+      readonly status: 'query_action';
+      readonly decision: CurrentDataQueryDecision;
+      readonly expected: ConversationStatePrecondition;
+    }
   | {
       readonly status: 'review_controls';
       readonly decision: Extract<ConversationDecision, { action: 'request_review_controls' }>;
@@ -236,6 +247,7 @@ interface ObserveSemanticRoutingDeps {
   readonly telemetry: SemanticRoutingTelemetryPort;
   readonly optionSelectionAvailable?: boolean;
   readonly controlActionAvailable?: boolean;
+  readonly queryActionAvailable?: boolean;
 }
 
 export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
@@ -248,7 +260,8 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
           | 'option_selection'
           | 'control_action'
           | 'help_action'
-          | 'review_controls';
+          | 'review_controls'
+          | 'query_action';
       }
     >,
     SemanticRoutingObservation
@@ -293,6 +306,29 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
           : result.code === 'unavailable'
             ? 'dispatch_failed'
             : 'dispatch_rejected',
+    });
+  }
+
+  recordQueryDispatch(
+    turn: Extract<SemanticRoutingTurnOutcome, { status: 'query_action' }>,
+    result: { readonly code: string },
+    deliveryOutcome: 'success' | 'failure',
+    dispatched = true,
+  ): void {
+    const observation = this.pendingDispatchObservations.get(turn);
+    if (!observation) return;
+    this.pendingDispatchObservations.delete(turn);
+    this.record({
+      ...observation,
+      toolDispatched: dispatched,
+      toolResultCode: result.code,
+      deliveryOutcome,
+      policyOutcome:
+        result.code === 'unavailable'
+          ? 'dispatch_failed'
+          : ['stale_context', 'invalid_state_context', 'lease_lost'].includes(result.code)
+            ? 'dispatch_rejected'
+            : 'allowed_enabled',
     });
   }
 
@@ -361,7 +397,8 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
           | 'option_selection'
           | 'control_action'
           | 'help_action'
-          | 'review_controls';
+          | 'review_controls'
+          | 'query_action';
       }
     >,
     outcome: {
@@ -376,12 +413,6 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
     this.pendingDispatchObservations.delete(turn);
     this.record({
       ...observation,
-      ...(turn.decision.action === 'list_expense_categories'
-        ? {
-            toolDispatched: outcome.toolDispatched ?? outcome.status === 'categories_result',
-            toolResultCode: outcome.result?.code ?? outcome.reason ?? 'unavailable',
-          }
-        : {}),
       policyOutcome:
         outcome.status === 'clarification_required'
           ? outcome.reason === 'dispatch_failed'
@@ -499,9 +530,15 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
     }
 
     const startedAt = performance.now();
+    const routerInput = {
+      ...projection.input,
+      allowedActions: projection.input.allowedActions.filter(
+        (action) => !isCurrentDataQueryAction(action) || this.deps.queryActionAvailable === true,
+      ),
+    };
     let result;
     try {
-      result = await this.deps.router!.decide(projection.input);
+      result = await this.deps.router!.decide(routerInput);
     } catch {
       if (!(await this.snapshotIsCurrent(input))) {
         this.record({
@@ -559,7 +596,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         ? { status: 'clarification', reason: 'stale_context' }
         : { status: 'deterministic', reason: 'shadow_only' };
     }
-    const assessment = assessSemanticProposal(projection.input, result);
+    const assessment = assessSemanticProposal(routerInput, result);
     if (assessment.status === 'router_failure') {
       this.record({
         ...base,
@@ -657,6 +694,23 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
 
     if (assessment.decision.action === 'request_contextual_help') {
       const turn = { status: 'help_action', decision: assessment.decision, expected } as const;
+      this.pendingDispatchObservations.set(turn, observation);
+      return turn;
+    }
+
+    if (isCurrentDataQueryDecision(assessment.decision)) {
+      if (
+        this.deps.queryActionAvailable !== true ||
+        !isCurrentDataQueryScope(input.conversationState, input.channel ?? 'telegram')
+      ) {
+        this.record({
+          ...observation,
+          policyOutcome: 'enabled_capability_unavailable',
+          errorCode: 'ENABLED_CAPABILITY_UNAVAILABLE',
+        });
+        return { status: 'clarification', reason: 'unsupported_action' };
+      }
+      const turn = { status: 'query_action', decision: assessment.decision, expected } as const;
       this.pendingDispatchObservations.set(turn, observation);
       return turn;
     }

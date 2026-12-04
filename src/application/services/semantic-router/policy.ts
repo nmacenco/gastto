@@ -3,7 +3,7 @@ import type { FsmState } from '../../../domain/entities/ConversationState';
 import type { ConversationDecision } from '../../../domain/value-objects/conversation-decision';
 
 type Action = ConversationDecision['action'];
-export const POLICY_VERSION = 'semantic-policy-v6';
+export const POLICY_VERSION = 'semantic-policy-v7';
 const guidance: readonly Action[] = ['request_clarification', 'out_of_scope'];
 const expense: readonly Action[] = ['register_expense', 'cancel_current_flow', ...guidance];
 const selection: readonly Action[] = ['select_option', ...guidance];
@@ -13,7 +13,14 @@ export const STATE_ACTION_POLICY: Readonly<
   Record<FsmState, Readonly<Record<string, readonly Action[]>>>
 > = {
   IDLE: {
-    default: ['register_expense', 'undo_last_expense', 'request_contextual_help', ...guidance],
+    default: [
+      'register_expense',
+      'undo_last_expense',
+      'list_expense_categories',
+      'get_current_destination',
+      'request_contextual_help',
+      ...guidance,
+    ],
   },
   SETTINGS_MENU: {},
   SETTINGS_OAUTH: {},
@@ -27,6 +34,7 @@ export const STATE_ACTION_POLICY: Readonly<
     default: [
       'correct_expense',
       'list_expense_categories',
+      'get_current_destination',
       'request_contextual_help',
       'request_review_controls',
       ...expense,

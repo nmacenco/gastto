@@ -7,6 +7,7 @@ export type ConversationDecision =
   | { action: 'cancel_current_flow' }
   | { action: 'correct_expense' }
   | { action: 'list_expense_categories' }
+  | { action: 'get_current_destination' }
   | { action: 'provide_missing_expense_data' }
   | { action: 'undo_last_expense' }
   | { action: 'select_option'; userReference: string }

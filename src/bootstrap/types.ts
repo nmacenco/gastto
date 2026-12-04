@@ -1,3 +1,5 @@
+import type { ListExpenseCategories } from '../application/use-cases/expense/ListExpenseCategories';
+import type { GetCurrentSpreadsheetDestination } from '../application/use-cases/conversation/GetCurrentSpreadsheetDestination';
 import type { RequestExpenseReviewControls } from '../application/use-cases/expense/RequestExpenseReviewControls';
 import type { GetContextualHelp } from '../application/use-cases/conversation/GetContextualHelp';
 // LAYER: Bootstrap
@@ -169,6 +171,8 @@ export interface GoogleOAuthFeature {
 
 /** Structured dependency graph assembled at bootstrap time. */
 export interface Dependencies {
+  getCurrentSpreadsheetDestination?: GetCurrentSpreadsheetDestination | undefined;
+  listExpenseCategories?: ListExpenseCategories | undefined;
   requestExpenseReviewControls?: RequestExpenseReviewControls;
   getContextualHelp?: GetContextualHelp;
   /** Drizzle ORM database handle. */

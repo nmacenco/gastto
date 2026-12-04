@@ -43,6 +43,22 @@ Link each derived plan from its phase. At closure record the trial outcome, rema
 
 ## Phases
 
+### Progress reconciliation (2026-12-03)
+
+Reviewed the derived plans and current source on `feat/contextual-help` at `c3317ed`. Checked tasks below record delivered implementation or historical verification explicitly recorded in those plans; they do not close a phase's remaining acceptance. No application checks, live provider calls or chat trials were run for this documentation update.
+
+The phase 2a row also incorporates the separate regression verification performed on 2026-12-04, recorded below.
+
+| Master phase | Implementation evidence | Remaining acceptance / work |
+| --- | --- | --- |
+| 1. First category tool | Implemented; the derived plan records automated PostgreSQL/Redis workflow checks, lint and typecheck. | Actual category-label replies, continued correction and explicit save in the candidate chat remain pending. Synthetic adapter proposals do not close that trial. |
+| 2. Contextual help | Both review and idle slices implemented, including the recorded correction and queue-feedback follow-ups; historical automated checks are recorded in the derived plan. | Complete Spanish help/undo and idle/setup trials, observe the latest queue feedback, and resolve independent evaluation/promotion gates. The reported review-help and FIFO transcripts provide partial live evidence only. |
+| 2a. Explicit review controls | Normal Telegram review implemented in slice 1; feature/ADR and focused automated results are recorded. The two 2026-12-03 regressions were corrected on 2026-12-04: all 45 expense workflows, 7 control workflows and 310 worker tests passed. | Zero/high-amount slice 2 is unimplemented. Three local smoke cases passed according to the user; complete Spanish scripts, a new full-suite run and release acceptance remain pending. See the [regression correction](../2026_12_01-review_routing_and_explicit_controls/2026_12_01-review_routing_and_explicit_controls-plan.md#integration-regression-correction-2026-12-04). |
+| 3. Current data queries | Both read-only query slices implemented on 2026-12-04 under the renewed execution instruction; 56 expense workflows and a 400-case affected follow-up passed. The user subsequently reported successful zero/normal review query smoke checks, including the corrected written zero-stage continuation. | Broader idle/high-amount, failure/outage/rollback chat acceptance and release gates remain pending. The derived plan records the material prerequisite deviation: zero/high authorization still belongs to incomplete 2a. A full-suite pass is not claimed. |
+| 4. Natural option selection | Scope under analysis; no implementation or approved derived plan is claimed. | Agree the derived plan's phases/contracts; preserve the preceding execution gates. |
+
+Planning phase 4 can proceed while these gates remain open. It does not complete phases 1/2/2a/3, authorize implementation out of order or enable rollout. Historical observations below remain as provenance and must be read with this current status.
+
 Write and link a separate implementation plan when starting each phase. Each derived plan names the affected states, typed inputs and outcomes, user-facing messages, tests, manual chat script and rollback path. Record findings from the previous chat trial before fixing the next scope. Phase 2a follows help acceptance and precedes current-data queries. Correction recovery builds on selection. Settings entry builds on the distinction between help and action. Migrate each subsequent flow under the shared contract rather than postponing routing and button work until the end.
 
 For each delivery, exercise Spanish paraphrases through the worker, test ambiguous and duplicate messages, run `pnpm test`, and update the relevant feature document and index. Use the existing [evaluation process](../../../docs/features/semantic-router-evaluation.md) to compare repeated invalid replies, turns per completed expense, completion, latency and cost against the initial flow. Check unintended writes separately. Expand semantic coverage by cohort and verify that switching it off lets active users continue.
@@ -51,10 +67,10 @@ For each delivery, exercise Spanish paraphrases through the worker, test ambiguo
 
 Deliver a complete read-only turn through the existing semantic router. See the [phase 1 implementation plan](../2026_11_28-category_choice_recovery/2026_11_28-category_choice_recovery-plan.md).
 
-- [ ] For eligible free text during expense review, let the model request the typed category-list tool. Validate the current turn, resolve the user's active catalog and reply from the structured result.
+- [x] For eligible free text during expense review, let the model request the typed category-list tool. Validate the current turn, resolve the user's active catalog and reply from the structured result.
 - [ ] Ask “¿Qué categorías tengo?” and a paraphrase. Verify the actual catalog, one authorized tool invocation per accepted request, and continued access to the same expense review.
-- [ ] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
-- [ ] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
+- [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
+- [x] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
 
 ### 2. Contextual help
 
@@ -62,19 +78,19 @@ Answer procedural questions from `IDLE` and compatible active-flow states using 
 
 See the [contextual help implementation plan](../2026_11_29-contextual_help/2026_11_29-contextual_help-plan.md), created on 2026-11-29 with approved contracts and two delivery slices: expense review first, then idle including incomplete setup. Both delivery slices have been implemented after the user renewed execution and requested all phases. Automated and live evidence are tracked in the derived plan; the preceding category-query live-chat acceptance and contextual-help chat trials remain pending release/closure gates. No live validation is claimed by this link.
 
-- [ ] Extend the semantic decision and dispatcher with a read-only help operation. Derive guidance from supported product actions.
-- [ ] From `IDLE`, answer “¿Qué puedo configurar?” with the actual supported settings and how to access them. Explain missing setup prerequisites when applicable. An informational question must not open settings, modify configuration or start an expense flow.
-- [ ] Define the compatible active-flow states in the derived plan. Explain state-specific restrictions while preserving the current draft, pending step and confirmation binding.
+- [x] Extend the semantic decision and dispatcher with a read-only help operation. Derive guidance from supported product actions.
+- [x] From `IDLE`, answer “¿Qué puedo configurar?” with the actual supported settings and how to access them. Explain missing setup prerequisites when applicable. An informational question must not open settings, modify configuration or start an expense flow.
+- [x] Define the compatible active-flow states in the derived plan. Explain state-specific restrictions while preserving the current draft, pending step and confirmation binding.
 - [ ] During review ask “¿Cómo cambio de hoja?”. Verify that the reply explains the procedure and the need to finish or cancel the expense. Continue correcting the same draft.
 - [ ] From `IDLE`, ask “¿Qué puedo configurar?” and a paraphrase without registering an expense first. Verify grounded guidance, an unchanged `IDLE` state and no configuration mutation. Repeat without completed setup and verify actionable prerequisite guidance.
-- [ ] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
+- [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
 - [ ] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
 
 ### 2a. Shared routing and explicit action controls
 
 Deliver the target interaction contract through expense review before expanding semantic capabilities further. Derive and link a dedicated implementation plan after phase 2 acceptance. Its first runnable slice must let the user ask a free-text question and then explicitly confirm or discard the same current review through buttons. Valid controls must also work when the LLM is unavailable. This phase does not require converting every onboarding/settings screen first.
 
-See the [review routing and explicit controls plan](../2026_12_01-review_routing_and_explicit_controls/2026_12_01-review_routing_and_explicit_controls-plan.md), prepared at the user's request on 2026-12-01 while preceding live acceptance remains pending. The user approved two delivery slices and their contracts: normal Telegram review with explicit controls/recovery, then zero/high-amount review and migration closure. This is planning approval; implementation, preceding live acceptance and phase 2a acceptance are not claimed.
+See the [review routing and explicit controls plan](../2026_12_01-review_routing_and_explicit_controls/2026_12_01-review_routing_and_explicit_controls-plan.md), prepared at the user's request on 2026-12-01 while preceding live acceptance remains pending. The user approved two delivery slices and their contracts: normal Telegram review with explicit controls/recovery, then zero/high-amount review and migration closure. Slice 1 was subsequently implemented on 2026-12-02; its execution evidence and remaining integration/chat gates are recorded below. Slice 2 and complete phase 2a acceptance remain pending.
 
 - [ ] Inventory current bypasses and controls by state/substep/channel. Define the initial migrated review scope, the finite formal-command exceptions, temporary compatibility and the owners of later undo, retry, settings and onboarding migrations. Create the follow-up ADR and feature documentation required by the target contract.
 - [ ] Reuse or extend the application-owned presentation/callback contracts for explicit actions. Bind controls to the current operation and presented revision, with stage-specific zero/high-amount authorization, expiry, duplicate rejection and safe delivery recovery. Keep provider-specific details in channel adapters.
@@ -88,18 +104,22 @@ See the [review routing and explicit controls plan](../2026_12_01-review_routing
 
 Phase 2a execution update (2026-12-02): the [derived plan's phase 1 evidence](../2026_12_01-review_routing_and_explicit_controls/2026_12_01-review_routing_and_explicit_controls-plan.md#phase-1-execution-evidence-2026-12-02) records normal Telegram review implementation, current-button authorization, exact recovery commands, delivery validation and live execution-ownership guards. Automated checks recorded 3036 passing tests and a final 310-test worker follow-up; lint/typecheck and both offline fixture splits passed. Two container-setup suites failed and 226 tests were skipped without Docker, including 45 expense workflow cases. PostgreSQL/Redis and actual Spanish-chat acceptance remain pending; zero/high review is still the next implementation slice. These results do not complete master 2a, authorize rollout or lift phase 3's prerequisite.
 
+Local acceptance update (2026-12-04): the user reports that the three proposed normal-review smoke cases passed: text cannot save/discard, corrected controls supersede older ones, and recovery/cancellation preserves FIFO continuation. See the [reported manual acceptance](../2026_12_01-review_routing_and_explicit_controls/2026_12_01-review_routing_and_explicit_controls-plan.md#local-manual-acceptance-reported-2026-12-04) for scope and provenance. The two reproduced PostgreSQL/Redis workflow failures were subsequently resolved through the [separate regression correction](../2026_12_01-review_routing_and_explicit_controls/2026_12_01-review_routing_and_explicit_controls-plan.md#integration-regression-correction-2026-12-04). The manual report does not confirm the optional router-off trial, complete the full Spanish scripts or deliver zero/high slice 2. Master 2a and the query prerequisite remain open.
+
 ### 3. Current data queries
 
 Let users inspect their active configuration from `IDLE` and compatible active-flow states after phase 2a acceptance. A pending expense is not a prerequisite for personal data queries. Apply the shared routing contract to each scope added here.
 
-See the [current-data queries implementation plan](../2026_12_01-current_data_queries/2026_12_01-current_data_queries-plan.md), created on 2026-12-01 with two selected delivery phases: active categories from idle and expense review, followed by the configured destination from both states. Execution remains conditional on phase 2a acceptance; this link records planning, not implementation or live validation.
+See the [current-data queries implementation plan](../2026_12_01-current_data_queries/2026_12_01-current_data_queries-plan.md), created on 2026-12-01 with two selected delivery phases: active categories from idle and expense review, followed by the configured destination from both states. Both slices were implemented on 2026-12-04 after the user renewed full execution. The [execution baseline reconciliation](../2026_12_01-current_data_queries/2026_12_01-current_data_queries-plan.md#execution-baseline-reconciliation-2026-12-04) records the deviation from the original prerequisite and preserves zero/high authorization as pending 2a work. Automated query evidence does not establish full phase 2a acceptance, live chat or rollout approval.
 
-- [ ] Extend the phase 1 query path to the active destination sheet, explicitly include `IDLE`, and define additional compatible states in the derived plan. Reuse the category tool and resolve the active configuration from the authenticated user. Distinguish missing configuration, an empty catalog, unavailable data and successful results.
-- [ ] From `IDLE`, answer “¿Qué categorías tengo?” and “¿Qué hoja estoy usando?” using the user's actual active catalog and destination. When no spreadsheet is configured, explain the required setup rather than inventing values or starting a flow automatically.
-- [ ] Ask “¿Qué categorías tengo?” and “¿Qué hoja estoy usando?”. Compare the replies with the configured values and continue the pending expense.
+- [x] Extend the phase 1 query path to the active destination sheet, explicitly include `IDLE`, and define additional compatible states in the derived plan. Reuse the category tool and resolve the active configuration from the authenticated user. Distinguish missing configuration, an empty catalog, unavailable data and successful results.
+- [x] From `IDLE`, answer “¿Qué categorías tengo?” and “¿Qué hoja estoy usando?” using the user's actual active catalog and destination. When no spreadsheet is configured, explain the required setup rather than inventing values or starting a flow automatically.
+- [x] Ask “¿Qué categorías tengo?” and “¿Qué hoja estoy usando?”. Compare the replies with the configured values and continue the pending expense.
 - [ ] Repeat both queries and paraphrases from `IDLE` without starting an expense. Verify the user's actual values, exclusion of foreign or inactive catalog entries, unchanged conversation state and no financial or configuration writes. Cover missing configuration, empty catalog and unavailable data.
-- [ ] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
-- [ ] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
+- [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
+- [x] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
+
+Manual smoke update (2026-12-04): the user reported success for both queries during zero-amount and normal review, written zero acceptance followed by the same summary without saving, and cancellation of the test expense. The checked review-query task reflects that report; no exact values, transcript or new dispatch telemetry were supplied. See the [bounded acceptance record](../2026_12_01-current_data_queries/2026_12_01-current_data_queries-plan.md#manual-smoke-acceptance-reported-2026-12-04). Idle/high-amount, failure/outage/rollback, full-suite and separate phase 2a authorization gates remain open.
 
 ### 4. Natural option selection
 
@@ -145,7 +165,7 @@ Extend coverage one interaction at a time using friction observed during the ear
 
 ## Next step
 
-Complete the pending phase 1 category-query acceptance and phase 2 corrections/chat trials, then derive and deliver phase 2a before starting phase 3.
+Close the remaining query acceptance outside the reported zero/normal smoke checks and phase 2a compatibility/release gates, then agree the phase 4 selection plan before implementing natural option selection.
 
 
 ## Phase 1 validation observations (2026-11-28)

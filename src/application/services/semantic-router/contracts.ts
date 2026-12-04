@@ -9,7 +9,7 @@ import type { ConversationDecision } from '../../../domain/value-objects/convers
 import { CONTEXTUAL_HELP_TOPICS } from '../../../domain/value-objects/contextual-help';
 import { allowedActionsFor } from './policy';
 
-export const CONTRACT_VERSION = 'semantic-contract-v5';
+export const CONTRACT_VERSION = 'semantic-contract-v6';
 export const helpTopicSchema = z.enum(CONTEXTUAL_HELP_TOPICS);
 export const actionSchema = z.enum([
   'request_review_controls',
@@ -17,6 +17,7 @@ export const actionSchema = z.enum([
   'cancel_current_flow',
   'correct_expense',
   'list_expense_categories',
+  'get_current_destination',
   'request_contextual_help',
   'provide_missing_expense_data',
   'undo_last_expense',
@@ -37,6 +38,7 @@ export const ConversationDecisionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('cancel_current_flow') }).strict(),
   z.object({ action: z.literal('correct_expense') }).strict(),
   z.object({ action: z.literal('list_expense_categories') }).strict(),
+  z.object({ action: z.literal('get_current_destination') }).strict(),
   z.object({ action: z.literal('request_contextual_help'), topic: helpTopicSchema }).strict(),
   z.object({ action: z.literal('provide_missing_expense_data') }).strict(),
   z.object({ action: z.literal('undo_last_expense') }).strict(),

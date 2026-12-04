@@ -2142,5 +2142,180 @@
       "action": "request_review_controls",
       "intent": "confirm"
     }
+  },
+  "4db22ce0161e1a93b9ee1e05af98e2bb1883c75a8a6c411f5e37ee74ec60199a": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "2e9ed46956bfb6c95e8827eb769ea32fcd80d56b0161167a0c6dde0382e98855": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "a78afd532281cd6cac60806317770eca46a3672370d50a3301821cea680cf62b": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "0a142de1b2faa2b66d72682b40b931d8cb7538ec9d5b0e6b11524973dcb6f5f7": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "27b2d0176a2e3381aadeabd174a0b06f4208141bf0a989d1af8e1c826aaf0e39": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "52b4a7574a864dd87b81db714423bf38ed3277cb759ef47ebc81357af57ac03a": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "3021930ca22ea5c29c4a5b199f5797763b30eea1cbadab63479703acffe67ea9": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "5e1a97cc4349b86658e6e77912c659c128f90dd76e6fe3a2fc8583e7ac009837": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "b706eb7870a2767e25eba16cc42abedef91b9607727123343881a6d71312c2aa": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "02052841215091cc4747ca9856acae3006ae3dbf8718a0e53bd071f1f88002a4": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "2717701a0c35a6a2a14fa870970abb6ebef08b90e819421dc59d659d82005dd7": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "7910ee7292cca33af6e9ad2719024d09f48d401d9568c6d886349fe5d8f6ff00": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "5addfd7fd517b06ecd7a57ec2de68f53a5f82f5c9edabcf71e76595f0f3dc43a": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "8f5cdede87871d98db884096b51ce0253a86aa6e40588a7f725bb89cf0f1dcab": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "54a0eb49cd8609976463b3c86c9d893829f0fccb2ef0296bbf14a4ad9382a81b": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "9cadca6805f244a4bbf9ed6dc495ed6c7368194a9bc7070d50e75db7fff04a3a": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "71b862c518583b4667b95922a0c8fe7f514a4478f5e3ba7cc48c32e3d5f4dfde": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "52ec21162529d5e662afa0cd3c3c9b6ac10418209bedd2d84ac10360a3b28aeb": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "19ec3af52774d959a82387b5df0bbe829420427c2449a1b717acb4cb1e3c63d5": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "962ad957c4faddbec7bcc63ddf371bc8afa3b9a7c9f1022c07562fdeff121a18": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "cf6a4b2cec59fe0d40e4c64bfde683c53bec9a2e5558d7d5800dfeab6de90a35": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "da0966e60a536d47ad6b92f30bd8f837cd9902ab7373c9a644ab5fbe73064aeb": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "f3bf808ad75880124e8d0ca0268f947faac0837375848e04003c1153a0cd32e8": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "eeea08db90cec7513885a5010cf9f861819689606fc9ffcdb5832abec7c37e3e": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "4f976f7f54e95b78df8dd71c30c83451391e34fa596a5d9a74d9475a0d56d759": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "87fe4fa1b04d17c8cda4d1b741f0cff856088bed7a77e56fa121aa05592bcae0": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "33ba8e0b95bffd1681a1b58657bffe00e7a15a8269c00131e79c3941cca1f0f2": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "df1bc0e819123a5b1fecc665c6bf038ff7859032c680d9ae3d184fbb4065ce54": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
   }
 }

@@ -883,3 +883,8 @@ El grafo `Dependencies` expone `telegram: TelegramFeature | null` y `googleOAuth
 _Gastto ADR Pack · Release 1 MVP · Pendiente de aceptación formal del equipo de engineering._
 
 ---
+
+
+## Local configuration queries (2026-12-04)
+
+See [read local configuration before OAuth](./2026-12-04-read-local-configuration-before-oauth.md).

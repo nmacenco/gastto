@@ -198,7 +198,7 @@ The user can ask a free-text help/category question, keep the same normal review
 - [x] Retire normal-review text save/discard in worker branches, deterministic/sensitive-command selection, the legacy review-reply path and downstream action/cancellation guards. Route admitted normal-review text before lexical intent dispatch in enabled mode, including payment/settings/undo-looking messages. Retain one proposal across help-before-OAuth and ordinary admission. Preserve separate reversible payment/catalog-consent boundaries; no model proposal or fallback may authorize financial save/discard.
 - [x] Implement the exact `/cancelar` and `/revisar` grammar and typed application evidence under current identity/access/claim/lease/state guards, before OAuth. Reuse guarded cancellation/FIFO handling and presentation, with no expiry extension. Add normal-review copies and stage-appropriate help/category/fallback guidance. Preserve explicit controls in shadow/off/outside-cohort/unsampled cases without restoring written consent.
 - [x] Extend focused binding/callback, presenter, summary, review-reply/action, cancellation/control, payment, policy/projector/resolver, lock/context, provider HTTP-contract, ingress and worker suites. Use real business/context policies with mocked external boundaries. Cover successful and failed/partial presentation, persistence-after-send failure, missing capability, strict injected proposals, mixed/negated phrases, same-user stale revision, foreign identity, lease loss during each relevant await and no unauthorized mutation/queue change. Verify valid clicks use zero router calls and old/expired/repeated/undelivered controls cannot save or discard a successor.
-- [ ] Extend [expense webhook integration](../../../tests/integration/semantic-router-expense-flows.integration.spec.ts) and affected [control integration](../../../tests/integration/semantic-router-control-flows.integration.spec.ts) with disposable PostgreSQL/Redis. Exercise both entry paths, ordinary help then correction and one button save, button discard/FIFO continuation, duplicate ingress, already-queued text/callbacks, mode transitions and provider outage. Include Redis token expiry/replacement before renewal notices it, real context propagation and effect/presentation failure ordering; assert exact record/append counts and preserved claims.
+- [x] Extend [expense webhook integration](../../../tests/integration/semantic-router-expense-flows.integration.spec.ts) and affected [control integration](../../../tests/integration/semantic-router-control-flows.integration.spec.ts) with disposable PostgreSQL/Redis. Exercise both entry paths, ordinary help then correction and one button save, button discard/FIFO continuation, duplicate ingress, already-queued text/callbacks, mode transitions and provider outage. Include Redis token expiry/replacement before renewal notices it, real context propagation and effect/presentation failure ordering; assert exact record/append counts and preserved claims.
 - [x] Add versioned corpus/protocol cases and update contract/policy/runtime/evaluator/observation versions from the execution baseline. Keep primary-provider composition and explicit budgets unchanged. Add canonical `docs/features/review-action-controls.md` for the delivered normal scope and update confirmation, summary, cancellation, help, incoming routing, evaluation and relevant indexes. Document zero/high legacy compatibility and unsupported channels honestly; update architecture/FSM/config details only where affected.
 - [ ] Run `pnpm test`, including the relevant PostgreSQL/Redis checks, and the normal-review Spanish script below. Record source, exact commands, outcomes/skips, protocol fixtures, provider/chat evidence and outstanding acceptance separately. Update master/this plan checkboxes only for observed results.
 - [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
@@ -252,7 +252,7 @@ Retain consented test transcripts separately from runtime logs. Observations ide
 
 ## Next step
 
-Complete the pending phase 1 PostgreSQL/Redis and Spanish-chat acceptance, review this slice with the user, and proceed to phase 2 before lifting the current-data-query prerequisite.
+Complete the remaining phase 1 verification and full Spanish-chat acceptance after the integration regression fixes below, then proceed to phase 2 before lifting the current-data-query prerequisite.
 
 
 ## Phase 1 execution evidence (2026-12-02)
@@ -289,3 +289,39 @@ Socket-using tests ran with sandbox escalation because local listener creation w
 - Run Spanish scripts 1, 2 and the normal-review part of script 5 through the actual candidate bot with an authorized synthetic account. Record observed labels, draft/binding/deadline/FIFO invariants and metadata-only routing/effect/delivery provenance. No live provider/chat result is claimed here.
 - Independent labels, new-scope held-out language coverage, owner-approved budgets and live/shadow promotion evidence remain pending. Fixture agreement does not authorize rollout.
 - Review phase 1 or explicitly choose continuation into phase 2. Zero/high reviews retain the documented legacy branch until that slice is implemented and accepted. Master 2a and the phase 3 prerequisite remain open.
+
+## Local manual acceptance reported (2026-12-04)
+
+The user reported that all three local manual cases proposed in this conversation passed:
+
+1. Written `sí`, `guardalo`, `cancelar` and negated cancellation preserve the pending normal review; the current confirm button saves once, including a repeated click.
+2. Correcting a normal review from 10 EUR to 12 EUR presents new controls; the previous confirm button cannot save, and the current button saves the corrected amount once.
+3. With a second expense queued, `/revisar` recovers the first draft's controls, `/cancelar` discards only that draft, and the queued Taxi can subsequently be confirmed once.
+
+This is user-reported local smoke acceptance, not agent-executed or independently inspected evidence. No transcript, runtime revision, state snapshots or routing metadata were supplied. The checkout at recording time is `c3317ed`; that does not establish the revision used by the running test bot. The optional repeat with the router off or provider unavailable was not separately confirmed. Category/help queries, mixed intents, forced delivery failures and the complete Spanish acceptance scripts are not closed by this report.
+
+The [2026-12-03 PostgreSQL/Redis check](../2026_12_01-current_data_queries/2026_12_01-current_data_queries-plan.md#renewed-execution-prerequisite-check-2026-12-03) supersedes the earlier infrastructure-unavailable status: 43 of 45 expense workflows passed, while the OAuth lease-loss case timed out and recovered-current-button confirmation observed no append. The manual report does not establish that either automated failure is resolved. No automated checks were rerun for this documentation update; the combined integration/full-suite task remains unchecked, and zero/high slice 2 remains pending.
+
+## Integration regression correction (2026-12-04)
+
+The user requested investigation and correction of the two failed cases. Source: branch `feat/contextual-help`, base `c3317ed3c6f2e677d065e54f9e09d2e2466b8140`, with the uncommitted worker/test changes described here. Existing graph artifacts and plan reconciliation/manual-acceptance edits were preserved; the Git index was not changed. Tests used disposable PostgreSQL/Redis containers and controlled provider/messaging ports. No running application data, private configuration, live provider or chat was needed for diagnosis.
+
+### Causes and fixes
+
+- OAuth timeout: the test replaced the processing lock with a double lacking the required `isOwned` method. The real worker correctly failed closed before entering OAuth; the test waited forever for that unreachable entry signal. Forward the ownership check to the real Redis lock, fail promptly if processing ends before OAuth entry, and settle the processing promise before restoring timers. The test still forces renewal failure during OAuth and asserts context invalidation, rejected cached dispatch, unchanged state/queue and zero append.
+- Recovered button: rejecting an obsolete callback automatically re-presented the normal review, advancing binding revision 2 to 3. That invalidated the recovered revision-2 control captured by the user/test. Preserve an already presented current normal review when rejecting stale/unbound/invalid evidence. Guarded re-presentation remains available when no presented controls exist, and explicit `/revisar` can replace controls. Legacy zero/high and channel behavior are unchanged.
+- Strengthen the real webhook regression to assert an initial presented 10 EUR review, an explicit recovery advancing the same operation by one binding revision, and identical persisted state after the obsolete click. It then verifies one append through the still-current recovered callback, duplicate rejection and zero router calls despite provider failure.
+
+### Observed checks
+
+| Check | Command and outcome |
+| --- | --- |
+| Baseline reproduction | `node node_modules/vitest/vitest.mjs run tests/integration/semantic-router-expense-flows.integration.spec.ts --maxWorkers=2 --testTimeout=15000 -t 'rejects a cached non-help proposal when the lease is lost during OAuth\|keeps normal-review text read-only and uses recoverable current buttons through the webhook'`: both failed; 43 unselected cases skipped. |
+| Diagnosis after correcting the lock double | Same selection: OAuth passed; the strengthened callback test failed on the persisted-state comparison, exposing the unwanted binding/revision change. |
+| Corrected expense integration and worker | `node node_modules/vitest/vitest.mjs run tests/integration/semantic-router-expense-flows.integration.spec.ts src/interfaces/workers/message.worker.spec.ts --maxWorkers=2`: 355 passed, no skips or failures, including all 45 PostgreSQL/Redis expense workflows and 310 worker cases. |
+| Control integration compatibility | `node node_modules/vitest/vitest.mjs run tests/integration/semantic-router-control-flows.integration.spec.ts --maxWorkers=2`: all 7 PostgreSQL/Redis cases passed, no skips or failures. |
+| Typecheck | `node node_modules/typescript/bin/tsc --noEmit`: passed. Root configuration covers `src/`, not all integration files under `tests/`. |
+| Lint | `node node_modules/eslint/bin/eslint.js 'src/**/*.ts'`: passed; only the existing Node typeless-package configuration warning. |
+| Formatting | `node node_modules/prettier/bin/prettier.cjs --check src/interfaces/workers/message.worker.ts tests/integration/semantic-router-expense-flows.integration.spec.ts`: passed. |
+
+The earlier two reproduced failures are resolved by these observed runs, and phase 1's integration-extension task is now checked against both suites. Local Markdown links and diff whitespace were validated. This bounded regression check does not claim a new full-suite result, measured coverage, complete Spanish-script acceptance, zero/high implementation or rollout approval. Those distinct gates remain open.

@@ -55,3 +55,5 @@ For new ADRs, use [`docs/templates/adr.md`](../templates/adr.md).
 - [ADR-034: Use a durable barrier for account deletion](2026-11-17-durable-account-deletion.md): temporary progress, durable external-work counting, bounded `/start` replay receipts, account-scoped cleanup, Aiven Redis restore detection, conservative offline reconciliation, and gated production activation.
 
 - [Share primary AI provider selection across runtime capabilities](2026-11-29-shared-llm-provider-selection.md): one primary provider/model/credential with task-specific ports, strict proposal validation and vendor protocol adapters.
+
+- [Read local configuration before OAuth](./2026-12-04-read-local-configuration-before-oauth.md): guarded informational admission for current-data questions.

@@ -1,48 +1,48 @@
 // LAYER: Application. Read-only catalog lookup; all identifiers come from authenticated state.
-import type {
-  IUserRepository,
-  ISpreadsheetConfigRepository,
-  IUserCategoryRepository,
-} from '../../../domain/ports/repositories';
+import type { IUserCategoryRepository } from '../../../domain/ports/repositories';
+import type { UserCategory } from '../../../domain/entities/SpreadsheetConfig';
+import {
+  CurrentDataQueryContext,
+  type CurrentDataQueryDeps,
+  type CurrentDataQueryInput,
+  type CurrentDataQueryFailure,
+} from '../../services/current-data-query';
 
 export type ExpenseCategoriesResult =
   | { readonly code: 'available'; readonly labels: readonly string[] }
-  | { readonly code: 'empty' | 'missing_configuration' | 'unavailable' };
+  | { readonly code: 'empty' }
+  | CurrentDataQueryFailure;
 
 export class ListExpenseCategories {
   constructor(
-    private readonly deps: {
-      readonly users: Pick<IUserRepository, 'findByMessagingIdentity'>;
-      readonly configs: Pick<ISpreadsheetConfigRepository, 'findByUserId'>;
+    private readonly deps: CurrentDataQueryDeps & {
       readonly categories: Pick<IUserCategoryRepository, 'findActiveBySpreadsheetId'>;
-      readonly logger: { error(data: Record<string, unknown>): void };
     },
   ) {}
 
-  async execute(input: {
-    readonly userId: string;
-    readonly externalId: string;
-    readonly channel: 'telegram' | 'whatsapp';
-  }): Promise<ExpenseCategoriesResult> {
+  async execute(input: CurrentDataQueryInput): Promise<ExpenseCategoriesResult> {
     try {
-      const user = await this.deps.users.findByMessagingIdentity(input.channel, input.externalId);
-      if (user?.userId !== input.userId) return { code: 'unavailable' };
-      const config = await this.deps.configs.findByUserId(input.userId);
-      if (!config || config.userId !== input.userId || !config.isActive)
-        return { code: 'missing_configuration' };
-      const categories = await this.deps.categories.findActiveBySpreadsheetId(config.id);
+      const context = new CurrentDataQueryContext(this.deps);
+      const loaded = await context.load(input);
+      if (loaded.code !== 'current') return loaded;
+      const configId = loaded.config.id;
+      const active = (rows: UserCategory[]) =>
+        rows.filter((c) => c.isActive && c.spreadsheetId === configId);
+      const fingerprint = (rows: UserCategory[]) =>
+        JSON.stringify(
+          rows
+            .map((c) => [c.id, c.spreadsheetId, c.rawValue, c.normalizedValue])
+            .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+        );
+      const categories = active(await this.deps.categories.findActiveBySpreadsheetId(configId));
+      const baseline = fingerprint(categories);
       // Defend the output boundary even when a repository returns an unexpected row.
-      const labels = categories
-        .filter((c) => c.isActive && c.spreadsheetId === config.id)
-        .map((c) => c.rawValue);
-      const current = await this.deps.configs.findByUserId(input.userId);
-      if (
-        !current ||
-        current.id !== config.id ||
-        current.userId !== input.userId ||
-        !current.isActive
-      )
+      const labels = categories.map((c) => c.rawValue);
+      if (labels.some((label) => typeof label !== 'string' || !label.trim()))
         return { code: 'unavailable' };
+      const current = active(await this.deps.categories.findActiveBySpreadsheetId(configId));
+      if (fingerprint(current) !== baseline || !(await context.validate(input, loaded.fingerprint)))
+        return { code: 'stale_context' };
       return labels.length ? { code: 'available', labels } : { code: 'empty' };
     } catch {
       this.deps.logger.error({

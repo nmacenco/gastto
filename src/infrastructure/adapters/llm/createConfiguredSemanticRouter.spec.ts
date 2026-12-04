@@ -39,6 +39,46 @@ function input() {
 }
 
 describe('configured semantic provider transport', () => {
+  it.each(providers)(
+    'validates parameterless destination queries on %s without provider-supplied names',
+    async (provider) => {
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        new Response(JSON.stringify(response(provider, { action: 'get_current_destination' })), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const router = createConfiguredSemanticRouter(
+        { provider, model: DEFAULT_LLM_MODELS[provider], apiKey: 'test-key' },
+        limits,
+      );
+      const query = {
+        ...input(),
+        state: 'IDLE' as const,
+        rawMessage: '¿Qué hoja estoy usando?',
+        allowedActions: ['get_current_destination' as const],
+      };
+      expect(await router.decide(query)).toMatchObject({
+        status: 'proposed',
+        decision: { action: 'get_current_destination' },
+      });
+      fetch.mockResolvedValue(
+        new Response(
+          JSON.stringify(
+            response(provider, { action: 'get_current_destination', fileName: 'Invented' }),
+          ),
+          {
+            headers: { 'content-type': 'application/json' },
+          },
+        ),
+      );
+      expect(await router.decide(query)).toMatchObject({
+        status: 'failed',
+        code: 'INVALID_OUTPUT',
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    },
+  );
   it.each(['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile'])(
     'bounds reasoning only for supported Groq GPT-OSS models (%s)',
     async (model) => {
@@ -119,7 +159,7 @@ describe('configured semantic provider transport', () => {
       ).toMatchObject({
         status: 'proposed',
         decision,
-        metadata: { provider, promptVersion: 'semantic-router-v8' },
+        metadata: { provider, promptVersion: 'semantic-router-v9' },
       });
       expect(JSON.stringify(fetch.mock.calls[0]![1]!.body)).toContain('change_sheet');
       fetch.mockResolvedValue(

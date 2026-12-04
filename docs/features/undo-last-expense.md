@@ -70,3 +70,7 @@ Undo confirmation separates the record identity/time, the `sí` instruction, and
 ## Informational messages after a save
 
 An accepted [contextual-help](./contextual-help.md) question counts as the next inbound non-undo message. The worker consumes the one-message immediate-undo marker before the help snapshot in both idle and a queued expense review. A guarded self-transition removes only that field and increments the conversation row revision; review data, confirmation binding, expiry and pending queue are preserved. A later `deshacer` cannot delete the previous saved expense through the consumed grant. During another review, its normal active-flow restrictions still apply.
+
+## Current-data queries (2026-12-04)
+
+[Current data queries](./current-data-queries.md), like help, consume existing one-message immediate-undo eligibility through the guarded housekeeping step before snapshot capture. Only that grant is removed; an active review binding, deadline and queue remain unchanged. Reading data never authorizes deletion.

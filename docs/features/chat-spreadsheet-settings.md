@@ -66,3 +66,7 @@ The expiry notice separates its outcome from the `configuración` command. No ca
 ## Reconnecting without access approval
 
 For an already selected Google file/sheet with missing or revoked stored credentials and access approval disabled, contextual help points to `configuración` then `2. Volver a autorizar Google`, when that handler is wired. `empezar` is reserved for incomplete initial configuration. Help itself neither opens settings nor starts OAuth.
+
+## Current-data queries (2026-12-04)
+
+A question such as `¿Qué hoja estoy usando?` now uses [current data queries](./current-data-queries.md) to report the active committed local destination. It does not expose a candidate, enter settings or verify provider access. `¿Cómo cambio de hoja?` remains procedural help; changing the destination still requires the existing settings flow.

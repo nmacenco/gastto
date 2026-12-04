@@ -1,6 +1,6 @@
 # Features
 
-- [`review-action-controls.md`](./review-action-controls.md): Normal Telegram review with request-only semantic controls, callback authorization, truthful delivery, live lock checks and exact `/revisar` / `/cancelar` recovery; zero/high migration remains pending.
+- [`review-action-controls.md`](./review-action-controls.md): Normal Telegram review with request-only semantic controls, callback authorization, preservation of current controls after obsolete clicks, truthful delivery, live lock checks and exact `/revisar` / `/cancelar` recovery; zero/high migration remains pending.
 
 Canonical documentation for product features. **No `docs/features/<feature>.md` = the feature does not exist.**
 
@@ -67,3 +67,5 @@ The [formatting convention](./conversational-message-formatting.md) now document
 ## Receipt date validation (2026-11-25)
 
 [Expense review](./expense-summary-review.md) documents explicit calendar parsing, validated receipt times, and owned initial-date-failure recovery with resend guidance. [Correction](./expense-correction.md) preserves the pending review on invalid dates; [clarification](./clarification-request.md) validates dates before replacing its retained context. [Conversation state management](./conversation-state-management.md) covers revision/expiry/lease guards and suppression of stale recovery notices. The PostgreSQL/Redis acceptance record is linked from the review feature.
+
+- [Current data queries](./current-data-queries.md): read-only active catalog and configured-destination questions with stage-appropriate continuation.

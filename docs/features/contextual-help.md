@@ -2,7 +2,7 @@
 
 ## Normal review continuation (2026-12-02)
 
-In migrated normal Telegram review, confirming/cancelling means using the current buttons or the exact formal discard escape, as documented in [review controls](./review-action-controls.md). Help and category responses do not re-present those controls or restore written consent; their draft/binding/deadline and one-message undo invariants remain unchanged. Current protocol versions are contract v5, policy v6, runtime prompt v8 and isolated evaluator prompt v7. Earlier version-specific observations below remain historical.
+In migrated normal Telegram review, confirming/cancelling means using the current buttons or the exact formal discard escape, as documented in [review controls](./review-action-controls.md). Help and category responses do not re-present those controls or restore written consent; their draft/binding/deadline and one-message undo invariants remain unchanged. Current protocol versions are contract v6, policy v7, runtime prompt v9 and isolated evaluator prompt v8. Earlier version-specific observations below remain historical.
 
 
 ## Purpose
@@ -60,3 +60,7 @@ No state, queue DTO or persisted help/deferred-intent payload is added. Existing
 - Complete preceding category-query chat acceptance and the manual scripts in the [implementation plan](../../ai/plans/2026_11_29-contextual_help/2026_11_29-contextual_help-plan.md). Do not infer live outcomes from fixtures.
 - Approve and meet numeric release budgets, collect shadow evidence and validate the deployed provider/model before cohort promotion. Implementation does not enable a rollout.
 - Other topics/states, data queries and natural settings entry remain later [master-plan](../../ai/plans/2026_11_28-contextual_conversation_master/2026_11_28-contextual_conversation_master-plan.md) work.
+
+## Current-data distinction (2026-12-04)
+
+[Current data queries](./current-data-queries.md) use the same early informational observation but separate operations: category catalog and configured destination queries read authenticated local values without credential-object access. Procedural help still uses reviewed content and stored readiness. Neither opens settings. Mixed queries/help/actions clarify before OAuth without executing either request; non-query effect proposals retain ordinary admission.

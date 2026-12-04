@@ -24,7 +24,10 @@ import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import type { RegisterExpenseUseCase } from '../../application/use-cases/expense/RegisterExpense';
 import { RecoveredExpenseExtractionError } from '../../application/use-cases/expense/RecoverExpenseExtraction';
-import { expenseCategoriesCopy } from '../../application/copies/expense-categories.copies';
+import { currentDataQueryCopy } from '../../application/copies/current-data-queries.copies';
+import type { ListExpenseCategories } from '../../application/use-cases/expense/ListExpenseCategories';
+import type { GetCurrentSpreadsheetDestination } from '../../application/use-cases/conversation/GetCurrentSpreadsheetDestination';
+import { isCurrentDataQueryScope } from '../../application/services/current-data-query';
 import type { DispatchExpenseSemanticAction } from '../../application/use-cases/expense/DispatchExpenseSemanticAction';
 import type { DispatchControlSemanticAction } from '../../application/use-cases/expense/DispatchControlSemanticAction';
 import type { PresentUndoConfirmation } from '../../application/use-cases/expense/PresentUndoConfirmation';
@@ -165,6 +168,8 @@ const USER_LOCK_TTL_MS = 180_000;
 const USER_LOCK_RENEW_MS = 30_000;
 
 export interface MessageWorkerDeps {
+  getCurrentSpreadsheetDestination?: Pick<GetCurrentSpreadsheetDestination, 'execute'> | undefined;
+  listExpenseCategories?: Pick<ListExpenseCategories, 'execute'> | undefined;
   requestExpenseReviewControls?: Pick<RequestExpenseReviewControls, 'execute'> | undefined;
   getContextualHelp?: Pick<GetContextualHelp, 'execute'> | undefined;
   restoreGuard?: { assertCurrent(): Promise<void> };
@@ -329,10 +334,13 @@ export async function processMessageJob(
       const currentState = conversationState?.currentState ?? 'IDLE';
       const migratedReview = isExplicitReviewScope(conversationState, channel);
       let earlySemanticObserved = false;
-      const observeHelpBeforeOAuth = async (): Promise<boolean> => {
+      const observeInformationBeforeOAuth = async (): Promise<boolean> => {
         if (
           earlySemanticObserved ||
-          (!opts.getContextualHelp && !migratedReview) ||
+          (!opts.getContextualHelp &&
+            !opts.listExpenseCategories &&
+            !opts.getCurrentSpreadsheetDestination &&
+            !migratedReview) ||
           !conversationState ||
           !['IDLE', 'EXPENSE_REVIEW'].includes(currentState) ||
           data.callbackData !== undefined ||
@@ -372,6 +380,86 @@ export async function processMessageJob(
               channel,
             });
             await opts.transitionState.assertExecutionIsCurrent(userId);
+            if (
+              earlySemanticTurn.status === 'clarification' &&
+              isCurrentDataQueryScope(conversationState, channel) &&
+              (opts.listExpenseCategories || opts.getCurrentSpreadsheetDestination)
+            ) {
+              await messaging.sendMessage(
+                externalId,
+                currentState === 'IDLE' && earlySemanticTurn.reason === 'router_failure'
+                  ? 'No pude interpretar la consulta. Podés volver a preguntar.'
+                  : await currentSemanticGuidance(opts, userId, channel, earlySemanticTurn.reason),
+              );
+              return true;
+            }
+            if (earlySemanticTurn.status === 'query_action') {
+              const turn = earlySemanticTurn;
+              const operation =
+                turn.decision.action === 'list_expense_categories'
+                  ? opts.listExpenseCategories
+                  : opts.getCurrentSpreadsheetDestination;
+              const result = operation
+                ? await operation.execute({
+                    userId,
+                    externalId,
+                    channel,
+                    expected: turn.expected,
+                  })
+                : { code: 'unavailable' as const };
+              try {
+                await opts.transitionState.assertExecutionIsCurrent(userId);
+              } catch (error) {
+                opts.observeSemanticRouting.recordQueryDispatch?.(
+                  turn,
+                  { code: 'lease_lost' },
+                  'failure',
+                  Boolean(operation),
+                );
+                throw error;
+              }
+              if (!leaseValid) {
+                opts.observeSemanticRouting.recordQueryDispatch?.(
+                  turn,
+                  { code: 'lease_lost' },
+                  'failure',
+                  Boolean(operation),
+                );
+                return true;
+              }
+              try {
+                const delivery = await messaging.sendMessage(
+                  externalId,
+                  result.code === 'stale_context' || result.code === 'invalid_state_context'
+                    ? await currentSemanticGuidance(opts, userId, channel, 'stale_context')
+                    : currentDataQueryCopy(
+                        result,
+                        opts.transitionState.currentState(userId),
+                        Boolean(opts.getContextualHelp),
+                      ),
+                );
+                opts.observeSemanticRouting.recordQueryDispatch?.(
+                  turn,
+                  result,
+                  delivery.status,
+                  Boolean(operation),
+                );
+              } catch {
+                opts.observeSemanticRouting.recordQueryDispatch?.(
+                  turn,
+                  result,
+                  'failure',
+                  Boolean(operation),
+                );
+                opts.logger.error({
+                  msg: 'Current data query delivery failed',
+                  endpoint: 'processMessageJob',
+                  code: 'CURRENT_DATA_QUERY_DELIVERY_FAILED',
+                  userId,
+                });
+              }
+              return true;
+            }
             if (earlySemanticTurn.status !== 'help_action') return false;
             if (!opts.getContextualHelp) return false;
             const turn = earlySemanticTurn;
@@ -635,7 +723,7 @@ export async function processMessageJob(
           });
           return;
         }
-        if (await observeHelpBeforeOAuth()) return;
+        if (await observeInformationBeforeOAuth()) return;
         try {
           await opts.oauthAdmission.getValidAccessToken({ userId, provider: 'google' });
         } catch (error) {
@@ -706,7 +794,7 @@ export async function processMessageJob(
       }
       await opts.transitionState.assertExecutionIsCurrent(userId);
       if (await handleReviewRecovery()) return;
-      if (await observeHelpBeforeOAuth()) return;
+      if (await observeInformationBeforeOAuth()) return;
       const idleConfig =
         currentState === 'IDLE'
           ? await opts.spreadsheetConfigRepository.findByUserId(userId)
@@ -851,12 +939,7 @@ export async function processMessageJob(
             ) {
               await messaging.sendMessage(externalId, expenseCopies.clarificationInterrupted());
             }
-            if (outcome.status === 'categories_result') {
-              await messaging.sendMessage(
-                externalId,
-                expenseCategoriesCopy(outcome.result, migratedReview),
-              );
-            } else if (outcome.status === 'authorization_required') {
+            if (outcome.status === 'authorization_required') {
               await messaging.sendMessage(externalId, expenseCopies.saveAuthorizationFailure());
             } else if (outcome.status === 'missing_data') {
               await messaging.sendMessage(
@@ -3148,6 +3231,8 @@ async function renderExpenseReviewReplyOutcome(
       await messaging.sendMessage(externalId, expenseCopies.staleReview());
       const state = opts.transitionState.currentState(userId);
       const payload = tryNormalizeExpenseReviewPayload(state?.statePayload);
+      // Rejecting an old control must preserve the successfully presented current controls.
+      if (isExplicitReviewScope(state, channel) && payload?.reviewBinding?.presentedAt) return;
       if (state?.currentState === 'EXPENSE_REVIEW' && payload !== null) {
         await presentExpenseSummary(userId, payload, messaging, externalId, opts, true);
       }

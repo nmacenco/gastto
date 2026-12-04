@@ -255,3 +255,7 @@ The active boundary is `semantic-contract-v4` / `semantic-policy-v5`, runtime pr
 
 
 The v9 follow-up appends two user-reported development regressions (`El importe era 12 euros`, `Taxi 20 euros TC`) and records `author-reviewed-with-observed-development-regressions` provenance. Diagnosis and prompt adjustment already observed candidate predictions for those messages; they are not held-out accuracy evidence. Existing held-out cases and historical reports remain unchanged. Small synthetic real-Groq proposal probes are recorded in the implementation plan; they are neither a scored benchmark nor a completed chat/save validation.
+
+## Current-data queries (2026-12-04)
+
+Current-data query scope uses contract v6, policy v7, runtime prompt v9 and isolated evaluator prompt v8. Corpus/labels v11 adds 28 development cases covering idle/review queries, zero/high context, mixed/negated requests and forbidden receiving scopes. All 339 earlier cases preserve inputs/decisions/splits/families apart from datasetVersion; 308 development and 59 held-out cases are now present. Manifest digests identify the actual corpus/response bytes. Replay remains authored protocol evidence; independent review, real provider/chat acceptance and promotion budgets remain pending.

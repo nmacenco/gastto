@@ -1,3 +1,4 @@
+import { isCurrentDataQueryScope } from '../current-data-query';
 import { isExplicitReviewScope } from '../expense-review-controls';
 // LAYER: Application. Allowlisted projection of persisted state into untrusted model input.
 import {
@@ -81,8 +82,11 @@ export class ProjectSemanticRouterInput {
     if (!context) return { status: 'unsupported', code: 'INVALID_STATE_CONTEXT' };
 
     const scope = isExplicitReviewScope(conversationState, input.channel);
-    const scopedActions = allowedActions.filter((action) =>
-      scope ? action !== 'cancel_current_flow' : action !== 'request_review_controls',
+    const scopedActions = allowedActions.filter(
+      (action) =>
+        (scope ? action !== 'cancel_current_flow' : action !== 'request_review_controls') &&
+        ((action !== 'list_expense_categories' && action !== 'get_current_destination') ||
+          isCurrentDataQueryScope(conversationState, input.channel ?? 'telegram')),
     );
     const projected: SemanticRouterInput = {
       rawMessage: input.rawMessage,

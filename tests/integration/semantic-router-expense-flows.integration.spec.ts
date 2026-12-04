@@ -4,6 +4,8 @@ import { UndoLastExpenseUseCase } from '../../src/application/use-cases/expense/
 import { StartSettingsReauthorization } from '../../src/application/use-cases/spreadsheet/StartSettingsReauthorization';
 import { SpreadsheetError } from '../../src/domain/errors/SpreadsheetError';
 import { GetContextualHelp } from '../../src/application/use-cases/conversation/GetContextualHelp';
+import { GetCurrentSpreadsheetDestination } from '../../src/application/use-cases/conversation/GetCurrentSpreadsheetDestination';
+import { eq } from 'drizzle-orm';
 import { GetSpreadsheetSettings } from '../../src/application/use-cases/spreadsheet/GetSpreadsheetSettings';
 import { DrizzleOAuthTokenRepository } from '../../src/infrastructure/db/repositories/DrizzleOAuthTokenRepository';
 import { DrizzleUserCategoryRepository } from '../../src/infrastructure/db/repositories/DrizzleUserCategoryRepository';
@@ -105,8 +107,8 @@ const REPORTED_RECEIPT =
 const ROUTER_METADATA = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v7',
-  contractVersion: 'semantic-contract-v5' as const,
+  promptVersion: 'semantic-openai-v8',
+  contractVersion: 'semantic-contract-v6' as const,
   latencyMs: 11,
   inputTokens: 18,
   outputTokens: 4,
@@ -156,6 +158,230 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
   beforeEach(async () => {
     await redis.flushdb();
     await sql.unsafe('truncate table users cascade');
+  });
+
+  it('answers category queries from idle before OAuth without starting an expense', async () => {
+    const h = await buildHarness();
+    h.deps.accessRequests = {
+      findApproved: vi.fn().mockResolvedValue({ id: 'approved' }),
+    } as never;
+    h.deps.requestAccess = { execute: vi.fn() } as never;
+    const getValidAccessToken = vi.fn().mockRejectedValue(new Error('must not refresh'));
+    h.deps.oauthAdmission = { getValidAccessToken } as never;
+    const before = await h.stateRepo.findByUserId(h.userId);
+    const config = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+    for (const [index, text] of ['¿Qué categorías tengo?', 'Mostrame mis categorías'].entries()) {
+      await deliverWebhookAndProcess(h, text, 97110 + index);
+      expect(h.messages.at(-1)).toContain('No tenés categorías activas');
+      expect(h.messages.at(-1)).not.toContain('cancelar');
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    }
+    expect(await h.deps.spreadsheetConfigRepository.findByUserId(h.userId)).toEqual(config);
+    expect(getValidAccessToken).not.toHaveBeenCalled();
+    expect(h.extractExpense).not.toHaveBeenCalled();
+    expect(h.appendRow).not.toHaveBeenCalled();
+    expect(h.deleteRow).not.toHaveBeenCalled();
+    expect(h.observations.filter((o) => o.toolDispatched)).toHaveLength(2);
+  });
+
+  it('keeps idle unchanged when a category reply cannot be delivered', async () => {
+    const h = await buildHarness();
+    const before = await h.stateRepo.findByUserId(h.userId);
+    vi.spyOn(h.deps.messagingAdapters.telegram, 'sendMessage').mockResolvedValue({
+      status: 'failure',
+      errorCode: 'test_delivery',
+    });
+    await deliverWebhookAndProcess(h, '¿Qué categorías tengo?', 97120);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(h.observations.at(-1)).toMatchObject({
+      toolDispatched: true,
+      toolResultCode: 'empty',
+      deliveryOutcome: 'failure',
+    });
+    expect(h.extractExpense).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    'answers both destination paraphrases from idle/review without OAuth (review=%s)',
+    async (reviewing) => {
+      const h = await buildHarness();
+      if (reviewing) {
+        await deliverWebhookAndProcess(h, 'Restaurante 10 EUR', 97200);
+        await h.queueRepo.enqueue(h.userId, 'Farmacia 8 EUR', 'telegram');
+      }
+      const config = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+      const before = await h.stateRepo.findByUserId(h.userId);
+      const queue = await h.queueRepo.findByUserId(h.userId);
+      for (const [index, text] of [
+        '¿Qué hoja estoy usando?',
+        '¿A qué planilla van mis gastos?',
+      ].entries()) {
+        await deliverWebhookAndProcess(h, text, 97201 + index);
+        expect(h.messages.at(-1)).toContain(
+          `archivo «${config!.fileName}», hoja «${config!.sheetName}»`,
+        );
+        expect(h.messages.at(-1)).toContain('no verifica el acceso');
+        expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+        expect(await h.queueRepo.findByUserId(h.userId)).toEqual(queue);
+      }
+      expect(await h.deps.spreadsheetConfigRepository.findByUserId(h.userId)).toEqual(config);
+      expect(h.observations.filter((o) => o.proposedAction === 'get_current_destination')).toEqual([
+        expect.objectContaining({ toolDispatched: true, toolResultCode: 'available' }),
+        expect.objectContaining({ toolDispatched: true, toolResultCode: 'available' }),
+      ]);
+      expect(JSON.stringify(h.observations)).not.toContain(config!.fileName);
+      expect(h.appendRow).not.toHaveBeenCalled();
+      if (reviewing) {
+        await deliverWebhookAndProcess(h, 'El importe era 12 euros', 97210);
+        const old = before!.statePayload!.reviewBinding as ExpenseReviewBinding;
+        await processMessageJob(callbackJob(h, old, 'destination-old', futureTimestamp()), h.deps);
+        expect(h.appendRow).not.toHaveBeenCalled();
+        const current = h.summaries.at(-1)!.binding;
+        h.routerDecide.mockRejectedValue(new Error('router unavailable'));
+        const calls = h.routerDecide.mock.calls.length;
+        const confirm = callbackJob(h, current, 'destination-save', futureTimestamp());
+        await processMessageJob(confirm, h.deps);
+        await processMessageJob(confirm, h.deps);
+        expect(h.routerDecide).toHaveBeenCalledTimes(calls);
+        expect(h.appendRow).toHaveBeenCalledOnce();
+        expect(await h.expenseRepo.findLatestByUserId(h.userId)).toMatchObject({ monto: 12 });
+      } else expect(h.extractExpense).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['zero', 'high'] as const)(
+    'preserves the pending %s stage across both read-only queries',
+    async (stage) => {
+      const h = await buildHarness();
+      await deliverWebhookAndProcess(h, 'Restaurante 10 EUR', 97300);
+      const review = (await h.stateRepo.findByUserId(h.userId))!;
+      await h.stateRepo.transition({
+        userId: h.userId,
+        expected: {
+          revision: review.revision,
+          currentState: 'EXPENSE_REVIEW',
+          expiry: 'unexpired',
+        },
+        nextState: 'EXPENSE_REVIEW',
+        expiresAt: review.expiresAt,
+        payload: {
+          ...review.statePayload,
+          ...(stage === 'zero'
+            ? {
+                awaitingZeroConfirmation: true,
+                extracted: { ...(review.statePayload!.extracted as object), monto: 0 },
+              }
+            : { pendingHighAmountConfirmation: true }),
+        },
+      });
+      const before = await h.stateRepo.findByUserId(h.userId);
+      for (const [index, text] of ['¿Qué categorías tengo?', '¿Qué hoja estoy usando?'].entries()) {
+        await deliverWebhookAndProcess(h, text, 97301 + index);
+        expect(h.messages.at(-1)).toContain(stage === 'zero' ? 'importe cero' : 'importe alto');
+        expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+      }
+      expect(h.summaries).toHaveLength(1);
+      expect(h.appendRow).not.toHaveBeenCalled();
+    },
+  );
+
+  it('distinguishes missing configuration from a read failure without starting setup', async () => {
+    const h = await buildHarness();
+    const before = await h.stateRepo.findByUserId(h.userId);
+    await db
+      .update(schema.spreadsheetConfigs)
+      .set({ isActive: false })
+      .where(eq(schema.spreadsheetConfigs.userId, h.userId));
+    await deliverWebhookAndProcess(h, '¿Qué hoja estoy usando?', 97400);
+    expect(h.messages.at(-1)).toContain('Todavía no tenés una hoja');
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    vi.spyOn(h.deps.spreadsheetConfigRepository, 'findByUserId').mockRejectedValue(
+      new Error('read unavailable'),
+    );
+    await deliverWebhookAndProcess(h, '¿Qué hoja estoy usando?', 97401);
+    expect(h.messages.at(-1)).toContain('No pude consultar tus datos');
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(h.extractExpense).not.toHaveBeenCalled();
+  });
+
+  it('clarifies combined queries and mixed financial requests without either dispatch', async () => {
+    const h = await buildHarness();
+    await deliverWebhookAndProcess(h, 'Restaurante 10 EUR', 97500);
+    const before = await h.stateRepo.findByUserId(h.userId);
+    for (const [index, text] of [
+      '¿Qué categorías tengo y qué hoja uso?',
+      'Sí, guardalo y decime qué hoja uso',
+      'No quiero cancelar',
+    ].entries())
+      await deliverWebhookAndProcess(h, text, 97501 + index);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(h.observations.some((o) => o.toolDispatched)).toBe(false);
+    expect(h.appendRow).not.toHaveBeenCalled();
+    expect(h.deleteRow).not.toHaveBeenCalled();
+  });
+
+  it('preserves idle on router failure without consulting OAuth or starting setup', async () => {
+    const h = await buildHarness();
+    h.deps.accessRequests = {
+      findApproved: vi.fn().mockResolvedValue({ id: 'approved' }),
+    } as never;
+    h.deps.requestAccess = { execute: vi.fn() } as never;
+    const getValidAccessToken = vi.fn().mockRejectedValue(new Error('must not refresh'));
+    h.deps.oauthAdmission = { getValidAccessToken } as never;
+    h.routerDecide.mockRejectedValue(new Error('router unavailable'));
+    const before = await h.stateRepo.findByUserId(h.userId);
+    await deliverWebhookAndProcess(h, '¿Qué hoja estoy usando?', 97520);
+    expect(h.messages.at(-1)).toContain('Podés volver a preguntar');
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(getValidAccessToken).not.toHaveBeenCalled();
+    expect(h.extractExpense).not.toHaveBeenCalled();
+    expect(h.observations.at(-1)).toMatchObject({ policyOutcome: 'router_failure' });
+  });
+
+  it('does not deliver personal data after losing actual Redis ownership during a read', async () => {
+    const h = await buildHarness();
+    const before = await h.stateRepo.findByUserId(h.userId);
+    const configs = h.deps.spreadsheetConfigRepository;
+    const find = configs.findByUserId.bind(configs);
+    vi.spyOn(configs, 'findByUserId').mockImplementationOnce(async (userId) => {
+      const config = await find(userId);
+      await redis.set('process-message:lock:' + h.userId, 'query-successor', 'PX', 60000);
+      return config;
+    });
+    await deliverWebhookAndProcess(h, '¿Qué hoja estoy usando?', 97530);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(h.messages.join('\n')).not.toContain('Tu destino configurado');
+    expect(await redis.get('process-message:lock:' + h.userId)).toBe('query-successor');
+    expect(h.observations.at(-1)).toMatchObject({
+      toolDispatched: true,
+      toolResultCode: 'lease_lost',
+      deliveryOutcome: 'failure',
+    });
+    expect(h.appendRow).not.toHaveBeenCalled();
+    expect(h.extractExpense).not.toHaveBeenCalled();
+  });
+
+  it('rejects a same-ID destination edit observed during lookup', async () => {
+    const h = await buildHarness();
+    const before = await h.stateRepo.findByUserId(h.userId);
+    const configs = h.deps.spreadsheetConfigRepository;
+    const find = configs.findByUserId.bind(configs);
+    vi.spyOn(configs, 'findByUserId').mockImplementationOnce(async (userId) => {
+      const config = await find(userId);
+      await db
+        .update(schema.spreadsheetConfigs)
+        .set({ sheetName: 'Replaced sheet' })
+        .where(eq(schema.spreadsheetConfigs.userId, userId));
+      return config;
+    });
+    await deliverWebhookAndProcess(h, '¿Qué hoja estoy usando?', 97540);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(h.messages.join('\n')).not.toContain('Tu destino configurado');
+    expect(h.observations.at(-1)).toMatchObject({
+      toolDispatched: true,
+      toolResultCode: 'stale_context',
+    });
+    expect(h.appendRow).not.toHaveBeenCalled();
   });
 
   afterAll(async () => {
@@ -289,6 +515,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       metadata: ROUTER_METADATA,
     }));
     const observeSemanticRouting = new ObserveSemanticRouting({
+      queryActionAvailable: true,
       policy,
       projector: new ProjectSemanticRouterInput(),
       router: { decide: routerDecide } satisfies SemanticRouterPort,
@@ -296,12 +523,6 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       telemetry: { record: (observation) => observations.push(observation) },
     });
     const dispatchExpenseSemanticAction = new DispatchExpenseSemanticAction({
-      listCategories: new ListExpenseCategories({
-        users: userRepo,
-        configs: spreadsheetConfigRepo,
-        categories: new DrizzleUserCategoryRepository(db),
-        logger: { error: errors },
-      }),
       snapshotValidator,
       transitionState,
       registerExpense,
@@ -363,6 +584,19 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         snapshotValidator,
         generateSummary: generateExpenseSummary,
         presenter: (id) => presenterFactory(messaging, id),
+      }),
+      listExpenseCategories: new ListExpenseCategories({
+        users: userRepo,
+        configs: spreadsheetConfigRepo,
+        categories: categoryRepo,
+        snapshotValidator,
+        logger: { error: errors },
+      }),
+      getCurrentSpreadsheetDestination: new GetCurrentSpreadsheetDestination({
+        users: userRepo,
+        configs: spreadsheetConfigRepo,
+        snapshotValidator,
+        logger: { error: errors },
       }),
       getContextualHelp: new GetContextualHelp({
         users: userRepo,
@@ -685,9 +919,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         policyOutcome: 'allowed_enabled',
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v7',
-        contractVersion: 'semantic-contract-v5',
-        policyVersion: 'semantic-policy-v6',
+        promptVersion: 'semantic-openai-v8',
+        contractVersion: 'semantic-contract-v6',
+        policyVersion: 'semantic-policy-v7',
         latencyMs: 11,
       }),
       expect.objectContaining({ state: 'EXPENSE_REVIEW', policyOutcome: 'deterministic_bypass' }),
@@ -930,6 +1164,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     h.deps.userProcessingLock = {
       acquire: (...args) => realLock.acquire(...args),
       renew,
+      isOwned: (...args) => realLock.isOwned(...args),
       release: (...args) => realLock.release(...args),
     };
     let enter!: () => void;
@@ -957,14 +1192,23 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const processing = processMessageJob(job(h, 'Farmacia 8 EUR', 'lease-lost-oauth'), h.deps);
     try {
-      await entered;
+      await Promise.race([
+        entered,
+        processing.then(() => {
+          throw new Error('Message processing ended before entering OAuth admission');
+        }),
+      ]);
       await vi.advanceTimersByTimeAsync(30_001);
       expect(renew).toHaveBeenCalled();
       finish();
       await processing;
     } finally {
       finish();
-      vi.useRealTimers();
+      try {
+        await processing;
+      } finally {
+        vi.useRealTimers();
+      }
     }
     expect(contextValidity).toEqual([true, false]);
     expect(h.errors).toHaveBeenCalledWith(expect.objectContaining({ code: 'LOCK_RENEW_LOST' }));
@@ -1368,6 +1612,11 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     const h = await buildHarness();
     await deliverWebhookAndProcess(h, 'Restaurante 10 EUR', 94001);
     const before = (await h.stateRepo.findByUserId(h.userId))!;
+    expect(before.currentState).toBe('EXPENSE_REVIEW');
+    expect(before.statePayload).toMatchObject({
+      extracted: { monto: 10 },
+      reviewBinding: { presentedAt: expect.any(String) },
+    });
     for (const [index, text] of ['sí', 'guardalo', 'cancelar'].entries())
       await deliverWebhookAndProcess(h, text, 94002 + index);
     expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
@@ -1377,6 +1626,8 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     expect(current.expiresAt).toEqual(before.expiresAt);
     const stale = before.statePayload!.reviewBinding as ExpenseReviewBinding;
     const fresh = current.statePayload!.reviewBinding as ExpenseReviewBinding;
+    expect(fresh.operationId).toBe(stale.operationId);
+    expect(fresh.revision).toBe(stale.revision + 1);
     const oldJobs = await deliverWebhook(
       h,
       '',
@@ -1385,6 +1636,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     );
     await processMessageJob({ data: oldJobs[0] } as Job<ProcessMessageJobData>, h.deps);
     expect(h.appendRow).not.toHaveBeenCalled();
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(current);
     h.routerDecide.mockRejectedValue(new Error('provider unavailable'));
     const calls = h.routerDecide.mock.calls.length;
     const jobs = await deliverWebhook(
@@ -1613,6 +1865,17 @@ function extractedFor(rawMessage: string) {
 
 function semanticDecision(state: string, rawMessage: string) {
   if (
+    ['IDLE', 'EXPENSE_REVIEW'].includes(state) &&
+    ['¿Qué hoja estoy usando?', '¿A qué planilla van mis gastos?'].includes(rawMessage)
+  )
+    return { action: 'get_current_destination' as const };
+  if (
+    rawMessage === '¿Qué categorías tengo y qué hoja uso?' ||
+    rawMessage === 'Sí, guardalo y decime qué hoja uso' ||
+    rawMessage === 'No quiero cancelar'
+  )
+    return { action: 'request_clarification' as const, reason: 'mixed_intents' as const };
+  if (
     state === 'EXPENSE_REVIEW' &&
     ['sí', 'si', 'guardalo', 'cancelar', 'mostrame los botones'].includes(rawMessage)
   )
@@ -1640,7 +1903,7 @@ function semanticDecision(state: string, rawMessage: string) {
         : ('settings_overview' as const),
     };
   }
-  if (state === 'EXPENSE_REVIEW' && rawMessage.includes('categorías')) {
+  if (['IDLE', 'EXPENSE_REVIEW'].includes(state) && rawMessage.includes('categorías')) {
     return rawMessage.includes('cambia')
       ? { action: 'request_clarification' as const, reason: 'mixed_intents' as const }
       : { action: 'list_expense_categories' as const };

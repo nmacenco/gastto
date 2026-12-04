@@ -146,7 +146,7 @@ describe('semantic trust boundaries', () => {
   });
 });
 
-it('accepts only a parameterless category tool and restricts it to review', () => {
+it('accepts only a parameterless category tool and restricts it to idle and review', () => {
   expect(ConversationDecisionSchema.parse({ action: 'list_expense_categories' })).toEqual({
     action: 'list_expense_categories',
   });
@@ -160,7 +160,24 @@ it('accepts only a parameterless category tool and restricts it to review', () =
   }
   for (const state of FSM_STATES) {
     expect(STATE_ACTION_POLICY[state].default?.includes('list_expense_categories') ?? false).toBe(
-      state === 'EXPENSE_REVIEW',
+      state === 'EXPENSE_REVIEW' || state === 'IDLE',
     );
   }
+});
+
+it('keeps the destination proposal parameterless and limited to idle/review', () => {
+  expect(ConversationDecisionSchema.parse({ action: 'get_current_destination' })).toEqual({
+    action: 'get_current_destination',
+  });
+  for (const field of ['userId', 'fileId', 'sheetName', 'arguments', 'query'])
+    expect(
+      ConversationDecisionSchema.safeParse({
+        action: 'get_current_destination',
+        [field]: 'injected',
+      }).success,
+    ).toBe(false);
+  for (const state of FSM_STATES)
+    expect(STATE_ACTION_POLICY[state].default?.includes('get_current_destination') ?? false).toBe(
+      state === 'IDLE' || state === 'EXPENSE_REVIEW',
+    );
 });

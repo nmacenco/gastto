@@ -7,7 +7,6 @@ export type ExpenseSemanticDecision = Extract<
   | { action: 'register_expense' }
   | { action: 'provide_missing_expense_data' }
   | { action: 'correct_expense' }
-  | { action: 'list_expense_categories' }
   | { action: 'request_clarification' }
   | { action: 'out_of_scope' }
 >;
@@ -31,13 +30,7 @@ export const EXPENSE_SEMANTIC_CAPABILITY_MATRIX: Readonly<
     'request_clarification',
     'out_of_scope',
   ],
-  EXPENSE_REVIEW: [
-    'correct_expense',
-    'list_expense_categories',
-    'register_expense',
-    'request_clarification',
-    'out_of_scope',
-  ],
+  EXPENSE_REVIEW: ['correct_expense', 'register_expense', 'request_clarification', 'out_of_scope'],
   EXPENSE_CORRECTING: [],
   EXPENSE_SAVING: [],
   EXPENSE_SAVING_RETRY: [],
@@ -56,9 +49,7 @@ export function isExpenseSemanticDecision(
 ): decision is ExpenseSemanticDecision {
   return (
     EXPENSE_SEMANTIC_CAPABILITY_MATRIX.IDLE.includes(decision.action as ExpenseSemanticAction) ||
-    ['provide_missing_expense_data', 'correct_expense', 'list_expense_categories'].includes(
-      decision.action,
-    )
+    ['provide_missing_expense_data', 'correct_expense'].includes(decision.action)
   );
 }
 
