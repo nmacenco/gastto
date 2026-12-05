@@ -16,6 +16,7 @@ import type { TransitionConversationState } from '../conversation/TransitionConv
 import type { CorrectExpenseOutcome } from './CorrectExpenseUseCase';
 import {
   parseExpenseCategoryChoice,
+  hasCurrentExpenseChoiceParent,
   type ExpenseCategoryChoiceState,
 } from './ExpenseCategoryChoiceState';
 
@@ -122,16 +123,13 @@ export class ResolveExpenseCategoryChoice {
     const receivedAt = Date.parse(input.receivedAt);
     if (!Number.isFinite(receivedAt) || receivedAt < observed.updatedAt.getTime())
       return { status: 'stale' };
-    if (choice.kind === 'category' && choice.stage === 'choose' && input.channel !== 'whatsapp')
-      return { status: 'invalid' };
+    if (choice.stage === 'choose' && input.channel !== 'whatsapp') return { status: 'invalid' };
     await this.deps.transitionState.assertExecutionIsCurrent(input.userId);
     const command = input.rawMessage.trim();
     if (/^volver$/iu.test(command)) {
       const review = {
         ...choice.original,
-        ...(choice.kind === 'category' && choice.sourceConfigVersion
-          ? { correctionCycles: choice.correctionCycles }
-          : {}),
+        ...(choice.sourceConfigVersion ? { correctionCycles: choice.correctionCycles } : {}),
         reviewBinding: advanceExpenseReviewBinding(choice.original.reviewBinding),
       };
       await this.deps.transitionState.execute({
@@ -230,9 +228,7 @@ export class ResolveExpenseCategoryChoice {
     if (input.action === 'b') {
       const review = {
         ...choice.original,
-        ...(choice.kind === 'category' && choice.sourceConfigVersion
-          ? { correctionCycles: choice.correctionCycles }
-          : {}),
+        ...(choice.sourceConfigVersion ? { correctionCycles: choice.correctionCycles } : {}),
         reviewBinding: advanceExpenseReviewBinding(choice.original.reviewBinding),
       };
       await this.deps.transitionState.execute({
@@ -266,7 +262,7 @@ export class ResolveExpenseCategoryChoice {
     if (
       observed.currentState !== 'EXPENSE_CORRECTING' ||
       !choice ||
-      choice.kind !== 'category' ||
+      !hasCurrentExpenseChoiceParent(choice, choice.baseline) ||
       choice.stage !== 'choose' ||
       !presentation?.presentedAt ||
       presentation.presentationId !== input.presentationId ||
@@ -328,9 +324,7 @@ export class ResolveExpenseCategoryChoice {
       );
     const nextCategory: ExpenseReviewPayload = {
       ...choice.proposed,
-      ...(choice.kind === 'category' && choice.sourceConfigVersion
-        ? { correctionCycles: choice.correctionCycles }
-        : {}),
+      ...(choice.sourceConfigVersion ? { correctionCycles: choice.correctionCycles } : {}),
       extracted: {
         ...choice.proposed.extracted,
         categoriaRaw: selected.name,
@@ -350,6 +344,7 @@ export class ResolveExpenseCategoryChoice {
       choice.kind === 'subcategory'
         ? {
             ...choice.proposed,
+            ...(choice.sourceConfigVersion ? { correctionCycles: choice.correctionCycles } : {}),
             extracted: {
               ...choice.proposed.extracted,
               subcategoriaRaw: selected.name,

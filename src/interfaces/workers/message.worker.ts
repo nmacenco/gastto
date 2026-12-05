@@ -1189,8 +1189,10 @@ export async function processMessageJob(
                       ? expenseChoiceCopies.ambiguous
                       : expenseChoiceCopies.invalidReference(
                           parseExpenseCategoryChoice(conversationState.statePayload)!,
-                          opts.observeSemanticRouting.canOfferExpenseChoiceSelection?.(userId) ===
-                            true,
+                          opts.observeSemanticRouting.canOfferExpenseChoiceSelection?.(
+                            userId,
+                            parseExpenseCategoryChoice(conversationState.statePayload)!.kind,
+                          ) === true,
                         )
                     : expenseChoiceStale,
                 );
@@ -3500,7 +3502,7 @@ async function presentCurrentExpenseChoice(
   const state = opts.transitionState.currentState(userId);
   const choice = parseExpenseCategoryChoice(state?.statePayload) ?? fallbackChoice;
   if (!state || !choice) return;
-  if (choice.kind !== 'category' || channel === 'whatsapp') {
+  if (channel === 'whatsapp') {
     await messaging.sendMessage(externalId, expenseChoiceCopy(choice));
     return;
   }
@@ -3712,7 +3714,8 @@ async function currentSemanticGuidance(
     return choice && reason !== 'router_failure'
       ? expenseChoiceCopies.invalidReference(
           choice,
-          opts.observeSemanticRouting.canOfferExpenseChoiceSelection?.(userId) === true,
+          opts.observeSemanticRouting.canOfferExpenseChoiceSelection?.(userId, choice.kind) ===
+            true,
         )
       : expenseChoiceGuidance;
   }

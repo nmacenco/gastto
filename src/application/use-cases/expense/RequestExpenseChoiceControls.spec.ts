@@ -5,6 +5,7 @@ import type { SpreadsheetConfig } from '../../../domain/entities/SpreadsheetConf
 import type { IConversationStateRepository } from '../../../domain/ports/repositories';
 import type { ExpenseReviewPayload } from '../../../domain/value-objects/expense-review-payload';
 import type { ExpenseCategoryChoiceCommit } from '../../ports/ExpenseCategoryChoiceCommit';
+import type { VocabularySnapshot } from '../../ports/SettingsVocabularyCommit';
 import type { ExpenseChoicePresenter } from '../../ports/output/expense-choice.presenter';
 import {
   ResolveOptionReference,
@@ -27,7 +28,12 @@ import {
   parseExpenseChoiceCallback,
 } from '../../../domain/value-objects/expense-choice-callback';
 
-function harness(count = 2, capable = true, naturalSelectionAvailable = true) {
+function harness(
+  count = 2,
+  capable = true,
+  naturalSelectionAvailable = true,
+  kind: 'category' | 'subcategory' = 'category',
+) {
   const original: ExpenseReviewPayload = {
     rawMessage: 'Café 12 EUR',
     extracted: {
@@ -51,7 +57,7 @@ function harness(count = 2, capable = true, naturalSelectionAvailable = true) {
     },
     queueRegisteredCount: 2,
   };
-  const baseline = {
+  const baseline: VocabularySnapshot = {
     categories: Array.from({ length: count }, (_, index) => ({
       id: `category-${index}`,
       name: `Categoría ${String(index + 1).padStart(2, '0')}`,
@@ -60,15 +66,39 @@ function harness(count = 2, capable = true, naturalSelectionAvailable = true) {
     })),
     subcategories: [],
   };
+  if (kind === 'subcategory') {
+    original.resolvedCategory = 'Comida';
+    original.resolvedCategoryId = 'parent';
+    original.categoryStatus = 'confirmed';
+    original.extracted.categoriaRaw = 'Comida';
+    baseline.subcategories = baseline.categories.map((row) => ({
+      ...row,
+      id: row.id.replace('category', 'child'),
+      categoryId: 'parent',
+      name: row.name.replace('Categoría', 'Hija'),
+      normalizedName: row.normalizedName.replace('categoría', 'hija'),
+    }));
+    baseline.categories = [
+      { id: 'parent', name: 'Comida', normalizedName: 'comida', isActive: true },
+      { id: 'other-parent', name: 'Viajes', normalizedName: 'viajes', isActive: true },
+    ];
+    baseline.subcategories.push({
+      id: 'foreign',
+      categoryId: 'other-parent',
+      name: 'Hija 01',
+      normalizedName: 'hija 01',
+      isActive: true,
+    });
+  }
   const choice: ExpenseCategoryChoiceState = {
     _type: 'ExpenseCategoryChoice',
-    kind: 'category',
+    kind,
     choiceId: 'choice',
     stage: 'choose',
     attemptedName: 'Mascotas',
     suggestedName: baseline.categories[0]?.name ?? null,
-    parentCategoryId: null,
-    parentCategoryName: null,
+    parentCategoryId: kind === 'subcategory' ? 'parent' : null,
+    parentCategoryName: kind === 'subcategory' ? 'Comida' : null,
     subcategoryColumnMapped: false,
     sourceConfigId: 'config',
     baseline: structuredClone(baseline),
@@ -552,10 +582,15 @@ describe('choice proposal and amount-stage boundaries', () => {
     ])
       expect(ConversationDecisionSchema.safeParse(decision).success).toBe(false);
   });
-  it.each(['zero', 'high'] as const)(
-    'preserves independent %s amount-stage authorization after selection',
-    async (stage) => {
-      const h = harness();
+  it.each([
+    ['zero', 'category'],
+    ['high', 'category'],
+    ['zero', 'subcategory'],
+    ['high', 'subcategory'],
+  ] as const)(
+    'preserves independent %s amount-stage authorization after %s selection',
+    async (stage, kind) => {
+      const h = harness(2, true, true, kind);
       if (stage === 'zero') {
         h.original.extracted.monto = 0;
         h.original.awaitingZeroConfirmation = true;
@@ -572,6 +607,285 @@ describe('choice proposal and amount-stage boundaries', () => {
       expect(h.state().statePayload?.reviewBinding).toMatchObject({ presentedAt: null });
     },
   );
+});
+
+describe('presented parent-scoped child choice authority', () => {
+  const childHarness = (count = 2, capable = true, natural = true) =>
+    harness(count, capable, natural, 'subcategory');
+
+  it('preserves a suggested parent status when its stable active identity is already resolved', async () => {
+    const h = childHarness();
+    h.original.categoryStatus = 'fallback';
+    expect(await h.display()).toEqual({ status: 'presented' });
+    expect(await h.click('s')).toMatchObject({
+      status: 'review',
+      payload: {
+        categoryStatus: 'fallback',
+        resolvedCategoryId: 'parent',
+        resolvedSubcategoryId: 'child-0',
+      },
+    });
+  });
+
+  it('restores the original parent review through back and permits only current-button child cancellation', async () => {
+    const h = childHarness();
+    await h.display();
+    expect(await h.click('b')).toMatchObject({
+      status: 'review',
+      payload: {
+        resolvedCategoryId: 'parent',
+        correctionCycles: 2,
+        reviewBinding: { revision: 2, presentedAt: null },
+      },
+    });
+    expect(h.commit.execute).not.toHaveBeenCalled();
+    const cancelled = childHarness();
+    await cancelled.display();
+    expect(await cancelled.click('x')).toEqual({ status: 'cancelled' });
+    expect(cancelled.state().currentState).toBe('IDLE');
+    expect(cancelled.commit.execute).not.toHaveBeenCalled();
+  });
+
+  it.each(['la primera', 'Hija 01', 'button'])(
+    'selects only the displayed child through %s and preserves review progress',
+    async (reference) => {
+      const h = childHarness();
+      const deadline = h.state().expiresAt;
+      expect(await h.display()).toEqual({ status: 'presented' });
+      expect(h.present.mock.calls[0]![0].text).toContain('dentro de "Comida"');
+      expect(h.present.mock.calls[0]![0].text).toContain('subcategoría');
+      expect(h.present.mock.calls[0]![0].text).toContain('columna');
+      const state = h.state();
+      const snapshot = projectOptionSelectionSnapshot(state)!;
+      expect(snapshot).toMatchObject({
+        kind: 'subcategory',
+        parentCategoryId: 'parent',
+        substep: 'subcategory-choice',
+        options: [
+          { position: 1, label: 'Hija 01' },
+          { position: 2, label: 'Hija 02' },
+        ],
+      });
+      const projection = new ProjectSemanticRouterInput().execute({
+        rawMessage: reference,
+        channel: 'telegram',
+        conversationState: state,
+      });
+      expect(projection).toMatchObject({
+        status: 'supported',
+        input: { substep: 'subcategory-choice', context: { options: snapshot.options } },
+      });
+      expect(
+        new ProjectSemanticRouterInput().execute({
+          rawMessage: reference,
+          channel: 'whatsapp',
+          conversationState: state,
+        }).status,
+      ).toBe('unsupported');
+      const result =
+        reference === 'button'
+          ? await h.click('s')
+          : await h.run(() =>
+              h.dispatch.execute({
+                ...h.input(),
+                conversationState: state,
+                snapshot,
+                decision: { action: 'select_option', userReference: reference },
+                receivedAt: new Date(Date.now() + 100).toISOString(),
+              }),
+            );
+      expect(result).toMatchObject({
+        status: 'review',
+        payload: {
+          resolvedCategoryId: 'parent',
+          resolvedCategory: 'Comida',
+          resolvedSubcategoryId: 'child-0',
+          resolvedSubcategory: 'Hija 01',
+          subcategoryEnabled: true,
+          correctionCycles: 2,
+          queueRegisteredCount: 2,
+          reviewBinding: { revision: 2, presentedAt: null },
+        },
+      });
+      expect(h.commit.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ selected: { id: 'child-0', name: 'Hija 01', add: false } }),
+      );
+      expect(h.state().expiresAt).toEqual(deadline);
+      expect(h.baseline.subcategories).toHaveLength(3);
+    },
+  );
+
+  it.each(['rename', 'inactive', 'removed', 'wrong-review'] as const)(
+    'rejects %s parent before presentation, including explicit refresh',
+    async (change) => {
+      const h = childHarness();
+      const pending = h.choice();
+      if (change === 'rename') h.baseline.categories[0]!.name = 'Renamed';
+      if (change === 'inactive') h.baseline.categories[0]!.isActive = false;
+      if (change === 'removed') h.baseline.categories.shift();
+      if (change === 'wrong-review') {
+        pending.proposed = {
+          ...pending.proposed,
+          resolvedCategoryId: 'other-parent',
+          resolvedCategory: 'Viajes',
+        };
+        h.setState({ statePayload: { ...pending } });
+      }
+      const before = h.state();
+      expect(await h.display()).toEqual({ status: 'stale' });
+      expect(h.present).not.toHaveBeenCalled();
+      expect(h.state()).toEqual(before);
+    },
+  );
+
+  it.each(['move', 'deactivate', 'parent', 'configuration', 'claim', 'lease'] as const)(
+    'rejects child selection after %s changes',
+    async (change) => {
+      const h = childHarness();
+      await h.display();
+      if (change === 'move') h.baseline.subcategories[0]!.categoryId = 'other-parent';
+      if (change === 'deactivate') h.baseline.subcategories[0]!.isActive = false;
+      if (change === 'parent') h.baseline.categories[0]!.name = 'Renamed';
+      if (change === 'configuration') h.config.sheetName = 'Replacement';
+      if (change === 'claim')
+        h.setState({
+          statePayload: {
+            ...h.state().statePayload,
+            executionClaim: { claimId: 'claimed', kind: 'save' },
+          },
+        });
+      if (change === 'lease') h.loseLease();
+      const before = h.state();
+      if (change === 'lease') await expect(h.click('s')).rejects.toThrow('stale');
+      else expect((await h.click('s')).status).not.toBe('review');
+      expect(h.commit.execute).not.toHaveBeenCalled();
+      expect(h.state()).toEqual(before);
+    },
+  );
+
+  it('keeps normalized duplicate children ambiguous within the parent and rejects foreign-only names', async () => {
+    const h = childHarness();
+    h.baseline.subcategories[1]!.name = 'HÍJA 01';
+    h.baseline.subcategories[2]!.name = 'Foreign only';
+    await h.display();
+    const state = h.state();
+    for (const [userReference, reason] of [
+      ['Hija 01', 'ambiguous_reference'],
+      ['Foreign only', 'not_found'],
+    ] as const) {
+      expect(
+        await h.run(() =>
+          h.dispatch.execute({
+            ...h.input(),
+            conversationState: state,
+            snapshot: projectOptionSelectionSnapshot(state)!,
+            decision: { action: 'select_option', userReference },
+            receivedAt: new Date(Date.now() + 100).toISOString(),
+          }),
+        ),
+      ).toEqual({ status: 'clarification_required', reason });
+    }
+    expect(h.state()).toEqual(state);
+    expect(h.commit.execute).not.toHaveBeenCalled();
+  });
+
+  it('paginates only active children of this parent and rejects previous page and kind bindings', async () => {
+    const h = childHarness(21);
+    await h.display();
+    const first = h.choice().presentation!;
+    expect(first.options).toHaveLength(20);
+    const snapshot = projectOptionSelectionSnapshot(h.state())!;
+    expect(await h.click('n')).toEqual({ status: 'presented' });
+    expect(h.choice().presentation!.options.map((row) => row.id)).toEqual(['child-20']);
+    const state = h.state();
+    expect(await h.click('s', 1, first.presentationId)).toEqual({ status: 'stale' });
+    expect(h.state()).toEqual(state);
+    const resolver = new ResolveOptionReference();
+    expect(
+      resolver.execute({
+        userReference: '1',
+        expected: snapshot,
+        current: projectOptionSelectionSnapshot(state)!,
+      }),
+    ).toEqual({ status: 'stale' });
+    expect(await h.click('s')).toMatchObject({
+      status: 'review',
+      payload: { resolvedSubcategoryId: 'child-20' },
+    });
+  });
+
+  it.each(['send', 'throw', 'mark', 'lease'] as const)(
+    'leaves child controls unusable after %s failure',
+    async (failure) => {
+      const h = childHarness();
+      if (failure === 'send')
+        h.present.mockResolvedValueOnce({ status: 'failure', errorCode: 'TEST' });
+      if (failure === 'throw') h.present.mockRejectedValueOnce(new Error('uncertain delivery'));
+      if (failure === 'lease')
+        h.present.mockImplementationOnce(() => {
+          h.loseLease();
+          return Promise.resolve({ status: 'success' });
+        });
+      if (failure === 'mark')
+        h.write
+          .mockImplementationOnce(h.write.getMockImplementation()!)
+          .mockResolvedValueOnce({ status: 'stale' });
+      expect((await h.display()).status).not.toBe('presented');
+      expect(h.choice().presentation?.presentedAt).toBeNull();
+      expect(projectOptionSelectionSnapshot(h.state())).toBeNull();
+      expect(h.commit.execute).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps empty, unavailable and disabled-mode child presentations truthful', async () => {
+    const empty = childHarness(0);
+    expect(await empty.display()).toEqual({ status: 'presented' });
+    expect(empty.present.mock.calls[0]![0].text).toContain(
+      'No hay subcategorías activas dentro de "Comida"',
+    );
+    expect(empty.present.mock.calls[0]![0].text).not.toContain('la primera');
+    expect(await childHarness(2, false).display()).toEqual({ status: 'unavailable' });
+    const disabled = childHarness(2, true, false);
+    await disabled.display();
+    expect(disabled.present.mock.calls[0]![0].text).not.toContain('la primera');
+    expect(disabled.present.mock.calls[0]![0].text).toContain('/cancelar');
+  });
+
+  it('retires child lexical selection and discard while keeping independent add confirmation', async () => {
+    const h = childHarness();
+    await h.display();
+    const old = h.choice().presentation!.presentationId;
+    for (const rawMessage of ['elegir Hija 01', 'sí', 'volver', 'agregar'])
+      expect(
+        await h.run(() =>
+          h.resolve.reply({
+            userId: 'owner',
+            channel: 'telegram',
+            rawMessage,
+            receivedAt: new Date(Date.now() + 100).toISOString(),
+          }),
+        ),
+      ).toEqual({ status: 'invalid' });
+    for (const source of ['text', 'semantic'] as const)
+      expect(
+        await h.run(() =>
+          h.cancel.execute({
+            userId: 'owner',
+            chatId: 'chat',
+            currentState: 'EXPENSE_CORRECTING',
+            channel: 'telegram',
+            source,
+            expected: h.input().expected,
+          }),
+        ),
+      ).toEqual({ status: 'not_requested' });
+    expect(await h.click('a')).toMatchObject({
+      status: 'confirm',
+      choice: { parentCategoryName: 'Comida' },
+    });
+    expect(await h.click('s', 1, old)).toEqual({ status: 'stale' });
+    expect(h.commit.execute).not.toHaveBeenCalled();
+  });
 });
 
 describe('strict choice callback and recovery grammar', () => {

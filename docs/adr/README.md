@@ -4,6 +4,8 @@ One architectural or process decision = one file. Format: `ADR-NNN-kebab-case-ti
 
 ## Index
 
+Accepted on 2026-12-05: [Bind Natural Subcategory Choices to Current Parent Controls](./2026-12-05-bind-natural-subcategory-choices-to-parent-controls.md), extending the delivered-list contract to parent-scoped Telegram children with independent catalog/financial consent and pending live acceptance.
+
 Accepted on 2026-12-05: [Bind Natural Category Choices to Delivered Controls](./2026-12-05-bind-natural-category-choices-to-delivered-controls.md), the category-only routing, delivery-bound callback and request-only control contract, retaining independent catalog consent and pending prerequisite acceptance.
 
 Accepted on 2026-12-02: [Require Explicit Controls for Normal Telegram Expense Review](./2026-12-02-require-explicit-review-controls.md), the scoped ADR-023 follow-up covering request-only semantics, callback authorization, truthful presentation, live ownership, exact recovery and mode-independent authorization. Zero/high migration and release acceptance remain pending.

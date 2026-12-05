@@ -1,10 +1,10 @@
 # Feature: Semantic Router Evaluation
 
-## Natural category-choice boundary (2026-12-05)
+## Natural category and child choice boundary (2026-12-05)
 
-Current runtime versions are `semantic-contract-v7` / `semantic-policy-v8`, runtime prompt `semantic-router-v10`, isolated evaluator prompt `semantic-openai-v9` and resolver `option-reference-v2`. Corpus/labels v12 adds 40 development cases: category-choice language and the full proposal matrix, plus forbidden request-choice-controls proposals in earlier scopes. There are 348 development and 59 historical held-out cases. Earlier case bodies/splits/families remain unchanged apart from datasetVersion; fixture/manifest bytes are pinned by SHA-256. The resolver evidence schema now admits the choice snapshot discriminant and its trusted binding fields, which are never projected to the model.
+Current runtime versions are `semantic-contract-v8` / `semantic-policy-v9`, runtime prompt `semantic-router-v11`, isolated evaluator prompt `semantic-openai-v10` and resolver `option-reference-v3`. Corpus/labels v13 adds 33 development cases for parent-scoped child language, the complete proposal matrix and explicit parent/kind/duplicate/foreign-reference grounding. There are 381 development and 59 historical held-out cases. Earlier case bodies/splits/families remain unchanged apart from datasetVersion; fixture/manifest bytes are pinned by SHA-256. The resolver evidence schema validates kind/substep/parent consistency and never projects trusted binding fields to the model.
 
-The new `EXPENSE_CORRECTING/category-choice` scope has no independent held-out language acceptance; held-out coverage reports that missing scope explicitly. Authored replay tests protocol/grounding, not provider accuracy. Independent labels, actual provider/chat trials, owner-approved budgets, shadow evidence and rollout acceptance remain pending. [Natural option selection](./natural-option-selection.md) defines delivered category-only behavior and the parent/consent/WhatsApp deferrals. Older version/count records below are historical evidence rather than the current activation tuple.
+Both `EXPENSE_CORRECTING/category-choice` and `subcategory-choice` lack independent held-out language acceptance; held-out coverage reports both scopes missing. Authored replay tests protocol/grounding, not provider accuracy. Independent labels, actual provider/chat trials, owner-approved budgets, shadow evidence and rollout acceptance remain pending. [Natural option selection](./natural-option-selection.md) defines delivered category and parent-scoped child behavior and the consent/WhatsApp deferrals. Older version/count records below are historical evidence rather than the current activation tuple.
 
 
 ## Normal review controls (2026-12-02)

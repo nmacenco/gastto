@@ -27,7 +27,7 @@ const expenseOptionSnapshotSchema = z
   .object({
     revision: z.string().regex(/^[1-9]\d*$/),
     state: z.literal('EXPENSE_CORRECTING'),
-    substep: z.literal('category-choice'),
+    substep: z.enum(['category-choice', 'subcategory-choice']),
     presentationId: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
     choiceId: z.string().min(1),
     kind: z.enum(['category', 'subcategory']),
@@ -36,7 +36,11 @@ const expenseOptionSnapshotSchema = z
   })
   .strict()
   .refine(
-    (snapshot) => snapshot.options.every((option, index) => option.position === index + 1),
+    (snapshot) =>
+      snapshot.options.every((option, index) => option.position === index + 1) &&
+      (snapshot.kind === 'category'
+        ? snapshot.substep === 'category-choice' && snapshot.parentCategoryId === null
+        : snapshot.substep === 'subcategory-choice' && snapshot.parentCategoryId !== null),
     'Invalid ordered choice snapshot',
   );
 const optionSnapshotSchema = z.union([

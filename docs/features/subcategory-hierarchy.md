@@ -4,6 +4,10 @@
 
 Gastto detects, presents, modifies, and confirms linked category/subcategory relationships during `ONBOARDING_CATEGORIES`. The hierarchy is optional: spreadsheets without a confirmed `subcategoria` mapping continue through the flat category flow.
 
+## Natural child selection during correction (2026-12-05)
+
+Telegram unknown-child correction now uses [delivered parent-scoped option controls](./natural-option-selection.md). Natural references and current buttons select only an active displayed child beneath the exact active reviewed parent, then return the full parent/child review for its independent final confirmation. Equal names in other branches are excluded; parent rename/deactivation, child moves, configuration changes and stale pages reject selection without catalog or financial effects. Empty and multi-page child lists, failed delivery, model outages and legacy payloads use the same guarded recovery. The unmapped-column warning remains truthful. Catalog-addition consent and unresolved-parent child carry-over remain master phase 5; WhatsApp remains phase 7 compatibility. Onboarding activation below is unchanged.
+
 ## Behavior (Implemented)
 
 ### Detection and capability activation

@@ -51,3 +51,7 @@ Keep the separately named exact catalog-consent stage as compatibility assigned 
 - [Normal-review controls](./2026-12-02-require-explicit-review-controls.md)
 - [Natural option selection](../features/natural-option-selection.md)
 - [Implementation plan and prerequisite exception](../../ai/plans/2026_12_04-natural_option_selection/2026_12_04-natural_option_selection-plan.md)
+
+## Parent-scoped follow-up (2026-12-05)
+
+[Bind Natural Subcategory Choices to Current Parent Controls](./2026-12-05-bind-natural-subcategory-choices-to-parent-controls.md) extends the same contract to Telegram subcategories under the owner's explicit full-plan instruction. The category-only statements above record the initial phase; WhatsApp and catalog-confirmation deferrals remain in force.

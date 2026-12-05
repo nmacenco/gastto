@@ -55,7 +55,8 @@ function stableBucket(seed: string, value: string): number {
 function isEnabledSemanticState(state: FsmState, substep: string | null): boolean {
   return (
     isEnabledExpenseState(state) ||
-    (state === 'EXPENSE_CORRECTING' && substep === 'category-choice') ||
+    (state === 'EXPENSE_CORRECTING' &&
+      (substep === 'category-choice' || substep === 'subcategory-choice')) ||
     state === 'ONBOARDING_FILE' ||
     state === 'ONBOARDING_SHEET'
   );

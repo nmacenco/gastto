@@ -1,8 +1,8 @@
 # Feature: Receive, Parse and Route Incoming Messages
 
-## Telegram category-choice routing (2026-12-05)
+## Telegram category and child choice routing (2026-12-05)
 
-[Natural category selection](./natural-option-selection.md) migrates valid category `choose` to synthetic `EXPENSE_CORRECTING/category-choice`. Enabled admitted text, including numbers, former lexical commands and settings-looking replies, reaches the existing router. Only grounded `select_option`, request-only `request_choice_controls` and bounded clarification/out-of-scope are eligible. Ordinary correction, subcategory and catalog-confirmation payloads do not inherit this capability.
+[Natural option selection](./natural-option-selection.md) migrates valid category and parent-scoped child `choose` to synthetic `EXPENSE_CORRECTING/category-choice` and `EXPENSE_CORRECTING/subcategory-choice`. Child projection requires the exact active reviewed parent; only displayed child positions/labels enter model context. Enabled admitted text, including numbers, former lexical commands and settings-looking replies, reaches the existing router. Only grounded `select_option`, request-only `request_choice_controls` and bounded clarification/out-of-scope are eligible. Ordinary correction and catalog-confirmation payloads do not inherit this capability. WhatsApp retains lexical compatibility.
 
 Typed `ec1` callbacks are normalized to the additive strict `{ choice: string }` job member and dispatched without router calls after messaging identity/access/claim/lease barriers. Exact `/opciones` and `/cancelar` use the same local recovery barriers without OAuth/model prerequisites. Legacy choose payloads are re-presented without applying their queued reply. Off/shadow/cohort changes retain controls/recovery and cannot restore retired written selection/discard. The expense-owned dispatcher reuses the shared reference resolver; file/sheet dispatch remains spreadsheet-owned. Existing protocol/account entries remain bounded as before. This section supersedes broad legacy command/bypass descriptions below only for the migrated choice scope.
 

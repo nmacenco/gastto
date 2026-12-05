@@ -1,5 +1,9 @@
 # Feature: Expense Cancellation
 
+## Telegram category and child choice exception (2026-12-05)
+
+Both migrated `ExpenseCategoryChoice` kinds at `stage: choose` require a current delivered `ec1:x` callback or exact guarded `/cancelar` to discard the expense. Ordinary text and semantic control requests cannot discard or advance FIFO. Claimed work, stale references, receipt time and live execution ownership retain their barriers. Catalog `stage: confirm` keeps its separately documented exact-text compatibility until master phase 5. WhatsApp keeps its existing contract. See [natural option selection](./natural-option-selection.md).
+
 ## Normal Telegram review exception (2026-12-02)
 
 Normal Telegram review no longer accepts ordinary cancellation words or a semantic cancellation proposal as draft-discard authority. A matching current Cancelar callback or exact guarded `/cancelar` escape is required. `/revisar` only recovers controls. This overrides the text/semantic review-cancellation statements below for that migrated scope; zero/high stages and other state/channel contracts remain compatible until their planned migration. See [explicit review controls](./review-action-controls.md).

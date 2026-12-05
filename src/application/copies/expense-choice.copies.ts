@@ -5,7 +5,7 @@ export const expenseChoiceCopies = {
     'No pude interpretar tu respuesta. Podés usar los botones. Para volver a ver las opciones, enviá /opciones. Para descartar este gasto, enviá /cancelar.',
   unavailable:
     'No pude mostrar las opciones. Podés volver a intentarlo con /opciones o descartar este gasto con /cancelar.',
-  noActive: 'No hay una lista de categorías pendiente para volver a mostrar.',
+  noActive: 'No hay una lista de categorías o subcategorías pendiente para volver a mostrar.',
   expired: 'Esta elección venció. Revisá el estado actual antes de continuar.',
   stale: 'La lista cambió. Volvé a consultar las opciones con /opciones antes de elegir.',
   ambiguous: '¿Cuál de las opciones querés usar? Decime el nombre o tocá su botón.',
@@ -32,11 +32,17 @@ export const expenseChoiceCopies = {
     const presentation = choice.presentation!;
     const first = presentation.options[0];
     return [
-      `No encontré "${choice.attemptedName}". Elegí una categoría de esta lista:`,
+      choice.kind === 'subcategory'
+        ? `No encontré "${choice.attemptedName}" dentro de "${choice.parentCategoryName}". Elegí una subcategoría:`
+        : `No encontré "${choice.attemptedName}". Elegí una categoría de esta lista:`,
       '',
       ...(first
         ? presentation.options.map((option) => `${option.position}. ${option.label}`)
-        : ['No hay categorías activas para elegir.']),
+        : [
+            choice.kind === 'subcategory'
+              ? `No hay subcategorías activas dentro de "${choice.parentCategoryName}" para elegir.`
+              : 'No hay categorías activas para elegir.',
+          ]),
       ...(presentation.pageCount > 1
         ? [`Página ${presentation.page + 1} de ${presentation.pageCount}.`]
         : []),
@@ -47,6 +53,11 @@ export const expenseChoiceCopies = {
             'Usá los botones. Para volver a ver las opciones, enviá /opciones. Para descartar este gasto, enviá /cancelar.',
           ]),
       'La selección vuelve al gasto; todavía necesitás confirmarlo para guardarlo.',
+      ...(choice.kind === 'subcategory' && !choice.subcategoryColumnMapped
+        ? [
+            'La subcategoría solo aparecerá en la planilla cuando configures la columna de subcategoría.',
+          ]
+        : []),
     ].join('\n');
   },
 };

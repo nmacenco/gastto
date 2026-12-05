@@ -55,7 +55,7 @@ The phase 2a row also incorporates the separate regression verification performe
 | 2. Contextual help | Both review and idle slices implemented, including the recorded correction and queue-feedback follow-ups; historical automated checks are recorded in the derived plan. | Complete Spanish help/undo and idle/setup trials, observe the latest queue feedback, and resolve independent evaluation/promotion gates. The reported review-help and FIFO transcripts provide partial live evidence only. |
 | 2a. Explicit review controls | Normal Telegram review implemented in slice 1; feature/ADR and focused automated results are recorded. The two 2026-12-03 regressions were corrected on 2026-12-04: all 45 expense workflows, 7 control workflows and 310 worker tests passed. | Zero/high-amount slice 2 is unimplemented. Three local smoke cases passed according to the user; complete Spanish scripts, a new full-suite run and release acceptance remain pending. See the [regression correction](../2026_12_01-review_routing_and_explicit_controls/2026_12_01-review_routing_and_explicit_controls-plan.md#integration-regression-correction-2026-12-04). |
 | 3. Current data queries | Both read-only query slices implemented on 2026-12-04 under the renewed execution instruction; 56 expense workflows and a 400-case affected follow-up passed. The user subsequently reported successful zero/normal review query smoke checks, including the corrected written zero-stage continuation. | Broader idle/high-amount, failure/outage/rollback chat acceptance and release gates remain pending. The derived plan records the material prerequisite deviation: zero/high authorization still belongs to incomplete 2a. A full-suite pass is not claimed. |
-| 4. Natural option selection | Category phase 1 is implemented under the explicitly approved bounded prerequisite exception; the [derived plan](../2026_12_04-natural_option_selection/2026_12_04-natural_option_selection-plan.md#phase-1-implementation-evidence-2026-12-05) records candidate verification and the category-only scope. | Final automated checks passed: 233 files / 3,368 tests, lint, typecheck and offline protocol replay. Actual category Telegram trials and phase 1 review remain pending; parent-scoped subcategory phase 2, prior zero/high controls and release acceptance remain open. |
+| 4. Natural option selection | Both category and parent-scoped child implementation slices are delivered under the explicit full-plan instruction; the [derived plan](../2026_12_04-natural_option_selection/2026_12_04-natural_option_selection-plan.md#phase-2-implementation-evidence-2026-12-05) records source, scope and verification. | Automated child selection, callbacks, stale-parent/member, delivery, ownership, FIFO and mode-rollback evidence is recorded there. Actual category/child Telegram trials, independent provider evaluation, earlier zero/high/query gates and release acceptance remain open. |
 
 Planning phase 4 can proceed while these gates remain open. It does not complete phases 1/2/2a/3, authorize implementation out of order or enable rollout. Historical observations below remain as provenance and must be read with this current status.
 
@@ -127,11 +127,13 @@ Resolve references against the ordered list actually shown. Include the reported
 
 See the [natural option selection plan](../2026_12_04-natural_option_selection/2026_12_04-natural_option_selection-plan.md), approved on 2026-12-04 with two vertical slices: category choices, then parent-scoped subcategory choices. Each includes natural text through the existing router, inline buttons against the same successfully presented ordered snapshot, guarded selection, recovery, tests and documentation. Catalog-addition consent remains independent temporary compatibility assigned to phase 5. This planning approval does not authorize implementation, waive preceding gates or close any chat/release acceptance.
 
-- [ ] Extend the existing selection contract to pending category and subcategory choices. Validate the revision, active ID and parent. Ask for clarification when a reference has multiple matches.
-- [ ] Offer typed option buttons where useful and resolve clicks and natural references against the same displayed list. A click bypasses the router; ordinary written numbers, labels and ordinals follow the migrated conversational-text contract. Preserve independent confirmation for catalog creation or other consequential changes.
+- [x] Extend the existing selection contract to pending category and subcategory choices. Validate the revision, active ID and parent. Ask for clarification when a reference has multiple matches.
+- [x] Offer typed option buttons where useful and resolve clicks and natural references against the same displayed list. A click bypasses the router; ordinary written numbers, labels and ordinals follow the migrated conversational-text contract. Preserve independent confirmation for catalog creation or other consequential changes.
 - [ ] Ask to use “la primera” and check the displayed summary against the first offered label. Repeat with “esa” when two choices are plausible and verify that the bot asks which one.
-- [ ] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
+- [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
 - [ ] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
+
+Full-plan execution update (2026-12-05): both implementation slices are delivered in the current checkout; see the linked phase 2 record. Spanish webhook/worker tests use disposable PostgreSQL/Redis and controlled provider responses. Final complete validation passed 3,425 tests in 233 files, with no failures/skips, plus lint/typecheck and 381/59 offline replays; local executable equivalents were used because pnpm could not launch. Actual Spanish bot trials remain unperformed, so the manual trial task and prior prerequisite/release gates remain open. The next master phase is not authorized by this two-phase subplan execution.
 
 ### 5. Multi-turn correction recovery
 
@@ -167,7 +169,7 @@ Extend coverage one interaction at a time using friction observed during the ear
 
 ## Next step
 
-Close the remaining query acceptance outside the reported zero/normal smoke checks and phase 2a compatibility/release gates, then request implementation of the approved phase 4 selection plan.
+Record the actual phase 4 category/child Telegram trials and close the remaining query, phase 2a compatibility and provider/release gates before authorizing later master phases.
 
 
 ## Phase 1 validation observations (2026-11-28)

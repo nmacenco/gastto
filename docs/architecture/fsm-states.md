@@ -10,6 +10,10 @@ Telegram email requests live in `access_requests`, outside the FSM, so cancellat
 
 ---
 
+## Delivered expense choices (2026-12-05)
+
+Within `EXPENSE_CORRECTING`, valid `ExpenseCategoryChoice` choose payloads project to synthetic `category-choice` or `subcategory-choice` for Telegram semantic selection. The persisted state remains `EXPENSE_CORRECTING`; no new FSM state is added. Child lists require the exact active reviewed parent. Both kinds allow only `select_option`, request-only `request_choice_controls`, clarification and out-of-scope proposals. Text/button selection returns to `EXPENSE_REVIEW` with an advanced unpresented binding, retaining the original deadline and independent amount-stage/final confirmation. Show/navigation stays in choose, add enters independent catalog confirm, back restores review and guarded cancel advances FIFO. Confirm remains lexical compatibility assigned to master phase 5; WhatsApp remains phase 7. See [natural option selection](../features/natural-option-selection.md).
+
 ## State table
 
 | State                          | Description                                                 | Valid outgoing transitions                                                                              | Timeout |

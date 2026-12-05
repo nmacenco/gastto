@@ -33,6 +33,25 @@ export const expenseChoicePresentationSchema = z
   .strict();
 export type ExpenseChoicePresentation = z.infer<typeof expenseChoicePresentationSchema>;
 
+/** A child list is meaningful only beneath the exact active, reviewed parent. */
+export function hasCurrentExpenseChoiceParent(
+  choice: Pick<
+    ExpenseCategoryChoiceState,
+    'kind' | 'parentCategoryId' | 'parentCategoryName' | 'proposed'
+  >,
+  baseline: VocabularySnapshot,
+): boolean {
+  if (choice.kind === 'category') return true;
+  const parents = baseline.categories.filter((row) => row.id === choice.parentCategoryId);
+  return (
+    parents.length === 1 &&
+    parents[0]?.isActive === true &&
+    parents[0].name === choice.parentCategoryName &&
+    choice.proposed.resolvedCategoryId === choice.parentCategoryId &&
+    choice.proposed.resolvedCategory === choice.parentCategoryName
+  );
+}
+
 export function orderedExpenseChoiceOptions(
   choice: Pick<ExpenseCategoryChoiceState, 'baseline' | 'kind' | 'parentCategoryId'>,
 ) {

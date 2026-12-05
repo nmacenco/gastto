@@ -4,9 +4,12 @@ import {
   type ConversationState,
 } from '../../../domain/entities/ConversationState';
 
-import { parseExpenseCategoryChoice } from '../../use-cases/expense/ExpenseCategoryChoiceState';
+import {
+  hasCurrentExpenseChoiceParent,
+  parseExpenseCategoryChoice,
+} from '../../use-cases/expense/ExpenseCategoryChoiceState';
 
-export const OPTION_REFERENCE_VERSION = 'option-reference-v2';
+export const OPTION_REFERENCE_VERSION = 'option-reference-v3';
 
 export type OptionSelectionState = 'ONBOARDING_FILE' | 'ONBOARDING_SHEET';
 export type OptionSelectionSubstep = null | 'idk';
@@ -26,7 +29,7 @@ interface SpreadsheetOptionSelectionSnapshot {
 export interface ExpenseOptionSelectionSnapshot {
   readonly revision: string;
   readonly state: 'EXPENSE_CORRECTING';
-  readonly substep: 'category-choice';
+  readonly substep: 'category-choice' | 'subcategory-choice';
   readonly presentationId: string;
   readonly choiceId: string;
   readonly kind: 'category' | 'subcategory';
@@ -125,7 +128,7 @@ export function projectOptionSelectionSnapshot(
       (conversationState.statePayload?.executionClaim !== null &&
         conversationState.statePayload?.executionClaim !== undefined) ||
       !choice ||
-      choice.kind !== 'category' ||
+      !hasCurrentExpenseChoiceParent(choice, choice.baseline) ||
       choice.stage !== 'choose' ||
       !presentation?.presentedAt ||
       !conversationState.expiresAt ||
@@ -134,7 +137,7 @@ export function projectOptionSelectionSnapshot(
       return null;
     return {
       state: 'EXPENSE_CORRECTING',
-      substep: 'category-choice',
+      substep: choice.kind === 'category' ? 'category-choice' : 'subcategory-choice',
       revision: String(presentation.revision),
       presentationId: presentation.presentationId,
       choiceId: choice.choiceId,

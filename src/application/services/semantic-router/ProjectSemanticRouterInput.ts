@@ -51,8 +51,10 @@ export class ProjectSemanticRouterInput {
   substepFor(conversationState: ConversationState): string | null {
     const choice = parseExpenseCategoryChoice(conversationState.statePayload);
     if (conversationState.currentState === 'EXPENSE_CORRECTING' && choice)
-      return choice.kind === 'category' && choice.stage === 'choose'
-        ? 'category-choice'
+      return choice.stage === 'choose'
+        ? choice.kind === 'category'
+          ? 'category-choice'
+          : 'subcategory-choice'
         : 'legacy-choice';
     const step = conversationState.statePayload?.step;
     return typeof step === 'string' && step.length > 0 ? step : null;
@@ -84,7 +86,10 @@ export class ProjectSemanticRouterInput {
       return { status: 'unsupported', code: 'INVALID_STATE_CONTEXT' };
     }
 
-    if (substep === 'category-choice' && input.channel === 'whatsapp')
+    if (
+      (substep === 'category-choice' || substep === 'subcategory-choice') &&
+      input.channel === 'whatsapp'
+    )
       return { status: 'unsupported', code: 'UNSUPPORTED_STATE' };
     const context = this.projectContext(state, substep, conversationState);
     if (!context) return { status: 'unsupported', code: 'INVALID_STATE_CONTEXT' };
@@ -132,12 +137,15 @@ export class ProjectSemanticRouterInput {
       case 'EXPENSE_REVIEW':
         return this.projectReview(payload);
       case 'EXPENSE_CORRECTING': {
-        if (substep === 'category-choice') {
+        if (substep === 'category-choice' || substep === 'subcategory-choice') {
           const snapshot = projectOptionSelectionSnapshot(conversationState);
           return snapshot
             ? {
                 ...emptyContext(),
-                pendingQuestion: 'Elegí una categoría de la lista presentada.',
+                pendingQuestion:
+                  substep === 'subcategory-choice'
+                    ? 'Elegí una subcategoría de la lista presentada para el padre actual.'
+                    : 'Elegí una categoría de la lista presentada.',
                 options: snapshot.options,
               }
             : null;

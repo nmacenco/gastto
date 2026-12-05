@@ -11,7 +11,7 @@ export function isExpenseChoiceScope(
   return (
     channel !== 'whatsapp' &&
     state?.currentState === 'EXPENSE_CORRECTING' &&
-    parseExpenseCategoryChoice(state.statePayload)?.kind === 'category'
+    parseExpenseCategoryChoice(state.statePayload) !== null
   );
 }
 

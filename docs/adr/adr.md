@@ -1,3 +1,5 @@
+Scoped child follow-up: [Bind Natural Subcategory Choices to Current Parent Controls](./2026-12-05-bind-natural-subcategory-choices-to-parent-controls.md) extends the delivered selection contract to Telegram subcategory choose; prior acceptance and rollout remain separate.
+
 Scoped follow-up: [Bind Natural Category Choices to Delivered Controls](./2026-12-05-bind-natural-category-choices-to-delivered-controls.md) applies to Telegram category choose. The historical ADR summaries below retain their original scope.
 
 ---

@@ -24,6 +24,7 @@ import type { ValidateConversationSnapshot } from '../../services/semantic-route
 import type { TransitionConversationState } from '../conversation/TransitionConversationState';
 import {
   orderedExpenseChoiceOptions,
+  hasCurrentExpenseChoiceParent,
   parseExpenseCategoryChoice,
   type ExpenseCategoryChoiceState,
   type ExpenseChoicePresentation,
@@ -65,7 +66,10 @@ export class RequestExpenseChoiceControls {
       transitionState: TransitionConversationState;
       commit: Pick<ExpenseCategoryChoiceCommit, 'load'>;
       presenter: ExpenseChoicePresenter | null;
-      naturalSelectionAvailable?: (userId: string) => boolean;
+      naturalSelectionAvailable?: (
+        userId: string,
+        kind: ExpenseCategoryChoiceState['kind'],
+      ) => boolean;
       resolveChoice: ResolveExpenseCategoryChoice;
       cancelExpense: Pick<CancelExpenseRegistrationUseCase, 'execute'>;
     },
@@ -127,6 +131,7 @@ export class RequestExpenseChoiceControls {
       if (choice.sourceConfigVersion && choice.sourceConfigVersion !== version)
         return { status: 'stale' };
       const baseline = await this.deps.commit.load(config.id);
+      if (!hasCurrentExpenseChoiceParent(choice, baseline)) return { status: 'stale' };
       const unchanged = isDeepStrictEqual(baseline, choice.baseline);
       if (input.intent !== 'show' && !unchanged) return { status: 'stale' };
       const presentation = choice.presentation;
@@ -175,7 +180,7 @@ export class RequestExpenseChoiceControls {
       const output = prepareExpenseChoicePresentation(
         input.externalId,
         next,
-        this.deps.naturalSelectionAvailable?.(input.userId) === true,
+        this.deps.naturalSelectionAvailable?.(input.userId, choice.kind) === true,
       );
       // Bound the complete plain-text body to the Telegram message limit.
       if (output.text.length > 4000) return { status: 'unavailable' };

@@ -160,7 +160,6 @@ afterAll(async () => {
 
 describePostgres('expense category choice commit (PostgreSQL)', () => {
   it.each([
-    ['subcategory', 'telegram'],
     ['subcategory', 'whatsapp'],
     ['category', 'whatsapp'],
   ] as const)(
@@ -393,6 +392,158 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
     expect(await commitChild()).toEqual({ status: 'stale' });
     expect(await db.select().from(schema.userSubcategories)).toHaveLength(1);
   });
+
+  async function presentedChildChoice() {
+    await db.insert(schema.userCategories).values({
+      id: otherParentId,
+      spreadsheetId: configId,
+      rawValue: 'Viajes',
+      normalizedValue: 'viajes',
+    });
+    await db.insert(schema.userSubcategories).values([
+      {
+        id: newId,
+        categoryId: existingId,
+        rawValue: 'Restaurante',
+        normalizedValue: 'restaurante',
+      },
+      {
+        id: otherChildId,
+        categoryId: otherParentId,
+        rawValue: 'Restaurante',
+        normalizedValue: 'restaurante',
+      },
+    ]);
+    const adapter = new DrizzleExpenseCategoryChoiceCommit(db);
+    const [config] = await db
+      .select()
+      .from(schema.spreadsheetConfigs)
+      .where(eq(schema.spreadsheetConfigs.id, configId));
+    const pending: ExpenseCategoryChoiceState = {
+      ...childChoice(),
+      stage: 'choose',
+      sourceConfigVersion: expenseChoiceConfigVersion(config!),
+      baseline: await adapter.load(configId),
+      presentation: {
+        version: 1,
+        presentationId: 'abcdefghijklmnopqrstuv',
+        revision: 1,
+        kind: 'subcategory',
+        parentCategoryId: existingId,
+        page: 0,
+        pageCount: 1,
+        options: [{ position: 1, id: newId, label: 'Restaurante' }],
+        presentedAt: new Date().toISOString(),
+      },
+    };
+    await storeChildChoice(pending);
+    const input = {
+      userId,
+      channel: 'telegram' as const,
+      expected: {
+        revision: '7',
+        currentState: 'EXPENSE_CORRECTING' as const,
+        expiry: 'unexpired' as const,
+      },
+      choice: pending,
+      selected: { id: newId, name: 'Restaurante', add: false },
+      next: {
+        ...childNext(),
+        extracted: { ...childNext().extracted, subcategoriaRaw: 'Restaurante' },
+        resolvedSubcategory: 'Restaurante',
+      },
+    };
+    return { pending, input, adapter };
+  }
+
+  it('commits only the presented child under its parent once, without changing either catalog', async () => {
+    const { input, adapter } = await presentedChildChoice();
+    const categories = await db.select().from(schema.userCategories);
+    const children = await db.select().from(schema.userSubcategories);
+    expect(
+      (await Promise.all([adapter.execute(input), adapter.execute(input)]))
+        .map((outcome) => outcome.status)
+        .sort(),
+    ).toEqual(['stale', 'updated']);
+    expect(await db.select().from(schema.userCategories)).toEqual(categories);
+    expect(await db.select().from(schema.userSubcategories)).toEqual(children);
+    expect(await db.select().from(schema.expenseRecords)).toEqual([]);
+    expect((await db.select().from(schema.conversationStates))[0]).toMatchObject({
+      statePayload: {
+        resolvedCategoryId: existingId,
+        resolvedSubcategoryId: newId,
+        reviewBinding: { revision: 2, presentedAt: null },
+      },
+    });
+  });
+
+  it.each([
+    'parent-rename',
+    'parent-inactive',
+    'child-moved',
+    'child-inactive',
+    'config',
+    'foreign-child',
+    'unpresented',
+    'lease',
+  ] as const)(
+    'rejects presented child %s races and preserves the pending expense',
+    async (change) => {
+      const { pending, input, adapter } = await presentedChildChoice();
+      if (change === 'parent-rename')
+        await db
+          .update(schema.userCategories)
+          .set({ rawValue: 'Renamed' })
+          .where(eq(schema.userCategories.id, existingId));
+      if (change === 'parent-inactive')
+        await db
+          .update(schema.userCategories)
+          .set({ isActive: false })
+          .where(eq(schema.userCategories.id, existingId));
+      if (change === 'child-moved') {
+        await db
+          .delete(schema.userSubcategories)
+          .where(eq(schema.userSubcategories.id, otherChildId));
+        await db
+          .update(schema.userSubcategories)
+          .set({ categoryId: otherParentId })
+          .where(eq(schema.userSubcategories.id, newId));
+      }
+      if (change === 'child-inactive')
+        await db
+          .update(schema.userSubcategories)
+          .set({ isActive: false })
+          .where(eq(schema.userSubcategories.id, newId));
+      if (change === 'config')
+        await db
+          .update(schema.spreadsheetConfigs)
+          .set({ sheetName: 'Replacement' })
+          .where(eq(schema.spreadsheetConfigs.id, configId));
+      if (change === 'foreign-child') input.selected.id = otherChildId;
+      if (change === 'unpresented') {
+        pending.presentation!.presentedAt = null;
+        await storeChildChoice(pending);
+      }
+      const before = await db.select().from(schema.conversationStates);
+      const categories = await db.select().from(schema.userCategories);
+      const children = await db.select().from(schema.userSubcategories);
+      if (change === 'lease')
+        await expect(
+          adapter.execute({
+            ...input,
+            assertExecutionCurrent: () => Promise.reject(new Error('lease lost')),
+          }),
+        ).rejects.toThrow('lease lost');
+      else
+        expect((await adapter.execute(input)).status).toBe(
+          change === 'unpresented' || change === 'foreign-child' ? 'stale' : 'conflict',
+        );
+      expect(await db.select().from(schema.conversationStates)).toEqual(before);
+      expect(await db.select().from(schema.userCategories)).toEqual(categories);
+      expect(await db.select().from(schema.userSubcategories)).toEqual(children);
+      expect(await db.select().from(schema.expenseRecords)).toEqual([]);
+    },
+  );
 
   it('allows the same child name under another parent but rejects a duplicate under this parent', async () => {
     await db.insert(schema.userCategories).values({

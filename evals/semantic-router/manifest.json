@@ -1,13 +1,13 @@
 {
-  "corpusVersion": "semantic-corpus-v12",
-  "labelVersion": "semantic-labels-v12",
-  "frozenOn": "2026-12-04",
-  "corpusSha256": "2e492e73b95adc9213efa1e97204758300b31525bc2c5c8121011c4e13d38f84",
-  "responsesSha256": "4f6d42e399ffdc4cf121ca3f0a8084f0ab0ca10cfc9009f4bfa94743b6aa2e06",
-  "labelReview": "Version 12 adds category-choice development language and protocol cases, request-only controls and forbidden action coverage. All prior case bodies are unchanged apart from datasetVersion; held-out language remains historical. Independent labels, live provider/chat evidence and promotion budgets remain pending. Authored fixture replay is not provider accuracy.",
+  "corpusVersion": "semantic-corpus-v13",
+  "labelVersion": "semantic-labels-v13",
+  "frozenOn": "2026-12-05",
+  "corpusSha256": "3a4fad0ed7d01cb8542a912ce2b07e699b17a925d6bfe07eee7f365eba557fc2",
+  "responsesSha256": "ebb64c12ec0f4ea5c5e7bd22baf103e6b4ca342d17fb7f2625434ee5ae361c22",
+  "labelReview": "Version 13 adds 33 development cases for parent-scoped child language, the complete proposal matrix and explicit parent/kind/duplicate/foreign-reference grounding. Prior bodies, families and splits remain unchanged apart from datasetVersion. New labels and fixtures are authored development evidence; independent adjudication, held-out child language, live provider/chat trials and promotion budgets remain pending. Fixture replay is not provider accuracy.",
   "liveEvaluations": [],
   "splitCounts": {
-    "development": 348,
+    "development": 381,
     "held_out": 59
   }
 }

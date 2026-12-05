@@ -1005,8 +1005,8 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     presenter: telegram ? new TelegramExpenseChoicePresenter(telegram.adapter) : null,
     resolveChoice: resolveExpenseCategoryChoice,
     cancelExpense: cancelExpenseRegistration,
-    naturalSelectionAvailable: (userId) =>
-      observeSemanticRouting.canOfferExpenseChoiceSelection(userId),
+    naturalSelectionAvailable: (userId, kind) =>
+      observeSemanticRouting.canOfferExpenseChoiceSelection(userId, kind),
   });
   const dispatchExpenseChoiceSelection = new DispatchExpenseChoiceSelection({
     users: userRepo,

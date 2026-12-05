@@ -35,7 +35,7 @@ describe('Sha256SemanticRoutingPolicy', () => {
     },
   );
 
-  it('enables only the migrated category-choice substep inside correction', () => {
+  it('enables both migrated choice substeps while keeping ordinary correction unavailable', () => {
     const policy = new Sha256SemanticRoutingPolicy({
       ...config,
       stateModes: { EXPENSE_CORRECTING: 'enabled' },
@@ -50,6 +50,16 @@ describe('Sha256SemanticRoutingPolicy', () => {
     expect(policy.resolve({ ...input, substep: 'category-choice' })).toMatchObject({
       mode: 'enabled',
     });
+    expect(policy.resolve({ ...input, substep: 'subcategory-choice' })).toMatchObject({
+      mode: 'enabled',
+    });
+    expect(
+      policy.canOfferFreeText({
+        userId: 'owner',
+        state: 'EXPENSE_CORRECTING',
+        substep: 'subcategory-choice',
+      }),
+    ).toBe(true);
     expect(policy.resolve({ ...input, substep: null })).toMatchObject({
       mode: 'unavailable',
       code: 'ENABLED_CAPABILITY_UNAVAILABLE',

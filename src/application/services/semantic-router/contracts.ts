@@ -9,7 +9,7 @@ import type { ConversationDecision } from '../../../domain/value-objects/convers
 import { CONTEXTUAL_HELP_TOPICS } from '../../../domain/value-objects/contextual-help';
 import { allowedActionsFor } from './policy';
 
-export const CONTRACT_VERSION = 'semantic-contract-v7';
+export const CONTRACT_VERSION = 'semantic-contract-v8';
 export const helpTopicSchema = z.enum(CONTEXTUAL_HELP_TOPICS);
 export const actionSchema = z.enum([
   'request_choice_controls',

@@ -115,8 +115,8 @@ const REPORTED_RECEIPT =
 const ROUTER_METADATA = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v9',
-  contractVersion: 'semantic-contract-v7' as const,
+  promptVersion: 'semantic-openai-v10',
+  contractVersion: 'semantic-contract-v8' as const,
   latencyMs: 11,
   inputTokens: 18,
   outputTokens: 4,
@@ -173,7 +173,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     const before = await h.stateRepo.findByUserId(h.userId);
     await deliverWebhookAndProcess(h, '/opciones', 98500);
     expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
-    expect(h.messages.at(-1)).toContain('No hay una lista de categorías pendiente');
+    expect(h.messages.at(-1)).toContain('No hay una lista de categorías o subcategorías pendiente');
     expect(h.routerDecide).not.toHaveBeenCalled();
     expect(h.extractExpense).not.toHaveBeenCalled();
     expect(h.appendRow).not.toHaveBeenCalled();
@@ -598,8 +598,8 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       commit: choiceCommit,
       resolveChoice: resolveExpenseCategoryChoice,
       cancelExpense: cancelExpenseRegistration,
-      naturalSelectionAvailable: (userId) =>
-        observeSemanticRouting.canOfferExpenseChoiceSelection(userId),
+      naturalSelectionAvailable: (userId, kind) =>
+        observeSemanticRouting.canOfferExpenseChoiceSelection(userId, kind),
       presenter: new TelegramExpenseChoicePresenter({
         sendMessageWithInlineKeyboard: (id, text) => messaging.sendMessage(id, text),
       }),
@@ -749,6 +749,275 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     expect(h.messages.at(-1)).toContain('1. Comida');
     return { state: state!, choice };
   }
+
+  async function openChildChoice(h: ExpenseFlowHarness, base: number, mapped = true, count = 2) {
+    const config = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+    const parents = await db
+      .insert(schema.userCategories)
+      .values(
+        ['Comida', 'Viajes'].map((rawValue) => ({
+          spreadsheetId: config!.id,
+          rawValue,
+          normalizedValue: rawValue.toLowerCase(),
+          isActive: true,
+        })),
+      )
+      .returning();
+    const parent = parents.find((row) => row.rawValue === 'Comida')!;
+    const foreign = parents.find((row) => row.rawValue === 'Viajes')!;
+    const names =
+      count === 2
+        ? ['Alimentos', 'Restaurante']
+        : Array.from({ length: count }, (_, index) => `Hija ${String(index + 1).padStart(2, '0')}`);
+    await db.insert(schema.userSubcategories).values([
+      ...names.map((rawValue) => ({
+        categoryId: parent.id,
+        rawValue,
+        normalizedValue: rawValue.toLowerCase(),
+        isActive: true,
+      })),
+      {
+        categoryId: foreign.id,
+        rawValue: 'Alimentos',
+        normalizedValue: 'alimentos',
+        isActive: true,
+      },
+    ]);
+    await new DrizzleColumnMappingRepository(db).upsertMany([
+      mapping(config!.id, 'categoria', 5),
+      ...(mapped ? [mapping(config!.id, 'subcategoria', 6)] : []),
+    ]);
+    h.extractExpense.mockResolvedValueOnce({
+      ...extractedFor('12'),
+      monto: 10,
+      categoriaRaw: 'Comida',
+    });
+    await deliverWebhookAndProcess(h, 'Comida 10 EUR', base);
+    h.interpretCorrection.mockResolvedValueOnce({
+      intent: 'correction',
+      changedFields: ['subcategoria'],
+      monto: null,
+      moneda: null,
+      categoriaRaw: null,
+      subcategoriaRaw: 'Peajes',
+      fechaRaw: null,
+    });
+    await deliverWebhookAndProcess(h, 'subcategoría: Peajes', base + 1);
+    const state = (await h.stateRepo.findByUserId(h.userId))!;
+    const choice = parseExpenseCategoryChoice(state.statePayload)!;
+    expect(choice).toMatchObject({
+      kind: 'subcategory',
+      parentCategoryId: parent.id,
+      parentCategoryName: 'Comida',
+      presentation: { presentedAt: expect.any(String) },
+    });
+    expect(h.messages.at(-1)).toContain('dentro de "Comida"');
+    return { state, choice, parent, foreign };
+  }
+
+  it.each(['la primera', 'usá Alimentos', 'button'])(
+    'selects a parent-scoped child through webhook %s, rejects duplicates and saves only with current review controls',
+    async (reference) => {
+      const h = await buildHarness();
+      const { state, choice, parent } = await openChildChoice(h, 98500);
+      const catalog = await db.select().from(schema.userSubcategories);
+      await h.queueRepo.enqueue(h.userId, 'Taxi 20 EUR', 'telegram');
+      const queue = await h.queueRepo.findByUserId(h.userId);
+      const calls = h.routerDecide.mock.calls.length;
+      const callback = encodeExpenseChoiceCallback({
+        action: 's',
+        reference: choice.presentation!.presentationId,
+        position: 1,
+      });
+      if (reference === 'button') {
+        h.routerDecide.mockRejectedValue(new Error('provider outage'));
+        const jobs = await deliverWebhook(h, '', 98502, callback);
+        await processMessageJob({ data: jobs[0] } as Job<ProcessMessageJobData>, h.deps);
+      } else await deliverWebhookAndProcess(h, reference, 98502, true);
+      const review = await h.stateRepo.findByUserId(h.userId);
+      expect(review).toMatchObject({
+        currentState: 'EXPENSE_REVIEW',
+        expiresAt: state.expiresAt,
+        statePayload: {
+          resolvedCategoryId: parent.id,
+          resolvedCategory: 'Comida',
+          resolvedSubcategoryId: choice.presentation!.options[0]!.id,
+          resolvedSubcategory: 'Alimentos',
+          correctionCycles: choice.correctionCycles,
+        },
+      });
+      expect(h.summaries.at(-1)?.summary).toMatchObject({
+        category: 'Comida',
+        subcategory: 'Alimentos',
+      });
+      expect(h.routerDecide.mock.calls.length - calls).toBe(reference === 'button' ? 0 : 1);
+      expect(h.appendRow).not.toHaveBeenCalled();
+      expect(await h.expenseRepo.findLatestByUserId(h.userId)).toBeNull();
+      expect(await db.select().from(schema.userSubcategories)).toEqual(catalog);
+      expect(await h.queueRepo.findByUserId(h.userId)).toEqual(queue);
+      const old = await deliverWebhook(h, '', 98503, callback);
+      await processMessageJob({ data: old[0] } as Job<ProcessMessageJobData>, h.deps);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(review);
+      await processMessageJob(
+        callbackJob(h, choice.original.reviewBinding!, 'old-child-review', futureTimestamp()),
+        h.deps,
+      );
+      expect(h.appendRow).not.toHaveBeenCalled();
+      const current = await currentReviewCallback(h, 'child-final-confirm');
+      await processMessageJob(current, h.deps);
+      await processMessageJob(current, h.deps);
+      expect(h.appendRow).toHaveBeenCalledOnce();
+      expect(await h.expenseRepo.findLatestByUserId(h.userId)).toMatchObject({
+        categoryId: parent.id,
+        subcategoryId: choice.presentation!.options[0]!.id,
+      });
+      expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+        currentState: 'EXPENSE_REVIEW',
+        statePayload: { rawMessage: 'Taxi 20 EUR' },
+      });
+    },
+  );
+
+  it('keeps an unmapped child visible in the review with truthful column guidance and no early write', async () => {
+    const h = await buildHarness();
+    await openChildChoice(h, 98600, false);
+    expect(h.messages.at(-1)).toContain('columna de subcategoría');
+    await deliverWebhookAndProcess(h, 'la primera', 98602, true);
+    expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+      currentState: 'EXPENSE_REVIEW',
+      statePayload: { resolvedSubcategory: 'Alimentos', subcategoryEnabled: true },
+    });
+    expect(h.summaries.at(-1)?.summary).toMatchObject({
+      category: 'Comida',
+      subcategory: 'Alimentos',
+    });
+    expect(h.appendRow).not.toHaveBeenCalled();
+  });
+
+  it.each(['off', 'shadow'] as const)(
+    'keeps queued child text read-only after %s rollback and formal recovery preserves FIFO',
+    async (mode) => {
+      const h = await buildHarness();
+      const { state } = await openChildChoice(h, 98700);
+      const queued = job(h, 'la primera', 'child-queued-before-rollback', futureTimestamp());
+      h.setMode(mode);
+      await processMessageJob(queued, h.deps);
+      for (const [index, raw] of [
+        'elegir Alimentos',
+        'sí',
+        'cancelar',
+        'agregar',
+        'volver',
+        '/cancelar gasto',
+      ].entries())
+        await deliverWebhookAndProcess(h, raw, 98702 + index);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(state);
+      h.routerDecide.mockRejectedValue(new Error('provider outage'));
+      const calls = h.routerDecide.mock.calls.length;
+      await deliverWebhookAndProcess(h, '/opciones', 98720);
+      expect(h.messages.at(-1)).not.toContain('la primera');
+      expect((await h.stateRepo.findByUserId(h.userId))?.expiresAt).toEqual(state.expiresAt);
+      await h.queueRepo.enqueue(h.userId, 'Taxi 20 EUR', 'telegram');
+      await h.queueRepo.enqueue(h.userId, 'Farmacia 8 EUR', 'telegram');
+      await deliverWebhookAndProcess(h, '/cancelar', 98721);
+      expect(h.routerDecide).toHaveBeenCalledTimes(calls);
+      expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+        currentState: 'EXPENSE_REVIEW',
+        statePayload: { rawMessage: 'Taxi 20 EUR' },
+      });
+      expect((await h.queueRepo.findByUserId(h.userId)).map((row) => row.rawMessage)).toEqual([
+        'Farmacia 8 EUR',
+      ]);
+      expect(h.appendRow).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['parent', 'move', 'lease'] as const)(
+    'rejects a child %s change during interpretation without mutating draft, queue or catalog',
+    async (change) => {
+      const h = await buildHarness();
+      const { state, choice, parent, foreign } = await openChildChoice(h, 98800);
+      const calls = h.routerDecide.mock.calls.length;
+      h.routerDecide.mockImplementationOnce(async (input) => {
+        if (change === 'parent')
+          await db
+            .update(schema.userCategories)
+            .set({ rawValue: 'Renamed' })
+            .where(eq(schema.userCategories.id, parent.id));
+        if (change === 'move')
+          await db
+            .update(schema.userSubcategories)
+            .set({ categoryId: foreign.id })
+            .where(eq(schema.userSubcategories.id, choice.presentation!.options[1]!.id));
+        if (change === 'lease')
+          await redis.set('process-message:lock:' + h.userId, 'child-successor', 'PX', 60000);
+        return {
+          status: 'proposed',
+          decision: semanticDecision(input.state, input.rawMessage),
+          metadata: ROUTER_METADATA,
+        };
+      });
+      await deliverWebhookAndProcess(h, 'la primera', 98802, true);
+      expect(h.routerDecide).toHaveBeenCalledTimes(calls + 1);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(state);
+      expect(await h.queueRepo.findByUserId(h.userId)).toEqual([]);
+      expect(await h.expenseRepo.findLatestByUserId(h.userId)).toBeNull();
+      expect(h.appendRow).not.toHaveBeenCalled();
+      if (change === 'parent') {
+        await deliverWebhookAndProcess(h, '/opciones', 98803);
+        expect(await h.stateRepo.findByUserId(h.userId)).toEqual(state);
+      }
+    },
+  );
+
+  it('recovers legacy child pages, invalidates old pages and keeps add consent independent', async () => {
+    const h = await buildHarness();
+    const { state, choice } = await openChildChoice(h, 98900, true, 21);
+    const { presentation: _presentation, ...legacy } = choice;
+    await h.stateRepo.transition({
+      userId: h.userId,
+      expected: {
+        revision: state.revision,
+        currentState: 'EXPENSE_CORRECTING',
+        expiry: 'unexpired',
+      },
+      nextState: 'EXPENSE_CORRECTING',
+      payload: { ...legacy },
+      expiresAt: state.expiresAt,
+    });
+    const calls = h.routerDecide.mock.calls.length;
+    await deliverWebhookAndProcess(h, 'la primera', 98902);
+    expect(h.routerDecide).toHaveBeenCalledTimes(calls);
+    const current = parseExpenseCategoryChoice(
+      (await h.stateRepo.findByUserId(h.userId))?.statePayload,
+    )!;
+    const click = async (action: 'n' | 's' | 'a', reference: string, id: number) => {
+      const jobs = await deliverWebhook(
+        h,
+        '',
+        id,
+        encodeExpenseChoiceCallback(
+          action === 's' ? { action, reference, position: 1 } : { action, reference },
+        ),
+      );
+      await processMessageJob({ data: jobs[0] } as Job<ProcessMessageJobData>, h.deps);
+    };
+    await click('n', current.presentation!.presentationId, 98903);
+    const page = (await h.stateRepo.findByUserId(h.userId))!;
+    const shown = parseExpenseCategoryChoice(page.statePayload)!;
+    expect(shown.presentation!.options.map((row) => row.label)).toEqual(['Hija 21']);
+    await click('s', current.presentation!.presentationId, 98904);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(page);
+    await click('a', shown.presentation!.presentationId, 98905);
+    const confirm = await h.stateRepo.findByUserId(h.userId);
+    expect(confirm?.statePayload?.stage).toBe('confirm');
+    expect(h.messages.at(-1)).toContain('"Peajes" dentro de "Comida"');
+    const catalog = await db.select().from(schema.userSubcategories);
+    await click('s', shown.presentation!.presentationId, 98906);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(confirm);
+    expect(await db.select().from(schema.userSubcategories)).toEqual(catalog);
+    expect(h.appendRow).not.toHaveBeenCalled();
+  });
 
   it.each(['la primera', 'usá Comida', 'button'])(
     'selects a category through webhook %s, rejects old controls and saves once with current review controls',
@@ -1171,9 +1440,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         policyOutcome: 'allowed_enabled',
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v9',
-        contractVersion: 'semantic-contract-v7',
-        policyVersion: 'semantic-policy-v8',
+        promptVersion: 'semantic-openai-v10',
+        contractVersion: 'semantic-contract-v8',
+        policyVersion: 'semantic-policy-v9',
         latencyMs: 11,
       }),
       expect.objectContaining({ state: 'EXPENSE_REVIEW', policyOutcome: 'deterministic_bypass' }),
@@ -2067,7 +2336,14 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
 
 function mapping(
   spreadsheetId: string,
-  GasttoField: 'monto' | 'moneda' | 'fecha' | 'concepto' | 'medio_pago',
+  GasttoField:
+    | 'monto'
+    | 'moneda'
+    | 'fecha'
+    | 'concepto'
+    | 'medio_pago'
+    | 'categoria'
+    | 'subcategoria',
   columnIndex: number,
 ) {
   return {
@@ -2119,13 +2395,18 @@ function extractedFor(rawMessage: string) {
 
 function semanticDecision(state: string, rawMessage: string) {
   if (state === 'EXPENSE_CORRECTING')
-    return rawMessage === 'la primera' || rawMessage === 'usá Comida'
+    return rawMessage === 'la primera' ||
+      rawMessage === 'usá Comida' ||
+      rawMessage === 'usá Alimentos'
       ? {
           action: 'select_option' as const,
-          userReference: rawMessage === 'la primera' ? 'la primera' : 'Comida',
+          userReference: rawMessage === 'la primera' ? 'la primera' : rawMessage.slice(4),
         }
       : { action: 'request_clarification' as const, reason: 'ambiguous_reference' as const };
-  if (state === 'EXPENSE_REVIEW' && rawMessage === 'categoría: Mascotas')
+  if (
+    state === 'EXPENSE_REVIEW' &&
+    (rawMessage === 'categoría: Mascotas' || rawMessage === 'subcategoría: Peajes')
+  )
     return { action: 'correct_expense' as const };
   if (
     ['IDLE', 'EXPENSE_REVIEW'].includes(state) &&

@@ -286,14 +286,17 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
 
   constructor(private readonly deps: ObserveSemanticRoutingDeps) {}
 
-  canOfferExpenseChoiceSelection(userId: string): boolean {
+  canOfferExpenseChoiceSelection(
+    userId: string,
+    kind: 'category' | 'subcategory' = 'category',
+  ): boolean {
     return (
       this.deps.router !== null &&
       this.deps.expenseChoiceSelectionAvailable !== false &&
       this.deps.policy.canOfferFreeText?.({
         userId,
         state: 'EXPENSE_CORRECTING',
-        substep: 'category-choice',
+        substep: kind === 'category' ? 'category-choice' : 'subcategory-choice',
       }) === true
     );
   }

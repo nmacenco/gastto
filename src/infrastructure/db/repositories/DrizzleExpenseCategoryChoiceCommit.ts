@@ -74,7 +74,6 @@ export class DrizzleExpenseCategoryChoiceCommit implements ExpenseCategoryChoice
           throw new ConflictingChoice();
         if (
           !input.selected.add &&
-          stored.kind === 'category' &&
           input.channel !== 'whatsapp' &&
           (!stored.presentation?.presentedAt ||
             !stored.presentation.options.some(

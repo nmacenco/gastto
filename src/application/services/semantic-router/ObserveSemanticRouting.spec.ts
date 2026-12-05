@@ -28,8 +28,8 @@ function buildDeps() {
         metadata: {
           provider: 'openai',
           model: 'gpt-4o-mini-2024-07-18',
-          promptVersion: 'semantic-openai-v9',
-          contractVersion: 'semantic-contract-v7',
+          promptVersion: 'semantic-openai-v10',
+          contractVersion: 'semantic-contract-v8',
           latencyMs: 12,
           inputTokens: 10,
           outputTokens: 3,
@@ -69,6 +69,12 @@ describe('ObserveSemanticRouting', () => {
     };
     const observer = new ObserveSemanticRouting(deps);
     expect(observer.canOfferExpenseChoiceSelection('owner')).toBe(true);
+    expect(observer.canOfferExpenseChoiceSelection('owner', 'subcategory')).toBe(true);
+    expect(deps.policy.canOfferFreeText).toHaveBeenLastCalledWith({
+      userId: 'owner',
+      state: 'EXPENSE_CORRECTING',
+      substep: 'subcategory-choice',
+    });
     expect(new ObserveSemanticRouting(buildDeps()).canOfferExpenseChoiceSelection('owner')).toBe(
       false,
     );
@@ -113,7 +119,7 @@ describe('ObserveSemanticRouting', () => {
         provider: 'openai',
         model: 'test',
         promptVersion: 'test',
-        contractVersion: 'semantic-contract-v7',
+        contractVersion: 'semantic-contract-v8',
         latencyMs: 1,
         inputTokens: 1,
         outputTokens: 1,
@@ -202,8 +208,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v9',
-        contractVersion: 'semantic-contract-v7',
+        promptVersion: 'semantic-openai-v10',
+        contractVersion: 'semantic-contract-v8',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -247,8 +253,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v9',
-        contractVersion: 'semantic-contract-v7',
+        promptVersion: 'semantic-openai-v10',
+        contractVersion: 'semantic-contract-v8',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -361,8 +367,8 @@ describe('ObserveSemanticRouting', () => {
         metadata: {
           provider: 'openai',
           model: 'gpt-4o-mini-2024-07-18',
-          promptVersion: 'semantic-openai-v9',
-          contractVersion: 'semantic-contract-v7',
+          promptVersion: 'semantic-openai-v10',
+          contractVersion: 'semantic-contract-v8',
           latencyMs: 12,
           inputTokens: 10,
           outputTokens: 3,
@@ -442,8 +448,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v9',
-        contractVersion: 'semantic-contract-v7',
+        promptVersion: 'semantic-openai-v10',
+        contractVersion: 'semantic-contract-v8',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -572,8 +578,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v9',
-        contractVersion: 'semantic-contract-v7',
+        promptVersion: 'semantic-openai-v10',
+        contractVersion: 'semantic-contract-v8',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -604,8 +610,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v9',
-        contractVersion: 'semantic-contract-v7',
+        promptVersion: 'semantic-openai-v10',
+        contractVersion: 'semantic-contract-v8',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -716,8 +722,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v9',
-        contractVersion: 'semantic-contract-v7',
+        promptVersion: 'semantic-openai-v10',
+        contractVersion: 'semantic-contract-v8',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -777,8 +783,8 @@ describe('ObserveSemanticRouting', () => {
         metadata: {
           provider: 'openai',
           model: 'gpt-4o-mini-2024-07-18',
-          promptVersion: 'semantic-openai-v9',
-          contractVersion: 'semantic-contract-v7',
+          promptVersion: 'semantic-openai-v10',
+          contractVersion: 'semantic-contract-v8',
           latencyMs: 12,
           inputTokens: 10,
           outputTokens: 3,

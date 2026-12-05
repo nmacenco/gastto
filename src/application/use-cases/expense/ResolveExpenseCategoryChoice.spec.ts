@@ -220,6 +220,7 @@ describe('ResolveExpenseCategoryChoice', () => {
     });
     expect(
       await another.flow.reply({
+        channel: 'whatsapp',
         userId: 'user-1',
         rawMessage: 'volver',
         receivedAt: new Date().toISOString(),
