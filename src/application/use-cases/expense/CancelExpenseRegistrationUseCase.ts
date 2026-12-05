@@ -1,3 +1,9 @@
+import {
+  isExpenseChoiceScope,
+  parseChoiceRecoveryCommand,
+} from '../../services/expense-choice-controls';
+import { parseExpenseCategoryChoice } from './ExpenseCategoryChoiceState';
+import type { ExpenseChoiceCallback } from '../../../domain/value-objects/expense-choice-callback';
 // LAYER: Application
 // Cancels an in-progress expense registration without touching expense records.
 
@@ -35,6 +41,12 @@ interface CancelExpenseRegistrationInputBase {
 export type CancelExpenseRegistrationInput = CancelExpenseRegistrationInputBase &
   (
     | { source: 'text' | 'callback' }
+    | {
+        source: 'choice_callback';
+        expected: ConversationStatePrecondition;
+        choiceCallback: ExpenseChoiceCallback;
+        receivedAt: string;
+      }
     | { source: 'semantic'; expected: ConversationStatePrecondition }
     | { source: 'formal'; expected: ConversationStatePrecondition; rawMessage: string }
   );
@@ -57,6 +69,29 @@ export class CancelExpenseRegistrationUseCase {
     if (input.channel !== undefined && input.channel !== 'telegram' && input.channel !== 'whatsapp')
       return { status: 'not_requested' };
     const observed = this.deps.transitionState.currentState(input.userId);
+    if (isExpenseChoiceScope(observed, input.channel)) {
+      const choice = parseExpenseCategoryChoice(observed?.statePayload);
+      const presentation = choice?.presentation;
+      const validFormal =
+        input.source === 'formal' && parseChoiceRecoveryCommand(input.rawMessage) === '/cancelar';
+      const validCallback =
+        input.source === 'choice_callback' &&
+        input.choiceCallback.action === 'x' &&
+        choice?.stage === 'choose' &&
+        presentation?.presentedAt &&
+        input.choiceCallback.reference === presentation.presentationId &&
+        Number.isFinite(Date.parse(input.receivedAt)) &&
+        Date.parse(input.receivedAt) > Date.parse(presentation.presentedAt);
+      const compatibilityText = choice?.stage === 'confirm' && input.source === 'text';
+      if (
+        (observed?.statePayload?.executionClaim !== null &&
+          observed?.statePayload?.executionClaim !== undefined) ||
+        (!validFormal && !validCallback && !compatibilityText) ||
+        !observed?.expiresAt ||
+        observed.expiresAt.getTime() <= Date.now()
+      )
+        return { status: 'not_requested' };
+    } else if (input.source === 'choice_callback') return { status: 'not_requested' };
     if (
       input.channel !== 'whatsapp' &&
       (input.currentState === 'EXPENSE_REVIEW' || observed?.currentState === 'EXPENSE_REVIEW')
@@ -104,7 +139,9 @@ export class CancelExpenseRegistrationUseCase {
       targetState: 'IDLE',
       payload: null,
       expiresAt: null,
-      ...(input.source === 'semantic' || input.source === 'formal'
+      ...(input.source === 'semantic' ||
+      input.source === 'formal' ||
+      input.source === 'choice_callback'
         ? { expected: input.expected }
         : {}),
     });

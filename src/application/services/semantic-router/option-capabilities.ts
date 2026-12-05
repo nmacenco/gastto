@@ -18,7 +18,9 @@ export function isOptionSelectionSemanticDecision(
 
 export function isEnabledOptionSelectionState(state: ConversationState): boolean {
   return (
-    (state.currentState === 'ONBOARDING_FILE' || state.currentState === 'ONBOARDING_SHEET') &&
+    (state.currentState === 'ONBOARDING_FILE' ||
+      state.currentState === 'ONBOARDING_SHEET' ||
+      state.currentState === 'EXPENSE_CORRECTING') &&
     projectOptionSelectionSnapshot(state) !== null
   );
 }

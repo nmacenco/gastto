@@ -1,3 +1,5 @@
+Scoped follow-up: [Bind Natural Category Choices to Delivered Controls](./2026-12-05-bind-natural-category-choices-to-delivered-controls.md) applies to Telegram category choose. The historical ADR summaries below retain their original scope.
+
 ---
 
 **Producto:** Gastto — Asistente Financiero Conversacional **Release:** Release 1 — MVP **Fecha:** Abril 2025 **Autor:** Arquitectura de Producto / Engineering Lead **Revisores:** Tech Lead, Product Owner, Senior Dev **Stack base:** Fastify + TypeScript · Node.js (Clean Architecture) · LLM (Claude API) · Fly.io

@@ -1,3 +1,12 @@
+import {
+  isExpenseChoiceScope,
+  parseChoiceRecoveryCommand,
+  expenseChoiceGuidance,
+  expenseChoiceStale,
+  expenseChoiceCopies,
+} from '../../application/services/expense-choice-controls';
+import type { RequestExpenseChoiceControls } from '../../application/use-cases/expense/RequestExpenseChoiceControls';
+import type { DispatchExpenseChoiceSelection } from '../../application/use-cases/expense/DispatchExpenseChoiceSelection';
 import type { RequestExpenseReviewControls } from '../../application/use-cases/expense/RequestExpenseReviewControls';
 import {
   isExplicitReviewScope,
@@ -199,6 +208,8 @@ export interface MessageWorkerDeps {
   sendGuidance: SendExpenseGuidance;
   correctExpense: CorrectExpenseUseCase | null;
   resolveExpenseCategoryChoice?: ResolveExpenseCategoryChoice | null;
+  requestExpenseChoiceControls?: RequestExpenseChoiceControls | null;
+  dispatchExpenseChoiceSelection?: DispatchExpenseChoiceSelection | null;
   generateExpenseSummary: GenerateExpenseSummaryUseCase | null;
   resolveExpenseSummaryAction: ResolveExpenseSummaryActionUseCase | null;
   cancelExpenseRegistration: CancelExpenseRegistrationUseCase;
@@ -333,6 +344,10 @@ export async function processMessageJob(
       await opts.transitionState.assertExecutionIsCurrent(userId);
       const currentState = conversationState?.currentState ?? 'IDLE';
       const migratedReview = isExplicitReviewScope(conversationState, channel);
+      const migratedChoice = isExpenseChoiceScope(conversationState, channel);
+      const migratedChoiceChoosing =
+        migratedChoice &&
+        parseExpenseCategoryChoice(conversationState?.statePayload)?.stage === 'choose';
       let earlySemanticObserved = false;
       const observeInformationBeforeOAuth = async (): Promise<boolean> => {
         if (
@@ -345,6 +360,7 @@ export async function processMessageJob(
           !['IDLE', 'EXPENSE_REVIEW'].includes(currentState) ||
           data.callbackData !== undefined ||
           (!migratedReview &&
+            !migratedChoiceChoosing &&
             (data.rawMessage.trim().toLowerCase() === 'continuar' ||
               isStartOnboardingCommand(data.rawMessage) ||
               isSettingsCommand(data.rawMessage) ||
@@ -505,6 +521,68 @@ export async function processMessageJob(
           );
           return true;
         }
+      };
+      const handleChoiceRecovery = async (): Promise<boolean> => {
+        const callback = data.callbackData !== undefined && 'choice' in data.callbackData;
+        const command =
+          data.callbackData === undefined ? parseChoiceRecoveryCommand(data.rawMessage) : null;
+        if (!callback && !command) return false;
+        if (command === '/cancelar' && !migratedChoice) return false;
+        if (!conversationState || !migratedChoice) {
+          await messaging.sendMessage(
+            externalId,
+            command === '/opciones' ? expenseChoiceCopies.noActive : expenseChoiceStale,
+          );
+          return true;
+        }
+        await opts.transitionState.assertExecutionIsCurrent(userId);
+        if (getFinancialExecutionClaim(conversationState.statePayload)) {
+          await messaging.sendMessage(externalId, expenseCopies.financialOutcomeUnknown());
+          return true;
+        }
+        const expected = opts.transitionState.precondition(conversationState, 'unexpired');
+        if (command === '/cancelar') {
+          const choice = parseExpenseCategoryChoice(conversationState.statePayload);
+          const result = await opts.cancelExpenseRegistration.execute({
+            userId,
+            chatId: externalId,
+            channel,
+            currentState: 'EXPENSE_CORRECTING',
+            expected,
+            source: 'formal',
+            rawMessage: data.rawMessage,
+            completedCount: choice?.original.queueRegisteredCount ?? 0,
+          });
+          if (result.status !== 'cancelled')
+            await messaging.sendMessage(externalId, expenseChoiceStale);
+        } else if (callback) {
+          const result = await opts.requestExpenseChoiceControls?.handleCallback({
+            userId,
+            externalId,
+            channel,
+            expected,
+            callbackData:
+              data.callbackData && 'choice' in data.callbackData ? data.callbackData.choice : '',
+            receivedAt: data.receivedAt,
+          });
+          opts.logger.info?.({
+            event: 'expense_choice_callback',
+            kind: 'category',
+            outcome: result?.status ?? 'unavailable',
+          });
+          if (result?.status === 'review')
+            await presentExpenseChoiceReview(userId, result.payload, messaging, externalId, opts);
+          else if (result?.status === 'confirm')
+            await messaging.sendMessage(externalId, expenseChoiceConfirmationCopy(result.choice));
+          else if (result?.status !== 'presented' && result?.status !== 'cancelled')
+            await messaging.sendMessage(externalId, expenseChoiceStale);
+        } else {
+          const choice = parseExpenseCategoryChoice(conversationState.statePayload);
+          if (choice?.stage === 'confirm')
+            await messaging.sendMessage(externalId, expenseChoiceConfirmationCopy(choice));
+          else await presentCurrentExpenseChoice(userId, externalId, channel, opts, messaging);
+        }
+        return true;
       };
       const handleReviewRecovery = async (): Promise<boolean> => {
         const command =
@@ -710,9 +788,11 @@ export async function processMessageJob(
           }
           return;
         }
+        if (await handleChoiceRecovery()) return;
         if (await handleReviewRecovery()) return;
         if (
           !migratedReview &&
+          !migratedChoiceChoosing &&
           data.callbackData === undefined &&
           isExplicitCancelCommand(data.rawMessage) &&
           conversationState !== null &&
@@ -793,6 +873,7 @@ export async function processMessageJob(
         return;
       }
       await opts.transitionState.assertExecutionIsCurrent(userId);
+      if (await handleChoiceRecovery()) return;
       if (await handleReviewRecovery()) return;
       if (await observeInformationBeforeOAuth()) return;
       const idleConfig =
@@ -800,7 +881,7 @@ export async function processMessageJob(
           ? await opts.spreadsheetConfigRepository.findByUserId(userId)
           : null;
       const deterministicDecision: DeterministicRoutingDecision =
-        migratedReview && data.callbackData === undefined
+        (migratedReview || migratedChoiceChoosing) && data.callbackData === undefined
           ? { kind: 'fsm_handler' }
           : opts.deterministicRoutingPolicy.decide({
               state: currentState,
@@ -824,9 +905,11 @@ export async function processMessageJob(
             currentState === 'SETTINGS_MAPPING' ||
             currentState === 'SETTINGS_CATEGORIES' ||
             (!migratedReview &&
+              !migratedChoiceChoosing &&
               data.callbackData === undefined &&
               isSettingsCommand(data.rawMessage)) ||
             (!migratedReview &&
+              !migratedChoiceChoosing &&
               data.callbackData === undefined &&
               isExplicitCancelCommand(data.rawMessage)) ||
             (currentState === 'IDLE' &&
@@ -838,13 +921,23 @@ export async function processMessageJob(
               !isCancelIntent(data.rawMessage) &&
               !isUndoIntent(data.rawMessage)) ||
             (!migratedReview &&
+              !migratedChoiceChoosing &&
               currentState === 'EXPENSE_REVIEW' &&
               data.callbackData === undefined &&
               parseExpensePaymentCommand(data.rawMessage) !== null) ||
-            (currentState === 'EXPENSE_CORRECTING' &&
+            (!migratedChoiceChoosing &&
+              currentState === 'EXPENSE_CORRECTING' &&
               parseExpenseCategoryChoice(conversationState?.statePayload) !== null)
           ) {
             await routeByState(currentState, data, conversationState, opts, messaging);
+            return;
+          }
+          if (
+            migratedChoiceChoosing &&
+            data.callbackData === undefined &&
+            !parseExpenseCategoryChoice(conversationState?.statePayload)?.presentation?.presentedAt
+          ) {
+            await presentCurrentExpenseChoice(userId, externalId, channel, opts, messaging);
             return;
           }
           let semanticTurn = earlySemanticTurn;
@@ -878,6 +971,33 @@ export async function processMessageJob(
             await messaging.sendMessage(
               externalId,
               await currentSemanticGuidance(opts, userId, channel, 'unsupported_action'),
+            );
+            return;
+          }
+          if (semanticTurn?.status === 'choice_controls') {
+            const result = await opts.requestExpenseChoiceControls?.execute({
+              userId,
+              externalId,
+              channel,
+              expected: semanticTurn.expected,
+              intent: semanticTurn.decision.intent,
+            });
+            await opts.transitionState.assertExecutionIsCurrent(userId);
+            let delivery: 'success' | 'failure' = 'success';
+            if (result?.status !== 'presented') {
+              const sent = await messaging.sendMessage(
+                externalId,
+                result?.status === 'current_controls'
+                  ? expenseChoiceCopies.controls
+                  : expenseChoiceGuidance,
+              );
+              delivery = sent.status;
+            }
+            opts.observeSemanticRouting.recordChoiceControlsDispatch?.(
+              semanticTurn,
+              result?.status ?? 'unavailable',
+              delivery,
+              Boolean(opts.requestExpenseChoiceControls),
             );
             return;
           }
@@ -1037,6 +1157,46 @@ export async function processMessageJob(
             return;
           }
           if (semanticTurn?.status === 'option_selection' && conversationState !== null) {
+            if (semanticTurn.snapshot.state === 'EXPENSE_CORRECTING') {
+              const result = await opts.dispatchExpenseChoiceSelection?.execute({
+                userId,
+                externalId,
+                channel,
+                conversationState,
+                expected: semanticTurn.expected,
+                snapshot: semanticTurn.snapshot,
+                decision: semanticTurn.decision,
+                receivedAt: data.receivedAt,
+              });
+              await opts.transitionState.assertExecutionIsCurrent(userId);
+              opts.observeSemanticRouting.recordOptionDispatch?.(
+                semanticTurn,
+                result ?? { status: 'unavailable' },
+              );
+              if (result?.status === 'review')
+                await presentExpenseChoiceReview(
+                  userId,
+                  result.payload,
+                  messaging,
+                  externalId,
+                  opts,
+                );
+              else
+                await messaging.sendMessage(
+                  externalId,
+                  result?.status === 'clarification_required'
+                    ? result.reason === 'ambiguous_reference'
+                      ? expenseChoiceCopies.ambiguous
+                      : expenseChoiceCopies.invalidReference(
+                          parseExpenseCategoryChoice(conversationState.statePayload)!,
+                          opts.observeSemanticRouting.canOfferExpenseChoiceSelection?.(userId) ===
+                            true,
+                        )
+                    : expenseChoiceStale,
+                );
+              return;
+            }
+
             if (
               opts.dispatchOptionSelection === null ||
               opts.dispatchOptionSelection === undefined
@@ -1077,6 +1237,10 @@ export async function processMessageJob(
                 await currentSemanticGuidance(opts, userId, channel, outcome.reason),
               );
             }
+            return;
+          }
+          if (migratedChoiceChoosing && data.callbackData === undefined) {
+            await messaging.sendMessage(externalId, expenseChoiceGuidance);
             return;
           }
           if (migratedReview && data.callbackData === undefined) {
@@ -1346,6 +1510,11 @@ async function routeByState(
   // may replace it while its outcome is unresolved.
   if (getFinancialExecutionClaim(conversationState?.statePayload ?? null) !== null) {
     await messaging.sendMessage(externalId, expenseCopies.financialOutcomeUnknown());
+    return;
+  }
+
+  if (jobData.callbackData && 'choice' in jobData.callbackData) {
+    await messaging.sendMessage(externalId, expenseChoiceStale);
     return;
   }
 
@@ -1761,6 +1930,14 @@ async function routeByState(
       return;
     }
     await opts.settingsDestinationFlow.reply(conversationState, rawMessage, externalId);
+    return;
+  }
+
+  if (
+    isExpenseChoiceScope(conversationState, channel) &&
+    parseExpenseCategoryChoice(conversationState?.statePayload)?.stage === 'choose'
+  ) {
+    await messaging.sendMessage(externalId, expenseChoiceGuidance);
     return;
   }
 
@@ -2560,7 +2737,8 @@ async function presentZeroAmountConfirmation(
   externalId: string,
   opts: MessageWorkerDeps,
 ): Promise<void> {
-  await messaging.sendMessage(externalId, expenseCopies.zeroAmountConfirmation());
+  const delivery = await messaging.sendMessage(externalId, expenseCopies.zeroAmountConfirmation());
+  if (delivery.status !== 'success') return;
   const state = opts.transitionState.currentState(userId);
   const normalized = tryNormalizeExpenseReviewPayload(state?.statePayload ?? payload);
   if (
@@ -2921,6 +3099,10 @@ async function handleExpenseReview(
   const { userId, rawMessage, externalId, callbackData } = jobData;
   const reviewPayload = tryNormalizeExpenseReviewPayload(statePayload);
 
+  if (callbackData && 'choice' in callbackData) {
+    await messaging.sendMessage(externalId, expenseChoiceStale);
+    return;
+  }
   const paymentAction = callbackData === undefined ? parseExpensePaymentCommand(rawMessage) : null;
   if (paymentAction && opts.resolveExpensePaymentMethod && reviewPayload) {
     const state = opts.transitionState.currentState(userId);
@@ -3059,11 +3241,12 @@ async function handleExpenseCorrection(
       userId,
       rawMessage,
       receivedAt: jobData.receivedAt,
+      channel,
     });
     if (result.status === 'review')
-      await presentExpenseSummary(userId, result.payload, messaging, externalId, opts);
+      await presentExpenseChoiceReview(userId, result.payload, messaging, externalId, opts);
     else if (result.status === 'choose')
-      await messaging.sendMessage(externalId, expenseChoiceCopy(result.choice));
+      await presentCurrentExpenseChoice(userId, externalId, channel, opts, messaging);
     else if (result.status === 'confirm')
       await messaging.sendMessage(externalId, expenseChoiceConfirmationCopy(result.choice));
     else if (result.status === 'invalid') {
@@ -3276,7 +3459,14 @@ async function renderExpenseReviewReplyOutcome(
         correction: outcome,
       });
       if (result.status === 'choose')
-        await messaging.sendMessage(externalId, expenseChoiceCopy(result.choice));
+        await presentCurrentExpenseChoice(
+          userId,
+          externalId,
+          channel,
+          opts,
+          messaging,
+          result.choice,
+        );
       else await messaging.sendMessage(externalId, expenseCopies.staleReview());
       return;
     }
@@ -3285,6 +3475,52 @@ async function renderExpenseReviewReplyOutcome(
       await presentExpenseSummary(userId, outcome.payload, messaging, externalId, opts);
       return;
   }
+}
+
+async function presentExpenseChoiceReview(
+  userId: string,
+  payload: ExpenseReviewPayload,
+  messaging: MessagingOutputPort,
+  externalId: string,
+  opts: MessageWorkerDeps,
+): Promise<void> {
+  if (payload.awaitingZeroConfirmation)
+    await presentZeroAmountConfirmation(userId, payload, messaging, externalId, opts);
+  else await presentExpenseSummary(userId, payload, messaging, externalId, opts);
+}
+
+async function presentCurrentExpenseChoice(
+  userId: string,
+  externalId: string,
+  channel: 'telegram' | 'whatsapp',
+  opts: MessageWorkerDeps,
+  messaging: MessagingOutputPort,
+  fallbackChoice?: ExpenseCategoryChoiceState,
+): Promise<void> {
+  const state = opts.transitionState.currentState(userId);
+  const choice = parseExpenseCategoryChoice(state?.statePayload) ?? fallbackChoice;
+  if (!state || !choice) return;
+  if (choice.kind !== 'category' || channel === 'whatsapp') {
+    await messaging.sendMessage(externalId, expenseChoiceCopy(choice));
+    return;
+  }
+  const result = await opts.requestExpenseChoiceControls?.execute({
+    userId,
+    externalId,
+    channel,
+    expected: opts.transitionState.precondition(state, 'unexpired'),
+    intent: 'show',
+  });
+  await opts.transitionState.assertExecutionIsCurrent(userId);
+  if (result?.status !== 'presented')
+    await messaging.sendMessage(
+      externalId,
+      result?.status === 'expired'
+        ? expenseChoiceCopies.expired
+        : result?.status === 'stale'
+          ? expenseChoiceStale
+          : expenseChoiceCopies.unavailable,
+    );
 }
 
 function expenseChoiceCopy(choice: ExpenseCategoryChoiceState): string {
@@ -3471,6 +3707,15 @@ async function currentSemanticGuidance(
 ): Promise<string> {
   const state = await readRecoveryState(() => opts.getConversationState.execute({ userId }));
   const context = resolveRecoveryContext(state);
+  if (isExpenseChoiceScope(state, channel)) {
+    const choice = parseExpenseCategoryChoice(state?.statePayload);
+    return choice && reason !== 'router_failure'
+      ? expenseChoiceCopies.invalidReference(
+          choice,
+          opts.observeSemanticRouting.canOfferExpenseChoiceSelection?.(userId) === true,
+        )
+      : expenseChoiceGuidance;
+  }
   if (context === 'unknown') return expenseCopies.fallbackError(context);
   if (
     context === 'cancellable' &&

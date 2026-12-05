@@ -402,7 +402,11 @@ export class ResolveExpenseSummaryActionUseCase {
   private async handleCorrect(
     input: ResolveExpenseSummaryActionInput & { payload: ExpenseReviewPayload },
   ): Promise<void> {
-    const correctionState = ExpenseCorrectionState.create(input.payload, 0, false);
+    const correctionState = ExpenseCorrectionState.create(
+      input.payload,
+      input.payload.correctionCycles ?? 0,
+      false,
+    );
 
     await this.deps.transitionState.execute({
       userId: input.userId,

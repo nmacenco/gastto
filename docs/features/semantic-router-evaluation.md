@@ -1,8 +1,15 @@
 # Feature: Semantic Router Evaluation
 
+## Natural category-choice boundary (2026-12-05)
+
+Current runtime versions are `semantic-contract-v7` / `semantic-policy-v8`, runtime prompt `semantic-router-v10`, isolated evaluator prompt `semantic-openai-v9` and resolver `option-reference-v2`. Corpus/labels v12 adds 40 development cases: category-choice language and the full proposal matrix, plus forbidden request-choice-controls proposals in earlier scopes. There are 348 development and 59 historical held-out cases. Earlier case bodies/splits/families remain unchanged apart from datasetVersion; fixture/manifest bytes are pinned by SHA-256. The resolver evidence schema now admits the choice snapshot discriminant and its trusted binding fields, which are never projected to the model.
+
+The new `EXPENSE_CORRECTING/category-choice` scope has no independent held-out language acceptance; held-out coverage reports that missing scope explicitly. Authored replay tests protocol/grounding, not provider accuracy. Independent labels, actual provider/chat trials, owner-approved budgets, shadow evidence and rollout acceptance remain pending. [Natural option selection](./natural-option-selection.md) defines delivered category-only behavior and the parent/consent/WhatsApp deferrals. Older version/count records below are historical evidence rather than the current activation tuple.
+
+
 ## Normal review controls (2026-12-02)
 
-Current runtime contracts are `semantic-contract-v5` / `semantic-policy-v6`, runtime prompt `semantic-router-v8` and isolated evaluator prompt `semantic-openai-v7`. Corpus `semantic-corpus-v10` / labels `semantic-labels-v10` adds eleven request-controls protocol scope cases and six Spanish development cases: 280 development and 59 held-out. Prior labels/held-out examples remain unchanged; old legacy allowlists without request-controls continue to represent their narrower protocol scope. New examples have no independent held-out language acceptance. See [review controls](./review-action-controls.md) and its implementation record for verification limits. Historical release reports below are not current activation evidence.
+Historical normal-review contracts were `semantic-contract-v5` / `semantic-policy-v6`, runtime prompt `semantic-router-v8` and isolated evaluator prompt `semantic-openai-v7`. Corpus `semantic-corpus-v10` / labels `semantic-labels-v10` adds eleven request-controls protocol scope cases and six Spanish development cases: 280 development and 59 held-out. Prior labels/held-out examples remain unchanged; old legacy allowlists without request-controls continue to represent their narrower protocol scope. New examples have no independent held-out language acceptance. See [review controls](./review-action-controls.md) and its implementation record for verification limits. Historical release reports below are not current activation evidence.
 
 
 ## Purpose

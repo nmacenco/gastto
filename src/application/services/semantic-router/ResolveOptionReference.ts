@@ -4,7 +4,9 @@ import {
   type ConversationState,
 } from '../../../domain/entities/ConversationState';
 
-export const OPTION_REFERENCE_VERSION = 'option-reference-v1';
+import { parseExpenseCategoryChoice } from '../../use-cases/expense/ExpenseCategoryChoiceState';
+
+export const OPTION_REFERENCE_VERSION = 'option-reference-v2';
 
 export type OptionSelectionState = 'ONBOARDING_FILE' | 'ONBOARDING_SHEET';
 export type OptionSelectionSubstep = null | 'idk';
@@ -14,12 +16,26 @@ export interface DisplayedOptionReference {
   readonly label: string;
 }
 
-export interface OptionSelectionSnapshot {
+interface SpreadsheetOptionSelectionSnapshot {
   readonly revision: string;
   readonly state: OptionSelectionState;
   readonly substep: OptionSelectionSubstep;
   readonly options: readonly DisplayedOptionReference[];
 }
+
+export interface ExpenseOptionSelectionSnapshot {
+  readonly revision: string;
+  readonly state: 'EXPENSE_CORRECTING';
+  readonly substep: 'category-choice';
+  readonly presentationId: string;
+  readonly choiceId: string;
+  readonly kind: 'category' | 'subcategory';
+  readonly parentCategoryId: string | null;
+  readonly options: readonly DisplayedOptionReference[];
+}
+export type OptionSelectionSnapshot =
+  | SpreadsheetOptionSelectionSnapshot
+  | ExpenseOptionSelectionSnapshot;
 
 export interface ResolveOptionReferenceInput {
   readonly userReference: string;
@@ -101,6 +117,32 @@ export function projectOptionSelectionSnapshot(
     getFinancialExecutionClaim(conversationState.statePayload) !== null
   )
     return null;
+
+  if (conversationState.currentState === 'EXPENSE_CORRECTING') {
+    const choice = parseExpenseCategoryChoice(conversationState.statePayload);
+    const presentation = choice?.presentation;
+    if (
+      (conversationState.statePayload?.executionClaim !== null &&
+        conversationState.statePayload?.executionClaim !== undefined) ||
+      !choice ||
+      choice.kind !== 'category' ||
+      choice.stage !== 'choose' ||
+      !presentation?.presentedAt ||
+      !conversationState.expiresAt ||
+      !choice.sourceConfigVersion
+    )
+      return null;
+    return {
+      state: 'EXPENSE_CORRECTING',
+      substep: 'category-choice',
+      revision: String(presentation.revision),
+      presentationId: presentation.presentationId,
+      choiceId: choice.choiceId,
+      kind: choice.kind,
+      parentCategoryId: choice.parentCategoryId,
+      options: presentation.options.map(({ position, label }) => ({ position, label })),
+    };
+  }
 
   if (conversationState.currentState === 'ONBOARDING_FILE') {
     const parsed = onboardingFilePayloadSchema.safeParse(conversationState.statePayload);
@@ -191,6 +233,12 @@ function snapshotsEqual(
   current: OptionSelectionSnapshot,
 ): boolean {
   return (
+    (expected.state !== 'EXPENSE_CORRECTING' ||
+      (current.state === 'EXPENSE_CORRECTING' &&
+        expected.presentationId === current.presentationId &&
+        expected.choiceId === current.choiceId &&
+        expected.kind === current.kind &&
+        expected.parentCategoryId === current.parentCategoryId)) &&
     expected.revision === current.revision &&
     expected.state === current.state &&
     expected.substep === current.substep &&

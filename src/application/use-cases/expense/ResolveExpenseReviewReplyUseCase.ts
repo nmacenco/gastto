@@ -78,7 +78,7 @@ export class ResolveExpenseReviewReplyUseCase {
 
     const state = ExpenseCorrectionState.create(
       input.payload,
-      0,
+      input.payload.correctionCycles ?? 0,
       input.payload.pendingHighAmountConfirmation === true,
     );
     const outcome = await this.deps.correctExpense.execute({

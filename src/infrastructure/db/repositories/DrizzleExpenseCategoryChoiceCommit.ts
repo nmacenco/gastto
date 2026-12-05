@@ -1,3 +1,4 @@
+import { expenseChoiceConfigVersion } from '../../../application/services/expense-choice-controls';
 import { isDeepStrictEqual } from 'node:util';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
@@ -66,6 +67,21 @@ export class DrizzleExpenseCategoryChoiceCommit implements ExpenseCategoryChoice
           )
           .for('update');
         if (!config || config.id !== stored.sourceConfigId) throw new StaleChoice();
+        if (
+          stored.sourceConfigVersion &&
+          expenseChoiceConfigVersion(config) !== stored.sourceConfigVersion
+        )
+          throw new ConflictingChoice();
+        if (
+          !input.selected.add &&
+          stored.kind === 'category' &&
+          input.channel !== 'whatsapp' &&
+          (!stored.presentation?.presentedAt ||
+            !stored.presentation.options.some(
+              (option) => option.id === input.selected.id && option.label === input.selected.name,
+            ))
+        )
+          throw new StaleChoice();
         const current = await loadVocabularySnapshot(tx, config.id);
         if (!sameSnapshot(current, stored.baseline)) throw new ConflictingChoice();
         const normalized = input.selected.name.trim().toLowerCase();
@@ -127,6 +143,7 @@ export class DrizzleExpenseCategoryChoiceCommit implements ExpenseCategoryChoice
                       ],
                   subcategories: current.subcategories,
                 };
+          await input.assertExecutionCurrent?.();
           await persistVocabularySnapshot(tx, config.id, current, draft);
         } else if (!existing?.isActive || existing.id !== input.selected.id)
           throw new ConflictingChoice();
@@ -153,6 +170,7 @@ export class DrizzleExpenseCategoryChoiceCommit implements ExpenseCategoryChoice
             next.reviewBinding?.operationId !== priorBinding.operationId)
         )
           throw new ConflictingChoice();
+        await input.assertExecutionCurrent?.();
         const [updated] = await tx
           .update(conversationStates)
           .set({

@@ -3,7 +3,7 @@ import type { FsmState } from '../../../domain/entities/ConversationState';
 import type { ConversationDecision } from '../../../domain/value-objects/conversation-decision';
 
 type Action = ConversationDecision['action'];
-export const POLICY_VERSION = 'semantic-policy-v7';
+export const POLICY_VERSION = 'semantic-policy-v8';
 const guidance: readonly Action[] = ['request_clarification', 'out_of_scope'];
 const expense: readonly Action[] = ['register_expense', 'cancel_current_flow', ...guidance];
 const selection: readonly Action[] = ['select_option', ...guidance];
@@ -40,7 +40,10 @@ export const STATE_ACTION_POLICY: Readonly<
       ...expense,
     ],
   },
-  EXPENSE_CORRECTING: { default: ['cancel_current_flow', ...guidance] },
+  EXPENSE_CORRECTING: {
+    default: ['cancel_current_flow', ...guidance],
+    'category-choice': ['select_option', 'request_choice_controls', ...guidance],
+  },
   EXPENSE_SAVING: {},
   EXPENSE_SAVING_RETRY: { default: ['request_save_retry', 'request_reconfiguration', ...guidance] },
   EXPENSE_UNDO_CONFIRMING: { default: guidance },

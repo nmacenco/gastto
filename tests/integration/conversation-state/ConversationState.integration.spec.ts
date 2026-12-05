@@ -229,7 +229,28 @@ describe.skipIf(!isDockerAvailable())('Integration :: ConversationState FSM', ()
     'cancels %s, removes its persisted payload, and permits a fresh expense flow',
     async (currentState) => {
       const user = await createUser(db);
-      const cancelledPayload = { rawMessage: 'Cena 1200', marker: `cancelled-${currentState}` };
+      const cancelledPayload = {
+        rawMessage: 'Cena 1200',
+        marker: `cancelled-${currentState}`,
+        ...(currentState === 'EXPENSE_REVIEW'
+          ? {
+              extracted: {
+                monto: 1200,
+                moneda: 'ARS',
+                categoriaRaw: null,
+                subcategoriaRaw: null,
+                fechaRaw: null,
+                medioPago: null,
+                confianzaCategoria: 'nula',
+                confianzaSubcategoria: 'nula',
+              },
+              resolvedDate: '2026-12-05',
+              resolvedCategory: null,
+              resolvedCategoryId: null,
+              categoryStatus: 'none',
+            }
+          : {}),
+      };
       await createConversationState(db, {
         userId: user.userId,
         currentState,
@@ -246,13 +267,29 @@ describe.skipIf(!isDockerAvailable())('Integration :: ConversationState FSM', ()
       });
       const observedBeforeCancellation = (await conversationRepo.findByUserId(user.userId))!;
 
+      if (currentState === 'EXPENSE_REVIEW') {
+        await expect(
+          transition.runWithState(observedBeforeCancellation, () =>
+            cancel.execute({ userId: user.userId, chatId: 'chat-1', currentState, source: 'text' }),
+          ),
+        ).resolves.toEqual({ status: 'not_requested' });
+        expect(await conversationRepo.findByUserId(user.userId)).toEqual(
+          observedBeforeCancellation,
+        );
+      }
       await expect(
         transition.runWithState(observedBeforeCancellation, () =>
           cancel.execute({
             userId: user.userId,
             chatId: 'chat-1',
             currentState,
-            source: 'text',
+            ...(currentState === 'EXPENSE_REVIEW'
+              ? {
+                  source: 'formal' as const,
+                  expected: transition.precondition(observedBeforeCancellation, 'unexpired'),
+                  rawMessage: '/cancelar',
+                }
+              : { source: 'text' as const }),
           }),
         ),
       ).resolves.toEqual({ status: 'cancelled' });

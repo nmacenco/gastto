@@ -35,6 +35,8 @@ export interface ExpenseReviewPayload {
   pendingHighAmountConfirmation?: boolean;
   /** Number of expenses already saved in the current queued batch. */
   queueRegisteredCount?: number;
+  /** Retained when a presented category choice returns to review. */
+  correctionCycles?: number;
   immediateUndoExpenseId?: string;
   /** Null only for legacy reviews that must be persisted and re-presented before authorization. */
   reviewBinding?: ExpenseReviewBinding | null;
@@ -161,6 +163,7 @@ export function normalizeExpenseReviewPayload(value: unknown): NormalizedExpense
   validateOptionalBoolean(value, 'reminderSent');
   validateOptionalBoolean(value, 'pendingHighAmountConfirmation');
   validateOptionalNonNegativeInteger(value, 'queueRegisteredCount');
+  validateOptionalNonNegativeInteger(value, 'correctionCycles');
   if (
     value.immediateUndoExpenseId !== undefined &&
     (typeof value.immediateUndoExpenseId !== 'string' || value.immediateUndoExpenseId.length === 0)
@@ -223,6 +226,9 @@ export function normalizeExpenseReviewPayload(value: unknown): NormalizedExpense
     ...(value.queueRegisteredCount === undefined
       ? {}
       : { queueRegisteredCount: value.queueRegisteredCount as number }),
+    ...(value.correctionCycles === undefined
+      ? {}
+      : { correctionCycles: value.correctionCycles as number }),
     ...(value.immediateUndoExpenseId === undefined
       ? {}
       : { immediateUndoExpenseId: value.immediateUndoExpenseId }),

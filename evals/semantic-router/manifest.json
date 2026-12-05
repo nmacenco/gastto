@@ -1,13 +1,13 @@
 {
-  "corpusVersion": "semantic-corpus-v11",
-  "labelVersion": "semantic-labels-v11",
+  "corpusVersion": "semantic-corpus-v12",
+  "labelVersion": "semantic-labels-v12",
   "frozenOn": "2026-12-04",
-  "corpusSha256": "786509760f71188967dec8ccc4228aeb7056a517d47c5ea92e1150d8a4b90585",
-  "responsesSha256": "044531fa8d3be48337f8bcaf87a4956dc793d8d2f180da096dbff81ceebb4b10",
-  "labelReview": "Version 11 adds current-data-query development language and current-policy matrix cases for idle/review, zero/high context, mixed/negated queries and forbidden receiving scopes. Pre-existing decisions and held-out examples are preserved apart from datasetVersion. Independent human review, live provider/chat acceptance and promotion budgets remain pending. Fixture responses are engineering protocol replay, not model accuracy.",
+  "corpusSha256": "2e492e73b95adc9213efa1e97204758300b31525bc2c5c8121011c4e13d38f84",
+  "responsesSha256": "4f6d42e399ffdc4cf121ca3f0a8084f0ab0ca10cfc9009f4bfa94743b6aa2e06",
+  "labelReview": "Version 12 adds category-choice development language and protocol cases, request-only controls and forbidden action coverage. All prior case bodies are unchanged apart from datasetVersion; held-out language remains historical. Independent labels, live provider/chat evidence and promotion budgets remain pending. Authored fixture replay is not provider accuracy.",
   "liveEvaluations": [],
   "splitCounts": {
-    "development": 308,
+    "development": 348,
     "held_out": 59
   }
 }

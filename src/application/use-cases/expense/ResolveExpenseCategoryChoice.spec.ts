@@ -65,6 +65,7 @@ function setup() {
   });
   const transitionState = {
     currentState: () => observed,
+    assertExecutionIsCurrent: vi.fn().mockResolvedValue(undefined),
     execute,
     adoptCommittedState,
     precondition: (state: ConversationState, expiry: string) => ({
@@ -156,6 +157,7 @@ describe('ResolveExpenseCategoryChoice', () => {
     expect(
       (
         await ctx.flow.reply({
+          channel: 'whatsapp',
           userId: 'user-1',
           rawMessage: 'agregar',
           receivedAt: new Date().toISOString(),
@@ -164,6 +166,7 @@ describe('ResolveExpenseCategoryChoice', () => {
     ).toBe('confirm');
     expect(ctx.commitExecute).not.toHaveBeenCalled();
     const result = await ctx.flow.reply({
+      channel: 'whatsapp',
       userId: 'user-1',
       rawMessage: 'confirmar agregar',
       receivedAt: new Date().toISOString(),
@@ -191,6 +194,7 @@ describe('ResolveExpenseCategoryChoice', () => {
     await ctx.flow.start({ userId: 'user-1', original: original(), correction });
     expect(
       await ctx.flow.reply({
+        channel: 'whatsapp',
         userId: 'user-1',
         rawMessage: 'elegir Peajes',
         receivedAt: new Date().toISOString(),
@@ -199,6 +203,7 @@ describe('ResolveExpenseCategoryChoice', () => {
     expect(ctx.commitExecute).not.toHaveBeenCalled();
     expect(
       await ctx.flow.reply({
+        channel: 'whatsapp',
         userId: 'user-1',
         rawMessage: 'elegir Restaurante',
         receivedAt: new Date().toISOString(),
@@ -237,6 +242,7 @@ describe('ResolveExpenseCategoryChoice', () => {
     expect(
       (
         await ctx.flow.reply({
+          channel: 'whatsapp',
           userId: 'user-1',
           rawMessage: 'agregar',
           receivedAt: new Date().toISOString(),
@@ -245,6 +251,7 @@ describe('ResolveExpenseCategoryChoice', () => {
     ).toBe('confirm');
     expect(ctx.commitExecute).not.toHaveBeenCalled();
     const result = await ctx.flow.reply({
+      channel: 'whatsapp',
       userId: 'user-1',
       rawMessage: 'confirmar agregar',
       receivedAt: new Date().toISOString(),
@@ -269,6 +276,7 @@ describe('ResolveExpenseCategoryChoice', () => {
     await ctx.flow.start({ userId: 'user-1', original: original(), correction: ctx.correction });
     expect(
       await ctx.flow.reply({
+        channel: 'whatsapp',
         userId: 'user-1',
         rawMessage: 'elegir Comida',
         receivedAt: new Date().toISOString(),
@@ -289,6 +297,7 @@ describe('ResolveExpenseCategoryChoice', () => {
     await ctx.flow.start({ userId: 'user-1', original: original(), correction: ctx.correction });
     expect(
       await ctx.flow.reply({
+        channel: 'whatsapp',
         userId: 'user-1',
         rawMessage: 'sí',
         receivedAt: new Date().toISOString(),
@@ -327,6 +336,7 @@ describe('ResolveExpenseCategoryChoice', () => {
       correction: { ...ctx.correction, payload: review },
     });
     const outcome = await ctx.flow.reply({
+      channel: 'whatsapp',
       userId: 'user-1',
       rawMessage: 'elegir Comida',
       receivedAt: new Date().toISOString(),
@@ -342,6 +352,7 @@ describe('ResolveExpenseCategoryChoice', () => {
     await ctx.flow.start({ userId: 'user-1', original: original(), correction: ctx.correction });
     expect(
       await ctx.flow.reply({
+        channel: 'whatsapp',
         userId: 'user-1',
         rawMessage: 'volver',
         receivedAt: new Date().toISOString(),
@@ -360,6 +371,7 @@ describe('ResolveExpenseCategoryChoice', () => {
     state.expiresAt = new Date(Date.now() - 1);
     expect(
       await ctx.flow.reply({
+        channel: 'whatsapp',
         userId: 'user-1',
         rawMessage: 'agregar',
         receivedAt: new Date().toISOString(),
@@ -375,7 +387,12 @@ describe('ResolveExpenseCategoryChoice', () => {
     await ctx.flow.start({ userId: 'user-1', original: original(), correction: ctx.correction });
     const older = new Date(ctx.current().updatedAt.getTime() - 1000).toISOString();
     expect(
-      await ctx.flow.reply({ userId: 'user-1', rawMessage: 'agregar', receivedAt: older }),
+      await ctx.flow.reply({
+        channel: 'whatsapp',
+        userId: 'user-1',
+        rawMessage: 'agregar',
+        receivedAt: older,
+      }),
     ).toEqual({ status: 'stale' });
     expect(ctx.commitExecute).not.toHaveBeenCalled();
   });

@@ -11,9 +11,9 @@ import {
 const candidate = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v8',
-  contractVersion: 'semantic-contract-v6',
-  policyVersion: 'semantic-policy-v7',
+  promptVersion: 'semantic-openai-v9',
+  contractVersion: 'semantic-contract-v7',
+  policyVersion: 'semantic-policy-v8',
   datasetVersion: 'semantic-corpus-v6',
   labelVersion: 'semantic-labels-v6',
 } as const;

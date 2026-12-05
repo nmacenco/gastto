@@ -4094,11 +4094,7 @@ describe('processMessageJob', () => {
 
       await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'Taxi 12 EUR' }), deps);
 
-      expect(reply).toHaveBeenCalledWith({
-        userId: 'user-123',
-        rawMessage: 'Taxi 12 EUR',
-        receivedAt: baseJobData.receivedAt,
-      });
+      expect(reply).not.toHaveBeenCalled();
       expect(mockQueuePendingExpenseExecute).not.toHaveBeenCalled();
     });
 

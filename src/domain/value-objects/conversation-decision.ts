@@ -2,6 +2,10 @@
 import type { ContextualHelpRequest } from './contextual-help';
 export type ConversationDecision =
   | ContextualHelpRequest
+  | {
+      action: 'request_choice_controls';
+      intent: 'show' | 'back' | 'cancel' | 'add' | 'next' | 'previous';
+    }
   | { action: 'request_review_controls'; intent: 'confirm' | 'cancel' | 'show' }
   | { action: 'register_expense' }
   | { action: 'cancel_current_flow' }

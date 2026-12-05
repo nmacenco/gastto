@@ -1,3 +1,6 @@
+import { RequestExpenseChoiceControls } from '../application/use-cases/expense/RequestExpenseChoiceControls';
+import { DispatchExpenseChoiceSelection } from '../application/use-cases/expense/DispatchExpenseChoiceSelection';
+import { TelegramExpenseChoicePresenter } from '../infrastructure/adapters/telegram/TelegramExpenseChoicePresenter';
 import { RequestExpenseReviewControls } from '../application/use-cases/expense/RequestExpenseReviewControls';
 import { GetContextualHelp } from '../application/use-cases/conversation/GetContextualHelp';
 import { GetSpreadsheetSettings } from '../application/use-cases/spreadsheet/GetSpreadsheetSettings';
@@ -689,6 +692,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
       env.TELEGRAM_BOT_TOKEN &&
       env.TELEGRAM_WEBHOOK_SECRET,
     ),
+    expenseChoiceSelectionAvailable: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET),
     controlActionAvailable: true,
     queryActionAvailable: true,
   });
@@ -985,8 +989,30 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
   });
   const resolveExpenseCategoryChoice = new ResolveExpenseCategoryChoice({
     transitionState,
+    configs: spreadsheetConfigRepo,
+    snapshotValidator: semanticSnapshotValidator,
     // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
     commit: new DrizzleExpenseCategoryChoiceCommit(infra.db),
+  });
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  const expenseChoiceCommit = new DrizzleExpenseCategoryChoiceCommit(infra.db);
+  const requestExpenseChoiceControls = new RequestExpenseChoiceControls({
+    users: userRepo,
+    configs: spreadsheetConfigRepo,
+    snapshotValidator: semanticSnapshotValidator,
+    transitionState,
+    commit: expenseChoiceCommit,
+    presenter: telegram ? new TelegramExpenseChoicePresenter(telegram.adapter) : null,
+    resolveChoice: resolveExpenseCategoryChoice,
+    cancelExpense: cancelExpenseRegistration,
+    naturalSelectionAvailable: (userId) =>
+      observeSemanticRouting.canOfferExpenseChoiceSelection(userId),
+  });
+  const dispatchExpenseChoiceSelection = new DispatchExpenseChoiceSelection({
+    users: userRepo,
+    snapshotValidator: semanticSnapshotValidator,
+    resolver: new ResolveOptionReference(),
+    resolveChoice: resolveExpenseCategoryChoice,
   });
   const resolveExpenseReviewReply = new ResolveExpenseReviewReplyUseCase({
     resolveExpenseSummaryAction,
@@ -1013,6 +1039,8 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     settingsVocabularyFlow,
     resolveExpensePaymentMethod,
     resolveExpenseCategoryChoice,
+    requestExpenseChoiceControls,
+    dispatchExpenseChoiceSelection,
     userCategoryRepo,
     expenseRecordRepo,
     expenseQueueRepo,

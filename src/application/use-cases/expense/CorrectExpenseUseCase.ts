@@ -174,6 +174,9 @@ export class CorrectExpenseUseCase {
     const isHighAmount = await this.isHighAmount(userId, updatedPayload);
     const payloadForReview: ExpenseReviewPayload = {
       ...updatedPayload,
+      ...(updatedPayload.correctionCycles === undefined
+        ? {}
+        : { correctionCycles: nextState.correctionCycles }),
       pendingHighAmountConfirmation: isHighAmount,
       reviewBinding: advanceExpenseReviewBinding(updatedPayload.reviewBinding),
     };

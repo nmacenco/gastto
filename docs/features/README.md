@@ -8,6 +8,8 @@ Use [`TEMPLATE.md`](./TEMPLATE.md) to create new feature documentation.
 
 ## Index
 
+- [`natural-option-selection.md`](./natural-option-selection.md): Delivered Telegram category-choice snapshots, capability-aware examples, typed controls and recovery, with transport-scoped selection guards preserving lexical subcategory/WhatsApp compatibility; child scope and live acceptance remain separate.
+
 - [`contextual-help.md`](./contextual-help.md): Reviewed procedural help during expense review and from idle, incomplete setup and reconnection, protected drafts and consumed previous-save undo grants, lease-safe informational admission, whole-message cancellation, honest generation-failure continuation and release gates.
 
 - [`account-deletion.md`](./account-deletion.md): Telegram confirmation and separate cancellation hint, generic `/start` guidance after deletion, durable replay protection, deletion worker and work counting, verified queue and Redis cleanup, restore detection, conservative offline reconciliation, explicit production flag, privacy status, remaining release gates, and fresh onboarding regression after deletion.

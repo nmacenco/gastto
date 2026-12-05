@@ -1,3 +1,4 @@
+import { parseExpenseChoiceCallback } from '../../../domain/value-objects/expense-choice-callback';
 // LAYER: Infrastructure
 // Telegram payload parser adapter.
 // Maps raw Telegram Update JSON to the domain NormalizedPayload contract.
@@ -209,7 +210,12 @@ export function parseTelegramPayload(payload: unknown): NormalizedPayload {
     // Telegram callbacks do not carry their occurrence time. Use receipt time,
     // never the timestamp of the older message that owns the keyboard.
     const timestamp = new Date();
-    const callbackData = parseExpenseReviewCallback(callbackQuery.data as string);
+    const rawCallback = callbackQuery.data as string;
+    const callbackData = rawCallback.startsWith('ec1:')
+      ? parseExpenseChoiceCallback(rawCallback)
+        ? { choice: rawCallback }
+        : { invalid: true as const }
+      : parseExpenseReviewCallback(rawCallback);
 
     if (callbackData === null) {
       return {

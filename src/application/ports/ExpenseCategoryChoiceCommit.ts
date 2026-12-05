@@ -10,9 +10,12 @@ export interface ExpenseCategoryChoiceCommit {
   load(spreadsheetId: string): Promise<VocabularySnapshot>;
   execute(input: {
     userId: string;
+    /** Trusted transport context; omitted legacy callers fail closed as Telegram. */
+    channel?: 'telegram' | 'whatsapp';
     expected: ConversationStatePrecondition;
     choice: ExpenseCategoryChoiceState;
     selected: { id: string; name: string; add: boolean };
     next: ExpenseReviewPayload;
+    assertExecutionCurrent?: () => Promise<void>;
   }): Promise<{ status: 'updated'; state: ConversationState } | { status: 'stale' | 'conflict' }>;
 }

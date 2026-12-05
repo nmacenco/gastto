@@ -219,6 +219,8 @@ export async function registerWorkers(
     sendGuidance: deps.telegram.sendExpenseGuidance,
     correctExpense: deps.correctExpense,
     resolveExpenseCategoryChoice: deps.resolveExpenseCategoryChoice ?? null,
+    requestExpenseChoiceControls: deps.requestExpenseChoiceControls ?? null,
+    dispatchExpenseChoiceSelection: deps.dispatchExpenseChoiceSelection ?? null,
     generateExpenseSummary: deps.generateExpenseSummary,
     resolveExpenseSummaryAction: deps.resolveExpenseSummaryAction,
     cancelExpenseRegistration: deps.cancelExpenseRegistration,

@@ -1,3 +1,4 @@
+import { parseExpenseCategoryChoice } from '../../use-cases/expense/ExpenseCategoryChoiceState';
 import { isCurrentDataQueryScope } from '../current-data-query';
 import { isExplicitReviewScope } from '../expense-review-controls';
 // LAYER: Application. Allowlisted projection of persisted state into untrusted model input.
@@ -48,6 +49,11 @@ function expenseContext(input: {
 
 export class ProjectSemanticRouterInput {
   substepFor(conversationState: ConversationState): string | null {
+    const choice = parseExpenseCategoryChoice(conversationState.statePayload);
+    if (conversationState.currentState === 'EXPENSE_CORRECTING' && choice)
+      return choice.kind === 'category' && choice.stage === 'choose'
+        ? 'category-choice'
+        : 'legacy-choice';
     const step = conversationState.statePayload?.step;
     return typeof step === 'string' && step.length > 0 ? step : null;
   }
@@ -78,6 +84,8 @@ export class ProjectSemanticRouterInput {
       return { status: 'unsupported', code: 'INVALID_STATE_CONTEXT' };
     }
 
+    if (substep === 'category-choice' && input.channel === 'whatsapp')
+      return { status: 'unsupported', code: 'UNSUPPORTED_STATE' };
     const context = this.projectContext(state, substep, conversationState);
     if (!context) return { status: 'unsupported', code: 'INVALID_STATE_CONTEXT' };
 
@@ -123,8 +131,19 @@ export class ProjectSemanticRouterInput {
         return this.projectClarification(payload);
       case 'EXPENSE_REVIEW':
         return this.projectReview(payload);
-      case 'EXPENSE_CORRECTING':
+      case 'EXPENSE_CORRECTING': {
+        if (substep === 'category-choice') {
+          const snapshot = projectOptionSelectionSnapshot(conversationState);
+          return snapshot
+            ? {
+                ...emptyContext(),
+                pendingQuestion: 'Elegí una categoría de la lista presentada.',
+                options: snapshot.options,
+              }
+            : null;
+        }
         return this.projectCorrection(payload);
+      }
       case 'EXPENSE_SAVING_RETRY':
         return this.projectRetry(payload);
       case 'EXPENSE_UNDO_CONFIRMING':

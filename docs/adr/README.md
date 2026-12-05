@@ -4,6 +4,8 @@ One architectural or process decision = one file. Format: `ADR-NNN-kebab-case-ti
 
 ## Index
 
+Accepted on 2026-12-05: [Bind Natural Category Choices to Delivered Controls](./2026-12-05-bind-natural-category-choices-to-delivered-controls.md), the category-only routing, delivery-bound callback and request-only control contract, retaining independent catalog consent and pending prerequisite acceptance.
+
 Accepted on 2026-12-02: [Require Explicit Controls for Normal Telegram Expense Review](./2026-12-02-require-explicit-review-controls.md), the scoped ADR-023 follow-up covering request-only semantics, callback authorization, truthful presentation, live ownership, exact recovery and mode-independent authorization. Zero/high migration and release acceptance remain pending.
 
 Accepted on 2026-11-30: [Bound Groq Semantic Reasoning Within the Configured Completion Budget](./2026-11-30-bound-groq-semantic-reasoning.md), covering the model-specific protocol profile, explicit local trial cap, generation-error separation and preserved review/queue on failure.

@@ -9,6 +9,57 @@ const config: SemanticRoutingConfig = {
 };
 
 describe('Sha256SemanticRoutingPolicy', () => {
+  it.each([
+    ['enabled', 100, 100, true],
+    ['off', 100, 100, false],
+    ['shadow', 100, 100, false],
+    ['enabled', 0, 100, false],
+    ['enabled', 100, 0, false],
+    ['enabled', 100, 50, false],
+  ] as const)(
+    'offers free-text instructions only with unconditional admission (%s, cohort=%s, sample=%s)',
+    (mode, cohortPercent, shadowSamplePercent, expected) => {
+      const policy = new Sha256SemanticRoutingPolicy({
+        ...config,
+        stateModes: { EXPENSE_CORRECTING: mode },
+        cohortPercent,
+        shadowSamplePercent,
+      });
+      expect(
+        policy.canOfferFreeText({
+          userId: 'owner',
+          state: 'EXPENSE_CORRECTING',
+          substep: 'category-choice',
+        }),
+      ).toBe(expected);
+    },
+  );
+
+  it('enables only the migrated category-choice substep inside correction', () => {
+    const policy = new Sha256SemanticRoutingPolicy({
+      ...config,
+      stateModes: { EXPENSE_CORRECTING: 'enabled' },
+    });
+    const input = {
+      userId: 'owner',
+      externalMessageId: 'choice',
+      state: 'EXPENSE_CORRECTING' as const,
+      messageKind: 'free_text' as const,
+      providerAvailable: true,
+    };
+    expect(policy.resolve({ ...input, substep: 'category-choice' })).toMatchObject({
+      mode: 'enabled',
+    });
+    expect(policy.resolve({ ...input, substep: null })).toMatchObject({
+      mode: 'unavailable',
+      code: 'ENABLED_CAPABILITY_UNAVAILABLE',
+    });
+    expect(policy.resolve({ ...input, substep: 'legacy-choice' })).toMatchObject({
+      mode: 'unavailable',
+      code: 'UNSUPPORTED_CONFIGURATION',
+    });
+  });
+
   it('selects stable SHA-256 buckets for an admitted shadow message', () => {
     const policy = new Sha256SemanticRoutingPolicy(config);
     const input = {

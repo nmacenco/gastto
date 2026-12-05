@@ -1,3 +1,4 @@
+import { parseExpenseChoiceCallback } from '../../domain/value-objects/expense-choice-callback';
 // LAYER: Application
 // Shared type for BullMQ job data enqueued by the webhook route.
 // Lives in the Application layer because both the route (Interfaces)
@@ -26,6 +27,14 @@ const LegacyCallbackDataSchema = z
 const InvalidCallbackDataSchema = z.object({ invalid: z.literal(true) }).strict();
 
 export const CallbackDataSchema = z.union([
+  z
+    .object({
+      choice: z
+        .string()
+        .max(64)
+        .refine((value) => parseExpenseChoiceCallback(value) !== null),
+    })
+    .strict(),
   BoundCallbackDataSchema,
   LegacyCallbackDataSchema,
   InvalidCallbackDataSchema,

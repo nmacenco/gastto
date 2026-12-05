@@ -8,7 +8,7 @@ import {
 const displayedOptionSchema = z
   .object({ position: z.number().int().positive().max(20), label: z.string().min(1).max(200) })
   .strict();
-const optionSnapshotSchema = z
+const spreadsheetOptionSnapshotSchema = z
   .object({
     revision: z.string().regex(/^(0|[1-9]\d*)$/),
     state: z.enum(['ONBOARDING_FILE', 'ONBOARDING_SHEET']),
@@ -23,6 +23,26 @@ const optionSnapshotSchema = z
     )
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid ordered option snapshot' });
   });
+const expenseOptionSnapshotSchema = z
+  .object({
+    revision: z.string().regex(/^[1-9]\d*$/),
+    state: z.literal('EXPENSE_CORRECTING'),
+    substep: z.literal('category-choice'),
+    presentationId: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
+    choiceId: z.string().min(1),
+    kind: z.enum(['category', 'subcategory']),
+    parentCategoryId: z.string().min(1).nullable(),
+    options: z.array(displayedOptionSchema).max(20),
+  })
+  .strict()
+  .refine(
+    (snapshot) => snapshot.options.every((option, index) => option.position === index + 1),
+    'Invalid ordered choice snapshot',
+  );
+const optionSnapshotSchema = z.union([
+  spreadsheetOptionSnapshotSchema,
+  expenseOptionSnapshotSchema,
+]);
 const resolutionResultSchema = z.discriminatedUnion('status', [
   z
     .object({ status: z.literal('resolved'), position: z.number().int().positive().max(20) })
@@ -66,9 +86,10 @@ export const EvaluationCaseSchema = z
           'undo_confirmation',
           'arbitrary_reconfiguration',
           'fsm_transition',
+          'catalog_creation',
         ]),
       )
-      .max(6),
+      .max(7),
     optionResolution: optionResolutionSchema.optional(),
   })
   .strict()

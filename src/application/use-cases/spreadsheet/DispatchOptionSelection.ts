@@ -52,7 +52,7 @@ export class DispatchOptionSelection {
     }
 
     const current = projectOptionSelectionSnapshot(checked.state);
-    if (current === null) {
+    if (current === null || current.state === 'EXPENSE_CORRECTING') {
       return { status: 'clarification_required', reason: 'stale_context' };
     }
     const resolution = this.deps.resolver.execute({

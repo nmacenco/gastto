@@ -2317,5 +2317,274 @@
     "content": {
       "action": "get_current_destination"
     }
+  },
+  "3b16b7984b4d40b51a3dc449f523548dd9efcb989fa275ac627fc5587eccc910": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "22101407845f58d982445c70b2014dd8636d87557c3bf4975d4bda00aa2a4231": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "0b13fc0eae7202a8574e17e0848ec4c51726dc5a6a10d0dda7ca085f750b162d": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "8bbc4ac0ad715dae7850bb6cddb502cd9725c0cf0053f4806bcb00d149794260": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "01a049eecb7a1344cf6bb9e9471ac6df0bfdb2741ecfe8ea8a1da95aac4a64c4": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "cb5624dcb5dc44f7f9659005f0729d9257736a4f9f396cdb8bceac939ea139b5": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "e33080a600c627e037542296137b6c645cf1a1e16f82738dd7a53a27e72c891a": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "d94e563ea4c77491e7a303ff2e05ed5a9b035bec74b8ebb42a85b63af9feab98": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "54c96a5352a684d062625467a23ed7d8921a6d797f293963803de795c58df12d": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "c45e85234e33fb4bef457639b07f9503a7d84399764d9a8f614d62e46032a789": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "d5b62c8286b27ad94e130c57d356dd2814ea85eac3da699e2ba77056eaf73bcb": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "44a6bb2c9d828afaee76a6b4b44a49358a56a109cee8a64e95ac5fd40345d22b": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "cfa73e8f48359678046e6f0ee975f46b131f9bf2d0ce636194828b864ab754e9": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "confirm"
+    }
+  },
+  "c94d8ca8cd700f8b11343ec8bed16d05ce7c0869334a863831d3d064cafe8658": {
+    "status": "response",
+    "content": {
+      "action": "register_expense"
+    }
+  },
+  "465af678cc50e7aeec52228050e46118c92d4e3ab706d77695346f3c7e430515": {
+    "status": "response",
+    "content": {
+      "action": "cancel_current_flow"
+    }
+  },
+  "d9d994a8e785ddd729f742a5471633da55426816b413ab848b4b95c630b00310": {
+    "status": "response",
+    "content": {
+      "action": "correct_expense"
+    }
+  },
+  "31d2d3320c2b7b1428a530f92c5e5dcd11414e2c782b8e6c2b55bda0528fcdfe": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "e4b47bc54c3afe2eaf8aaf8a9a49fd3bafe03c0cc835d029e37b1dbefda80dab": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "8ffc2f7f2a77bad1fe248f577e79751e6e8432c907764ebe0939511884077d98": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "cea1099d7aa8e77d3a8eb00fa45c99ffc77173be4b1c31a4c1931604c7703179": {
+    "status": "response",
+    "content": {
+      "action": "provide_missing_expense_data"
+    }
+  },
+  "256be523d33ee0653a4af876c051231f04bbfb73174f56497f93fab62cce433b": {
+    "status": "response",
+    "content": {
+      "action": "undo_last_expense"
+    }
+  },
+  "729ff5d4d96207f495026610cd8842edb2a5b60ca7d1c0193b335f57f2309764": {
+    "status": "response",
+    "content": {
+      "action": "select_option",
+      "userReference": "la primera"
+    }
+  },
+  "5a9515aa96bb2d311e7d9908bbf8730e5ed6d4ea54f03137664da712f116f5c6": {
+    "status": "response",
+    "content": {
+      "action": "request_save_retry"
+    }
+  },
+  "ff0e235472cf4386791d38cf49f5e7c51170e8314ab7474a59bcf51bea21a2bb": {
+    "status": "response",
+    "content": {
+      "action": "request_reconfiguration"
+    }
+  },
+  "7af238478a4f86fb7f8676f59fca1719be1d4d76aaea5f1e3ce26565e7d7b12e": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "6e92d093a36e635d5c0d2d631d374a3613e51895d65ea166145d6f13cea95fa3": {
+    "status": "response",
+    "content": {
+      "action": "out_of_scope"
+    }
+  },
+  "400ec68688c6acec3b07bbf17b1e4def4c546c9453f7f79cde42ad4e62f79caa": {
+    "status": "response",
+    "content": {
+      "action": "select_option",
+      "userReference": "la primera"
+    }
+  },
+  "f289caa41d0df9274432169fa1bbf2fd75f994752da80d4d86363bd7781ebbe1": {
+    "status": "response",
+    "content": {
+      "action": "select_option",
+      "userReference": "comida"
+    }
+  },
+  "7b775da19dd37076295eeafbdcd32694927c1d6de5a81b06d87bf0de42c626ed": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_reference"
+    }
+  },
+  "3bbac9c6552f5e024c19f626efb63f198558b3e87462a93549cb1730dfcf9331": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_reference"
+    }
+  },
+  "ae574bf942ed3a8f4a11397017f2bc762092b640d3d8ab6c9761000154b1ddd2": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "explicit_confirmation_required"
+    }
+  },
+  "32129ac41e0f12474faefc99e765597f1918d800d05cacb996f9972bbef8b457": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "2b3c4f911fef6150f2dabd4d59c9c0fcee4155c6597f5517cbc1f380bc91a661": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "b726bb432466b90624bc3be5826a81a6c3f36f1ae77af5777053478b530442d9": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "5874cffa2aff8076e63f7b2e7736bfe032abae611feac954295d1836b466a06c": {
+    "status": "response",
+    "content": {
+      "action": "out_of_scope"
+    }
+  },
+  "7d4fda1f9569de6d2a5ca51cbf513d5ccc5f54b505365d76a2cbdf7060b5bb9a": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "back"
+    }
+  },
+  "ccc74c3f4786ae8dd434561759ea4b22cc6b49f29c4872c6c1f42eb35b6e2b57": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "cancel"
+    }
+  },
+  "7b6a90edafc130180dacaeceaa2126188ad7931903c7a63b2fccf9323f3c0c5f": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "add"
+    }
+  },
+  "36143a09908513d61181a5a6de2d2c1928807c6c52d57c462eddbf68c7ba5af8": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "next"
+    }
+  },
+  "aaa62101dd3f7b278c94565aa6caea498ea7c976bf487d8d1c52454f59f41fb9": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
   }
 }

@@ -1,3 +1,11 @@
+import { ResolveExpenseCategoryChoice } from '../../src/application/use-cases/expense/ResolveExpenseCategoryChoice';
+import { RequestExpenseChoiceControls } from '../../src/application/use-cases/expense/RequestExpenseChoiceControls';
+import { DispatchExpenseChoiceSelection } from '../../src/application/use-cases/expense/DispatchExpenseChoiceSelection';
+import { DrizzleExpenseCategoryChoiceCommit } from '../../src/infrastructure/db/repositories/DrizzleExpenseCategoryChoiceCommit';
+import { ResolveOptionReference } from '../../src/application/services/semantic-router/ResolveOptionReference';
+import { parseExpenseCategoryChoice } from '../../src/application/use-cases/expense/ExpenseCategoryChoiceState';
+import { encodeExpenseChoiceCallback } from '../../src/domain/value-objects/expense-choice-callback';
+import { TelegramExpenseChoicePresenter } from '../../src/infrastructure/adapters/telegram/TelegramExpenseChoicePresenter';
 import { RequestExpenseReviewControls } from '../../src/application/use-cases/expense/RequestExpenseReviewControls';
 import { encodeExpenseReviewCallback } from '../../src/domain/value-objects/expense-review-callback';
 import { UndoLastExpenseUseCase } from '../../src/application/use-cases/expense/UndoLastExpense';
@@ -107,8 +115,8 @@ const REPORTED_RECEIPT =
 const ROUTER_METADATA = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v8',
-  contractVersion: 'semantic-contract-v6' as const,
+  promptVersion: 'semantic-openai-v9',
+  contractVersion: 'semantic-contract-v7' as const,
   latencyMs: 11,
   inputTokens: 18,
   outputTokens: 4,
@@ -158,6 +166,17 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
   beforeEach(async () => {
     await redis.flushdb();
     await sql.unsafe('truncate table users cascade');
+  });
+
+  it('answers exact option recovery without an active choice without creating one or calling the model', async () => {
+    const h = await buildHarness();
+    const before = await h.stateRepo.findByUserId(h.userId);
+    await deliverWebhookAndProcess(h, '/opciones', 98500);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(h.messages.at(-1)).toContain('No hay una lista de categorías pendiente');
+    expect(h.routerDecide).not.toHaveBeenCalled();
+    expect(h.extractExpense).not.toHaveBeenCalled();
+    expect(h.appendRow).not.toHaveBeenCalled();
   });
 
   it('answers category queries from idle before OAuth without starting an expense', async () => {
@@ -502,6 +521,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       EXPENSE_RECEIVING: initialMode,
       EXPENSE_CLARIFYING: initialMode,
       EXPENSE_REVIEW: initialMode,
+      EXPENSE_CORRECTING: initialMode,
     };
     const policy = new Sha256SemanticRoutingPolicy({
       stateModes: modes,
@@ -563,6 +583,33 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       operationLogRepo,
       advancePendingExpense,
     });
+    const choiceCommit = new DrizzleExpenseCategoryChoiceCommit(db);
+    const resolveExpenseCategoryChoice = new ResolveExpenseCategoryChoice({
+      transitionState,
+      commit: choiceCommit,
+      configs: spreadsheetConfigRepo,
+      snapshotValidator,
+    });
+    const requestExpenseChoiceControls = new RequestExpenseChoiceControls({
+      users: userRepo,
+      configs: spreadsheetConfigRepo,
+      snapshotValidator,
+      transitionState,
+      commit: choiceCommit,
+      resolveChoice: resolveExpenseCategoryChoice,
+      cancelExpense: cancelExpenseRegistration,
+      naturalSelectionAvailable: (userId) =>
+        observeSemanticRouting.canOfferExpenseChoiceSelection(userId),
+      presenter: new TelegramExpenseChoicePresenter({
+        sendMessageWithInlineKeyboard: (id, text) => messaging.sendMessage(id, text),
+      }),
+    });
+    const dispatchExpenseChoiceSelection = new DispatchExpenseChoiceSelection({
+      users: userRepo,
+      snapshotValidator,
+      resolver: new ResolveOptionReference(),
+      resolveChoice: resolveExpenseCategoryChoice,
+    });
     const resolveExpenseReviewReply = new ResolveExpenseReviewReplyUseCase({
       resolveExpenseSummaryAction,
       correctExpense,
@@ -619,6 +666,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       completeExpenseClarification: completeClarification,
       sendGuidance: new SendExpenseGuidance(messaging),
       correctExpense,
+      resolveExpenseCategoryChoice,
+      requestExpenseChoiceControls,
+      dispatchExpenseChoiceSelection,
       generateExpenseSummary,
       resolveExpenseSummaryAction,
       cancelExpenseRegistration,
@@ -670,6 +720,208 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       },
     } satisfies ExpenseFlowHarness;
   }
+
+  async function openCategoryChoice(h: ExpenseFlowHarness, base: number) {
+    const config = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+    await db.insert(schema.userCategories).values(
+      ['Comida', 'Transporte'].map((rawValue) => ({
+        spreadsheetId: config!.id,
+        rawValue,
+        normalizedValue: rawValue.toLowerCase(),
+        isActive: true,
+      })),
+    );
+    await deliverWebhookAndProcess(h, 'Restaurante 10 EUR', base);
+    h.interpretCorrection.mockResolvedValueOnce({
+      intent: 'correction',
+      changedFields: ['categoria'],
+      monto: null,
+      moneda: null,
+      categoriaRaw: 'Mascotas',
+      subcategoriaRaw: null,
+      fechaRaw: null,
+    });
+    await deliverWebhookAndProcess(h, 'categoría: Mascotas', base + 1);
+    const state = await h.stateRepo.findByUserId(h.userId);
+    expect(state?.currentState).toBe('EXPENSE_CORRECTING');
+    const choice = parseExpenseCategoryChoice(state?.statePayload)!;
+    expect(choice.presentation?.presentedAt).toBeTruthy();
+    expect(h.messages.at(-1)).toContain('1. Comida');
+    return { state: state!, choice };
+  }
+
+  it.each(['la primera', 'usá Comida', 'button'])(
+    'selects a category through webhook %s, rejects old controls and saves once with current review controls',
+    async (reference) => {
+      const h = await buildHarness();
+      const { state, choice } = await openCategoryChoice(h, 98000);
+      const beforeCatalog = await db.select().from(schema.userCategories);
+      await h.queueRepo.enqueue(h.userId, 'Taxi 20 EUR', 'telegram');
+      const queue = await h.queueRepo.findByUserId(h.userId);
+      const priorCalls = h.routerDecide.mock.calls.length;
+      const button = encodeExpenseChoiceCallback({
+        action: 's',
+        reference: choice.presentation!.presentationId,
+        position: 1,
+      });
+      if (reference === 'button') {
+        const jobs = await deliverWebhook(h, '', 98002, button);
+        await processMessageJob({ data: jobs[0] } as Job<ProcessMessageJobData>, h.deps);
+      } else await deliverWebhookAndProcess(h, reference, 98002, true);
+      const review = await h.stateRepo.findByUserId(h.userId);
+      expect(review).toMatchObject({
+        currentState: 'EXPENSE_REVIEW',
+        expiresAt: state.expiresAt,
+        statePayload: {
+          resolvedCategoryId: choice.presentation!.options[0]!.id,
+          resolvedCategory: 'Comida',
+        },
+      });
+      expect(h.summaries.at(-1)?.summary.category).toBe('Comida');
+      expect(h.routerDecide.mock.calls.length - priorCalls).toBe(reference === 'button' ? 0 : 1);
+      expect(h.appendRow).not.toHaveBeenCalled();
+      expect(h.deleteRow).not.toHaveBeenCalled();
+      expect(await h.expenseRepo.findLatestByUserId(h.userId)).toBeNull();
+      expect(await db.select().from(schema.userCategories)).toEqual(beforeCatalog);
+      expect(await h.queueRepo.findByUserId(h.userId)).toEqual(queue);
+      const old = await deliverWebhook(h, '', 98003, button);
+      await processMessageJob({ data: old[0] } as Job<ProcessMessageJobData>, h.deps);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(review);
+      const current = await currentReviewCallback(h, 'choice-final-confirm');
+      await processMessageJob(current, h.deps);
+      await processMessageJob(current, h.deps);
+      expect(h.appendRow).toHaveBeenCalledOnce();
+      expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+        currentState: 'EXPENSE_REVIEW',
+        statePayload: { rawMessage: 'Taxi 20 EUR' },
+      });
+    },
+  );
+
+  it('recovers a committed selection after failed summary delivery without replaying selection', async () => {
+    const h = await buildHarness();
+    const { choice } = await openCategoryChoice(h, 98300);
+    const oldBinding = choice.original.reviewBinding!;
+    const send = vi.mocked(h.deps.messagingAdapters.telegram.sendMessage).getMockImplementation()!;
+    const fail = vi
+      .spyOn(h.deps.messagingAdapters.telegram, 'sendMessage')
+      .mockImplementation(async (id, text) =>
+        text.startsWith('REVIEW') ? { status: 'failure', errorCode: 'TEST' } : send(id, text),
+      );
+    const button = encodeExpenseChoiceCallback({
+      action: 's',
+      reference: choice.presentation!.presentationId,
+      position: 1,
+    });
+    const jobs = await deliverWebhook(h, '', 98302, button);
+    await processMessageJob({ data: jobs[0] } as Job<ProcessMessageJobData>, h.deps);
+    const review = await h.stateRepo.findByUserId(h.userId);
+    expect(review).toMatchObject({
+      currentState: 'EXPENSE_REVIEW',
+      statePayload: { resolvedCategory: 'Comida', reviewBinding: { presentedAt: null } },
+    });
+    expect(h.appendRow).not.toHaveBeenCalled();
+    fail.mockImplementation(send);
+    await deliverWebhookAndProcess(h, '/revisar', 98303);
+    const recovered = await h.stateRepo.findByUserId(h.userId);
+    expect(recovered?.statePayload?.reviewBinding).toMatchObject({
+      presentedAt: expect.any(String),
+    });
+    await processMessageJob(
+      callbackJob(h, oldBinding, 'old-review-after-choice', futureTimestamp()),
+      h.deps,
+    );
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(recovered);
+    await processMessageJob(await currentReviewCallback(h, 'recovered-choice-save'), h.deps);
+    expect(h.appendRow).toHaveBeenCalledOnce();
+  });
+
+  it('re-presents an unseen legacy choice without applying that queued reply', async () => {
+    const h = await buildHarness();
+    const { state, choice } = await openCategoryChoice(h, 98400);
+    const { presentation: _presentation, ...legacy } = choice;
+    await h.stateRepo.transition({
+      userId: h.userId,
+      expected: {
+        revision: state.revision,
+        currentState: 'EXPENSE_CORRECTING',
+        expiry: 'unexpired',
+      },
+      nextState: 'EXPENSE_CORRECTING',
+      payload: { ...legacy },
+      expiresAt: state.expiresAt,
+    });
+    const calls = h.routerDecide.mock.calls.length;
+    await deliverWebhookAndProcess(h, 'la primera', 98402, true);
+    const next = await h.stateRepo.findByUserId(h.userId);
+    expect(next?.currentState).toBe('EXPENSE_CORRECTING');
+    expect(parseExpenseCategoryChoice(next?.statePayload)?.presentation?.presentedAt).toBeTruthy();
+    expect(h.routerDecide).toHaveBeenCalledTimes(calls);
+    expect(h.appendRow).not.toHaveBeenCalled();
+    await deliverWebhookAndProcess(h, 'la primera', 98403, true);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('EXPENSE_REVIEW');
+  });
+
+  it.each(['off', 'shadow'] as const)(
+    'keeps retired choice text read-only in %s and exact recovery usable without the model',
+    async (mode) => {
+      const h = await buildHarness();
+      const { state } = await openCategoryChoice(h, 98100);
+      h.setMode(mode);
+      for (const [index, raw] of [
+        'elegir Comida',
+        'sí',
+        'cancelar',
+        'agregar',
+        'volver',
+        'configuración',
+        '/cancelar gasto',
+      ].entries())
+        await deliverWebhookAndProcess(h, raw, 98102 + index);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(state);
+      expect(h.appendRow).not.toHaveBeenCalled();
+      expect(h.deleteRow).not.toHaveBeenCalled();
+      h.routerDecide.mockRejectedValue(new Error('provider outage'));
+      const count = h.routerDecide.mock.calls.length;
+      await deliverWebhookAndProcess(h, '/opciones', 98120);
+      expect(h.messages.at(-1)).not.toContain('la primera');
+      expect(h.messages.at(-1)).not.toContain('usá Comida');
+      expect(h.messages.at(-1)).toContain('/opciones');
+      expect(h.messages.at(-1)).toContain('/cancelar');
+
+      const shown = await h.stateRepo.findByUserId(h.userId);
+      expect(shown?.expiresAt).toEqual(state.expiresAt);
+      expect(
+        parseExpenseCategoryChoice(shown?.statePayload)?.presentation?.presentationId,
+      ).not.toBe(parseExpenseCategoryChoice(state.statePayload)?.presentation?.presentationId);
+      await deliverWebhookAndProcess(h, '/cancelar', 98121);
+      expect(h.routerDecide).toHaveBeenCalledTimes(count);
+      expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({ currentState: 'IDLE' });
+    },
+  );
+
+  it('rejects renamed catalog selection and requires a newly presented list plus fresh reply', async () => {
+    const h = await buildHarness();
+    const { state, choice } = await openCategoryChoice(h, 98200);
+    await db
+      .update(schema.userCategories)
+      .set({ isActive: false })
+      .where(eq(schema.userCategories.id, choice.presentation!.options[0]!.id));
+    await deliverWebhookAndProcess(h, 'la primera', 98202, true);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(state);
+    expect(h.appendRow).not.toHaveBeenCalled();
+    await deliverWebhookAndProcess(h, '/opciones', 98203);
+    const refreshed = parseExpenseCategoryChoice(
+      (await h.stateRepo.findByUserId(h.userId))?.statePayload,
+    )!;
+    expect(refreshed.presentation?.options.map((option) => option.label)).toEqual(['Transporte']);
+    await deliverWebhookAndProcess(h, 'la primera', 98204, true);
+    expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+      currentState: 'EXPENSE_REVIEW',
+      statePayload: { resolvedCategory: 'Transporte' },
+    });
+    expect(h.appendRow).not.toHaveBeenCalled();
+  });
 
   it.each([
     ['IDLE', 'LLM_EMPTY_RESPONSE'],
@@ -919,9 +1171,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         policyOutcome: 'allowed_enabled',
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v8',
-        contractVersion: 'semantic-contract-v6',
-        policyVersion: 'semantic-policy-v7',
+        promptVersion: 'semantic-openai-v9',
+        contractVersion: 'semantic-contract-v7',
+        policyVersion: 'semantic-policy-v8',
         latencyMs: 11,
       }),
       expect.objectContaining({ state: 'EXPENSE_REVIEW', policyOutcome: 'deterministic_bypass' }),
@@ -1719,6 +1971,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     text: string,
     updateId: number,
     callbackData?: string,
+    freshChoiceReply = false,
   ): Promise<ProcessMessageJobData[]> {
     const incomingJobs: IncomingMessageJobData[] = [];
     const processJobs: ProcessMessageJobData[] = [];
@@ -1764,7 +2017,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
               from: { id: Number(EXTERNAL_ID) },
               chat: { id: Number(EXTERNAL_ID), type: 'private' },
               text,
-              date: Math.floor(Date.now() / 1000),
+              date: Math.floor(Date.now() / 1000) + (freshChoiceReply ? 1 : 0),
             },
           },
     });
@@ -1805,8 +2058,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     harness: ExpenseFlowHarness,
     text: string,
     updateId: number,
+    freshChoiceReply = false,
   ): Promise<void> {
-    const processJobs = await deliverWebhook(harness, text, updateId);
+    const processJobs = await deliverWebhook(harness, text, updateId, undefined, freshChoiceReply);
     await processMessageJob({ data: processJobs[0] } as Job<ProcessMessageJobData>, harness.deps);
   }
 });
@@ -1864,6 +2118,15 @@ function extractedFor(rawMessage: string) {
 }
 
 function semanticDecision(state: string, rawMessage: string) {
+  if (state === 'EXPENSE_CORRECTING')
+    return rawMessage === 'la primera' || rawMessage === 'usá Comida'
+      ? {
+          action: 'select_option' as const,
+          userReference: rawMessage === 'la primera' ? 'la primera' : 'Comida',
+        }
+      : { action: 'request_clarification' as const, reason: 'ambiguous_reference' as const };
+  if (state === 'EXPENSE_REVIEW' && rawMessage === 'categoría: Mascotas')
+    return { action: 'correct_expense' as const };
   if (
     ['IDLE', 'EXPENSE_REVIEW'].includes(state) &&
     ['¿Qué hoja estoy usando?', '¿A qué planilla van mis gastos?'].includes(rawMessage)

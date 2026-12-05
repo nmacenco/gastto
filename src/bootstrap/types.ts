@@ -1,3 +1,5 @@
+import type { RequestExpenseChoiceControls } from '../application/use-cases/expense/RequestExpenseChoiceControls';
+import type { DispatchExpenseChoiceSelection } from '../application/use-cases/expense/DispatchExpenseChoiceSelection';
 import type { ListExpenseCategories } from '../application/use-cases/expense/ListExpenseCategories';
 import type { GetCurrentSpreadsheetDestination } from '../application/use-cases/conversation/GetCurrentSpreadsheetDestination';
 import type { RequestExpenseReviewControls } from '../application/use-cases/expense/RequestExpenseReviewControls';
@@ -198,6 +200,8 @@ export interface Dependencies {
   categoryVocabularyRepo: DrizzleCategoryVocabularyRepository;
   settingsVocabularyFlow?: SettingsVocabularyFlow;
   resolveExpensePaymentMethod?: ResolveExpensePaymentMethod;
+  requestExpenseChoiceControls?: RequestExpenseChoiceControls | null;
+  dispatchExpenseChoiceSelection?: DispatchExpenseChoiceSelection | null;
   resolveExpenseCategoryChoice?: ResolveExpenseCategoryChoice;
   userCategoryRepo: DrizzleUserCategoryRepository;
   expenseRecordRepo: DrizzleExpenseRecordRepository;
