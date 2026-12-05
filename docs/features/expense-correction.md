@@ -8,6 +8,12 @@ Allow a user reviewing an expense summary to correct the amount, currency, categ
 
 Telegram category and parent-scoped subcategory `choose` now use [natural option selection](./natural-option-selection.md): numbered successfully delivered pages, grounded reference proposals and current `ec1` buttons. Selection/back returns the same pending expense with a fresh review binding and its existing amount-stage contract. There is no catalog/financial effect from selecting an existing option. Old/unseen presentations require fresh delivery and a fresh reply. Ordinary choice text cannot cancel or enter settings; exact `/opciones` and guarded `/cancelar` provide model-independent recovery. Child choices freeze the exact active parent ID/name and display only its active children; renamed/inactive parents and moved children invalidate the list. WhatsApp retains lexical compatibility until master phase 7. The separate exact catalog-confirmation stage remains master phase 5 work. This scoped contract supersedes the older choice instructions below only for migrated Telegram choose.
 
+## Groq correction failure recovery (2026-12-05)
+
+Correction uses a separate provider call after the semantic router proposes `correct_expense`. For Groq GPT-OSS 20b/120b, profile `groq-correction-v2` applies low reasoning, a 1,024-token strict JSON-schema response and a 30-second SDK timeout with no retries. All eight wire fields are required/nullable as appropriate; the existing shared schema still validates semantics. Other Groq models retain JSON-object mode and 512 tokens. Truncated, refused, tool-bearing, empty, malformed or schema-invalid output is rejected with a bounded `LLMCorrectionError`; diagnostics contain only allowlisted metadata. The router's token configuration does not configure correction.
+
+A normal Telegram review dispatch failure now says `No pude completar la corrección. Revisá el gasto actual antes de volver a intentarlo.` before current-control guidance. It does not claim that every possible application failure left the draft unchanged. Adapter-failure workflows verify unchanged review/binding/deadline/queue/catalog and no expense or spreadsheet write. Actual provider/chat acceptance remains pending after the reported trial failure. See the [provider-profile decision](../adr/2026-12-05-bound-groq-correction-output.md).
+
 ## Behavior (Implemented)
 
 - From `EXPENSE_REVIEW`, a non-confirm and non-cancel text message is interpreted as a correction attempt using the current summary as context.

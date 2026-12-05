@@ -8,7 +8,7 @@ Use [`TEMPLATE.md`](./TEMPLATE.md) to create new feature documentation.
 
 ## Index
 
-- [`natural-option-selection.md`](./natural-option-selection.md): Delivered Telegram category and parent-scoped child snapshots, capability-aware examples, typed controls and recovery, preserving lexical WhatsApp compatibility and independent catalog/financial consent; live acceptance remains pending.
+- [`natural-option-selection.md`](./natural-option-selection.md): Delivered Telegram category and parent-scoped child snapshots, with linked Groq correction-failure recovery, capability-aware examples, typed controls and recovery, preserving lexical WhatsApp compatibility and independent catalog/financial consent; live acceptance remains pending.
 
 - [`contextual-help.md`](./contextual-help.md): Reviewed procedural help during expense review and from idle, incomplete setup and reconnection, protected drafts and consumed previous-save undo grants, lease-safe informational admission, whole-message cancellation, honest generation-failure continuation and release gates.
 

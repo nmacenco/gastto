@@ -44,3 +44,7 @@ No SQL migration or rollout change is introduced. Off/shadow stops semantic disp
 ## Verification boundaries
 
 `RequestExpenseChoiceControls.spec.ts` uses real transition, snapshot, resolver, dispatcher and cancellation logic with controlled external/persistence boundaries. It covers delivery/marking/lease failures, old/malformed/unseen payloads, paging, empty/unsupported catalogs, foreign identity/configuration/catalog races, direct text/semantic bypass rejection and amount-stage preservation. The real DB commit suite checks no catalog write, concurrent duplicate selection, same-ID configuration edits and pre-write ownership loss. The PostgreSQL/Redis expense workflow suite covers webhook normalization/deduplication, natural and button selection, old controls, FIFO and eventual current-button save. Consult the plan for actual command outcomes and pending manual evidence.
+
+## Local child-trial follow-up (2026-12-05)
+
+The reported local unknown-child trial failed before a choice was presented: the router proposed correction, then correction dispatch failed. The [Groq correction profile and recovery follow-up](./expense-correction.md#groq-correction-failure-recovery-2026-12-05) addresses that boundary and supplies safe diagnostics. This is separate from delivered-list selection. Real SDK/HTTP-boundary tests exercise the exact reported correction phrase with controlled responses; actual provider/Telegram acceptance remains open.

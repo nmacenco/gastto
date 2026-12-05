@@ -2576,7 +2576,9 @@ describe('processMessageJob', () => {
         statePayload: buildReviewStatePayload(),
         decision: { action: 'correct_expense' as const },
         reason: 'dispatch_failed' as const,
-        expectedCopy: reviewControlsGuidance,
+        expectedCopy:
+          'No pude completar la corrección. Revisá el gasto actual antes de volver a intentarlo.\n\n' +
+          reviewControlsGuidance,
       },
       {
         name: 'replacement extraction failure',

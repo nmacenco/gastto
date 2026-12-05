@@ -135,6 +135,8 @@ See the [natural option selection plan](../2026_12_04-natural_option_selection/2
 
 Full-plan execution update (2026-12-05): both implementation slices are delivered in the current checkout; see the linked phase 2 record. Spanish webhook/worker tests use disposable PostgreSQL/Redis and controlled provider responses. Final complete validation passed 3,425 tests in 233 files, with no failures/skips, plus lint/typecheck and 381/59 offline replays; local executable equivalents were used because pnpm could not launch. Actual Spanish bot trials remain unperformed, so the manual trial task and prior prerequisite/release gates remain open. The next master phase is not authorized by this two-phase subplan execution.
 
+Local trial follow-up (2026-12-05): the owner reported that unknown-child correction returned only review-control guidance. Telemetry shows correction dispatch failed before the choice list; actual phase 2 acceptance is therefore still open. The [bounded Groq correction/recovery patch](../2026_12_04-natural_option_selection/2026_12_04-natural_option_selection-plan.md#reported-child-trial-correction-failure-2026-12-05) records 489 passing affected tests, private diagnostic improvements and the required real retry, without claiming the original provider error category or a new full-suite result.
+
 ### 5. Multi-turn correction recovery
 
 Carry a requested child through resolution of an unknown parent.

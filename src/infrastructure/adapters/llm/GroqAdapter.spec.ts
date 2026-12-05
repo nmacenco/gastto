@@ -296,9 +296,152 @@ describe('GroqAdapter', () => {
     ).resolves.toBe('Hola');
     expect(createMock.mock.calls[0]?.[0]).toMatchObject({
       model: 'openai/gpt-oss-20b',
-      response_format: { type: 'json_object' },
+      response_format: { type: 'json_schema', json_schema: { strict: true } },
+      reasoning_effort: 'low',
+      max_completion_tokens: 1024,
     });
     const [chatRequest] = createMock.mock.calls[1] as [{ model: string }];
     expect(chatRequest.model).toBe('openai/gpt-oss-20b');
   });
+
+  it.each(['openai/gpt-oss-20b', 'openai/gpt-oss-120b'])(
+    'retains an explicitly unknown child with the bounded correction profile on %s',
+    async (model) => {
+      createMock.mockResolvedValue(
+        response(
+          JSON.stringify({
+            intent: 'correction',
+            changed_fields: ['subcategoria'],
+            monto: null,
+            moneda: null,
+            categoria_raw: null,
+            subcategoria_raw: 'HijaPruebaXYZ',
+            fecha_raw: null,
+            medio_pago: null,
+          }),
+        ),
+      );
+      expect(
+        await new GroqAdapter('key', model).interpretCorrection(
+          'cambiá la subcategoría a HijaPruebaXYZ',
+          correctionTarget,
+          context,
+        ),
+      ).toMatchObject({
+        intent: 'correction',
+        changedFields: ['subcategoria'],
+        subcategoriaRaw: 'HijaPruebaXYZ',
+      });
+      expect(createMock.mock.calls[0]?.[0]).toMatchObject({
+        reasoning_effort: 'low',
+        max_completion_tokens: 1024,
+        response_format: {
+          type: 'json_schema',
+          json_schema: { strict: true, schema: { additionalProperties: false } },
+        },
+      });
+      expect(createMock.mock.calls[0]?.[1]).toMatchObject({ maxRetries: 0, timeout: 30_000 });
+    },
+  );
+
+  it.each([
+    [null, 'length', 'LLM_CORRECTION_OUTPUT_TRUNCATED'],
+    [
+      JSON.stringify({
+        intent: 'unrelated',
+        changed_fields: [],
+        monto: null,
+        moneda: null,
+        categoria_raw: null,
+        subcategoria_raw: null,
+        fecha_raw: null,
+      }),
+      'length',
+      'LLM_CORRECTION_OUTPUT_TRUNCATED',
+    ],
+    ['', 'stop', 'LLM_CORRECTION_EMPTY_RESPONSE'],
+    ['private refusal body', 'content_filter', 'LLM_CORRECTION_INVALID_OUTPUT'],
+    ['private invalid response', 'stop', 'LLM_CORRECTION_INVALID_JSON'],
+    ['{}', 'stop', 'LLM_CORRECTION_INVALID_SCHEMA'],
+  ])(
+    'classifies correction failure without logging response data (%s, %s)',
+    async (content, finish, code) => {
+      createMock.mockResolvedValue(response(content, finish));
+      const logger = { error: vi.fn(), info: vi.fn() };
+      await expect(
+        new GroqAdapter('private-key', undefined, {
+          logger: logger as unknown as Logger,
+        }).interpretCorrection('private correction', correctionTarget, context),
+      ).rejects.toMatchObject({ code });
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ event: 'llm_correction_failed', code }),
+      );
+      const logged = JSON.stringify(logger.error.mock.calls);
+      for (const value of [
+        'private invalid response',
+        'private correction',
+        'private-key',
+        'Alimentación',
+        'Supermercado',
+      ])
+        expect(logged).not.toContain(value);
+      expect(createMock).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('keeps unsupported Groq correction models on JSON object mode without a reasoning override', async () => {
+    createMock.mockResolvedValue(
+      response(
+        JSON.stringify({
+          intent: 'unrelated',
+          changed_fields: [],
+          monto: null,
+          moneda: null,
+          categoria_raw: null,
+          subcategoria_raw: null,
+          fecha_raw: null,
+        }),
+      ),
+    );
+    await new GroqAdapter('key', 'llama-3.3-70b-versatile').interpretCorrection(
+      'message',
+      correctionTarget,
+      context,
+    );
+    expect(createMock.mock.calls[0]?.[0]).toMatchObject({
+      response_format: { type: 'json_object' },
+      max_completion_tokens: 512,
+    });
+    expect(createMock.mock.calls[0]?.[0]).not.toHaveProperty('reasoning_effort');
+  });
+
+  it.each(['APIConnectionTimeoutError', 'Error'])(
+    'classifies SDK correction failures without retaining private causes (%s)',
+    async (name) => {
+      createMock.mockRejectedValue(
+        Object.assign(new Error('private provider body'), { name, status: 429 }),
+      );
+      const error = vi.fn();
+      const logger = { error, info: vi.fn() } as unknown as Logger;
+      await expect(
+        new GroqAdapter('private-key', undefined, { logger }).interpretCorrection(
+          'private correction',
+          correctionTarget,
+          context,
+        ),
+      ).rejects.toMatchObject({
+        code:
+          name === 'APIConnectionTimeoutError'
+            ? 'LLM_CORRECTION_TIMEOUT'
+            : 'LLM_CORRECTION_PROVIDER_ERROR',
+      });
+      expect(error).toHaveBeenCalledWith(
+        expect.objectContaining({ profileVersion: 'groq-correction-v2', httpStatus: 429 }),
+      );
+      expect(JSON.stringify(error.mock.calls)).not.toMatch(
+        /private provider body|private correction|private-key/,
+      );
+      expect(createMock).toHaveBeenCalledOnce();
+    },
+  );
 });

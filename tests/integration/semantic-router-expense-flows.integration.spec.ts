@@ -1,4 +1,5 @@
 import { ResolveExpenseCategoryChoice } from '../../src/application/use-cases/expense/ResolveExpenseCategoryChoice';
+import { GroqAdapter } from '../../src/infrastructure/adapters/llm/GroqAdapter';
 import { RequestExpenseChoiceControls } from '../../src/application/use-cases/expense/RequestExpenseChoiceControls';
 import { DispatchExpenseChoiceSelection } from '../../src/application/use-cases/expense/DispatchExpenseChoiceSelection';
 import { DrizzleExpenseCategoryChoiceCommit } from '../../src/infrastructure/db/repositories/DrizzleExpenseCategoryChoiceCommit';
@@ -1940,6 +1941,122 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     });
   });
 
+  it.each(['stop', 'length', 'provider_error'] as const)(
+    'handles the reported unknown-child correction through real Groq HTTP adaptation (%s)',
+    async (result) => {
+      const h = await buildHarness();
+      const { choice } = await openChildChoice(h, 99000);
+      const jobs = await deliverWebhook(
+        h,
+        '',
+        99002,
+        encodeExpenseChoiceCallback({
+          action: 's',
+          reference: choice.presentation!.presentationId,
+          position: 2,
+        }),
+      );
+      await processMessageJob({ data: jobs[0] } as Job<ProcessMessageJobData>, h.deps);
+      const before = (await h.stateRepo.findByUserId(h.userId))!;
+      expect(before.statePayload).toMatchObject({
+        resolvedCategory: 'Comida',
+        resolvedSubcategory: 'Restaurante',
+      });
+      const catalog = await db.select().from(schema.userSubcategories);
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify(
+            result === 'provider_error'
+              ? {
+                  error: {
+                    message: 'private provider body',
+                    type: 'rate_limit_error',
+                    code: 'rate_limit_exceeded',
+                  },
+                }
+              : {
+                  id: 'correction-test',
+                  object: 'chat.completion',
+                  created: 0,
+                  model: 'openai/gpt-oss-20b',
+                  choices: [
+                    {
+                      index: 0,
+                      message: {
+                        role: 'assistant',
+                        content:
+                          result === 'length'
+                            ? null
+                            : JSON.stringify({
+                                intent: 'correction',
+                                changed_fields: ['subcategoria'],
+                                monto: null,
+                                moneda: null,
+                                categoria_raw: null,
+                                subcategoria_raw: 'HijaPruebaXYZ',
+                                fecha_raw: null,
+                                medio_pago: null,
+                              }),
+                      },
+                      finish_reason: result,
+                    },
+                  ],
+                },
+          ),
+          {
+            status: result === 'provider_error' ? 429 : 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        const adapter = new GroqAdapter('test-only');
+        h.interpretCorrection.mockImplementationOnce((raw, current, context) =>
+          adapter.interpretCorrection(raw, current, context),
+        );
+        await deliverWebhookAndProcess(h, 'cambiá la subcategoría a HijaPruebaXYZ', 99003, true);
+        expect(fetchMock).toHaveBeenCalledOnce();
+        const init = fetchMock.mock.calls[0]![1] as RequestInit;
+        expect(JSON.parse(init.body as string)).toMatchObject({
+          reasoning_effort: 'low',
+          max_completion_tokens: 1024,
+          response_format: { type: 'json_schema', json_schema: { strict: true } },
+        });
+        const after = await h.stateRepo.findByUserId(h.userId);
+        if (result === 'stop') {
+          expect(after?.expiresAt).toEqual(before.expiresAt);
+          expect(parseExpenseCategoryChoice(after?.statePayload)).toMatchObject({
+            kind: 'subcategory',
+            attemptedName: 'HijaPruebaXYZ',
+            parentCategoryName: 'Comida',
+            presentation: {
+              presentedAt: expect.any(String),
+              options: [
+                { position: 1, label: 'Alimentos' },
+                { position: 2, label: 'Restaurante' },
+              ],
+            },
+          });
+        } else {
+          expect(after).toEqual(before);
+          expect(h.messages.at(-1)).toContain('No pude completar la corrección');
+          expect(h.messages.at(-1)).toContain('/revisar');
+          expect(h.observations.at(-1)).toMatchObject({
+            proposedAction: 'correct_expense',
+            policyOutcome: 'dispatch_failed',
+          });
+        }
+        expect(await db.select().from(schema.userSubcategories)).toEqual(catalog);
+        expect(await h.queueRepo.findByUserId(h.userId)).toEqual([]);
+        expect(await h.expenseRepo.findLatestByUserId(h.userId)).toBeNull();
+        expect(h.appendRow).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it('answers review help through webhook delivery, preserves the queue, and later saves once', async () => {
     const h = await buildHarness();
     await deliverWebhookAndProcess(h, MERCADONA_MESSAGE, 97000);
@@ -2405,7 +2522,9 @@ function semanticDecision(state: string, rawMessage: string) {
       : { action: 'request_clarification' as const, reason: 'ambiguous_reference' as const };
   if (
     state === 'EXPENSE_REVIEW' &&
-    (rawMessage === 'categoría: Mascotas' || rawMessage === 'subcategoría: Peajes')
+    (rawMessage === 'categoría: Mascotas' ||
+      rawMessage === 'subcategoría: Peajes' ||
+      rawMessage === 'cambiá la subcategoría a HijaPruebaXYZ')
   )
     return { action: 'correct_expense' as const };
   if (

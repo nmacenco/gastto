@@ -3,7 +3,7 @@
 services:
   app:
     environment:
-      SEMANTIC_ROUTER_STATE_MODES: EXPENSE_REVIEW=enabled
+      SEMANTIC_ROUTER_STATE_MODES: EXPENSE_REVIEW=enabled, EXPENSE_CORRECTING=enabled
       SEMANTIC_ROUTER_COHORT_PERCENT: "100"
       SEMANTIC_ROUTER_SHADOW_SAMPLE_PERCENT: "100"
       # Includes the reasoning and final JSON budget for the configured router.

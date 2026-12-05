@@ -3731,7 +3731,9 @@ async function currentSemanticGuidance(
     return (
       (reason === 'router_failure'
         ? 'No pude interpretar este mensaje. El gasto en revisión no cambió y este mensaje no se agregó a la cola. Volvé a enviarlo.\n\n'
-        : '') + reviewControlsGuidance
+        : reason === 'dispatch_failed'
+          ? 'No pude completar la corrección. Revisá el gasto actual antes de volver a intentarlo.\n\n'
+          : '') + reviewControlsGuidance
     );
   const message =
     state && !control
