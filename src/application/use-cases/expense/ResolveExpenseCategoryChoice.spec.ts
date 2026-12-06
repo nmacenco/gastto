@@ -94,8 +94,8 @@ function setup() {
         state: {
           ...observed,
           revision: String(Number(observed.revision) + 1),
-          currentState: 'EXPENSE_REVIEW',
-          statePayload: next as unknown as Record<string, unknown>,
+          currentState: next.kind === 'choice' ? 'EXPENSE_CORRECTING' : 'EXPENSE_REVIEW',
+          statePayload: next.payload as unknown as Record<string, unknown>,
         },
       }),
     );

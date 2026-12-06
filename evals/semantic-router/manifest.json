@@ -1,13 +1,13 @@
 {
-  "corpusVersion": "semantic-corpus-v13",
-  "labelVersion": "semantic-labels-v13",
+  "corpusVersion": "semantic-corpus-v14",
+  "labelVersion": "semantic-labels-v14",
   "frozenOn": "2026-12-05",
-  "corpusSha256": "3a4fad0ed7d01cb8542a912ce2b07e699b17a925d6bfe07eee7f365eba557fc2",
-  "responsesSha256": "ebb64c12ec0f4ea5c5e7bd22baf103e6b4ca342d17fb7f2625434ee5ae361c22",
-  "labelReview": "Version 13 adds 33 development cases for parent-scoped child language, the complete proposal matrix and explicit parent/kind/duplicate/foreign-reference grounding. Prior bodies, families and splits remain unchanged apart from datasetVersion. New labels and fixtures are authored development evidence; independent adjudication, held-out child language, live provider/chat trials and promotion budgets remain pending. Fixture replay is not provider accuracy.",
+  "corpusSha256": "161c7357481bf52d4f9b011643f0f30cf0cb338bcbf627fd63eb9275c9d85120",
+  "responsesSha256": "de4a2a2add59303fe6c51a96dc29bef1fea224bddd04b53de302dbfdc89f575e",
+  "labelReview": "Version 14 adds 25 authored development cases for independent catalog consent, request-only controls, negation, mixed input, settings questions and the catalog action matrix. Prior cases retain bodies/families/splits apart from datasetVersion. Independent labels, held-out catalog language, provider/chat evaluation and promotion remain pending. Fixture replay is not provider accuracy.",
   "liveEvaluations": [],
   "splitCounts": {
-    "development": 381,
+    "development": 406,
     "held_out": 59
   }
 }

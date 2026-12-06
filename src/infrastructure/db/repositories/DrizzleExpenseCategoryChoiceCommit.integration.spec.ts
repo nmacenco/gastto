@@ -1,3 +1,4 @@
+import { prepareExpenseChoiceSuccessor } from '../../../application/services/prepareExpenseChoiceSuccessor';
 import { ResolveExpenseCategoryChoice } from '../../../application/use-cases/expense/ResolveExpenseCategoryChoice';
 import { TransitionConversationState } from '../../../application/use-cases/conversation/TransitionConversationState';
 import { DrizzleConversationStateRepository } from './DrizzleConversationStateRepository';
@@ -90,7 +91,11 @@ const childChoice = (): ExpenseCategoryChoiceState => ({
 });
 const childNext = (): ExpenseReviewPayload => ({
   ...childChoice().proposed,
-  extracted: { ...childChoice().proposed.extracted, subcategoriaRaw: 'Peajes' },
+  extracted: {
+    ...childChoice().proposed.extracted,
+    subcategoriaRaw: 'Peajes',
+    confianzaSubcategoria: 'alta',
+  },
   resolvedSubcategory: 'Peajes',
   resolvedSubcategoryId: newId,
   subcategoryStatus: 'confirmed',
@@ -109,10 +114,11 @@ async function commitChild(
 ) {
   return new DrizzleExpenseCategoryChoiceCommit(db).execute({
     userId,
+    channel: 'whatsapp',
     expected: { revision: '7', currentState: 'EXPENSE_CORRECTING', expiry: 'unexpired' },
     choice: pending,
     selected: { id: newId, name: 'Peajes', add: true },
-    next: reviewed,
+    next: { kind: 'review' as const, payload: reviewed },
   });
 }
 
@@ -159,6 +165,237 @@ afterAll(async () => {
 });
 
 describePostgres('expense category choice commit (PostgreSQL)', () => {
+  async function catalogInput(pending = choice()) {
+    const adapter = new DrizzleExpenseCategoryChoiceCommit(db);
+    const [config] = await db
+      .select()
+      .from(schema.spreadsheetConfigs)
+      .where(eq(schema.spreadsheetConfigs.id, configId));
+    pending.sourceConfigVersion = expenseChoiceConfigVersion(config!);
+    pending.baseline = await adapter.load(configId);
+    pending.catalogPresentation = {
+      version: 1,
+      presentationId: 'abcdefghijklmnopqrstuv',
+      revision: 1,
+      choiceId: pending.choiceId,
+      stage: 'confirm',
+      kind: pending.kind,
+      attemptedName: pending.attemptedName,
+      parentCategoryId: pending.parentCategoryId,
+      parentCategoryName: pending.parentCategoryName,
+      sourceConfigVersion: pending.sourceConfigVersion,
+      baseline: pending.baseline,
+      presentedAt: new Date(Date.now() - 1000).toISOString(),
+    };
+    await storeChildChoice(pending);
+    const post = {
+      categories: pending.baseline.categories.some((row) => row.id === newId)
+        ? pending.baseline.categories.map((row) =>
+            row.id === newId ? { ...row, isActive: true } : row,
+          )
+        : [
+            ...pending.baseline.categories,
+            {
+              id: newId,
+              name: pending.attemptedName,
+              normalizedName: pending.attemptedName.toLowerCase(),
+              isActive: true,
+            },
+          ],
+      subcategories: pending.baseline.subcategories,
+    };
+    return {
+      adapter,
+      input: {
+        userId,
+        channel: 'telegram' as const,
+        expected: {
+          revision: '7',
+          currentState: 'EXPENSE_CORRECTING' as const,
+          expiry: 'unexpired' as const,
+        },
+        choice: pending,
+        selected: { id: newId, name: pending.attemptedName, add: true },
+        catalogEvidence: {
+          kind: 'presented_catalog' as const,
+          presentationId: 'abcdefghijklmnopqrstuv',
+          receivedAt: new Date().toISOString(),
+        },
+        next: prepareExpenseChoiceSuccessor(
+          pending,
+          { id: newId, name: pending.attemptedName },
+          post,
+          otherParentId,
+        ),
+      },
+    };
+  }
+  it('requires current Telegram catalog evidence and commits a parent plus child-choice successor once', async () => {
+    const pending = choice();
+    pending.pendingHierarchy = { version: 1, requestedSubcategory: 'Supermercado' };
+    const { adapter, input } = await catalogInput(pending);
+    const before = await db.select().from(schema.conversationStates);
+    expect(
+      await adapter.execute({
+        ...input,
+        catalogEvidence: { ...input.catalogEvidence, presentationId: 'zyxwvutsrqponmlkjihgfe' },
+      }),
+    ).toEqual({ status: 'stale' });
+    const { catalogEvidence: _evidence, ...withoutEvidence } = input;
+    expect(await adapter.execute(withoutEvidence)).toEqual({ status: 'stale' });
+    expect(await db.select().from(schema.conversationStates)).toEqual(before);
+    const results = await Promise.all([adapter.execute(input), adapter.execute(input)]);
+    expect(results.map((result) => result.status).sort()).toEqual(['stale', 'updated']);
+    expect(await db.select().from(schema.userCategories)).toHaveLength(2);
+    expect(await db.select().from(schema.userSubcategories)).toHaveLength(0);
+    expect(await db.select().from(schema.expenseRecords)).toHaveLength(0);
+    expect((await db.select().from(schema.conversationStates))[0]).toMatchObject({
+      currentState: 'EXPENSE_CORRECTING',
+      statePayload: {
+        kind: 'subcategory',
+        attemptedName: 'Supermercado',
+        parentCategoryId: newId,
+        original: original(),
+        correctionCycles: 0,
+      },
+    });
+  });
+  it('reactivates a parent with stable identity without reactivating its old children', async () => {
+    await db.insert(schema.userCategories).values({
+      id: newId,
+      spreadsheetId: configId,
+      rawValue: 'Mascotas',
+      normalizedValue: 'mascotas',
+      isActive: false,
+    });
+    await db.insert(schema.userSubcategories).values({
+      id: otherChildId,
+      categoryId: newId,
+      rawValue: 'Supermercado',
+      normalizedValue: 'supermercado',
+      isActive: false,
+    });
+    const pending = choice();
+    pending.pendingHierarchy = { version: 1, requestedSubcategory: 'Supermercado' };
+    const { adapter, input } = await catalogInput(pending);
+    expect(await adapter.execute(input)).toMatchObject({
+      status: 'updated',
+      state: {
+        currentState: 'EXPENSE_CORRECTING',
+        statePayload: {
+          kind: 'subcategory',
+          attemptedName: 'Supermercado',
+          parentCategoryId: newId,
+        },
+      },
+    });
+    expect(
+      (await db.select().from(schema.userCategories)).find((row) => row.id === newId),
+    ).toMatchObject({ isActive: true });
+    expect((await db.select().from(schema.userSubcategories))[0]).toMatchObject({
+      id: otherChildId,
+      isActive: false,
+    });
+    expect(await db.select().from(schema.expenseRecords)).toHaveLength(0);
+  });
+
+  it('rolls back catalog creation when successor validation or execution ownership fails', async () => {
+    const { adapter, input } = await catalogInput();
+    const before = await db.select().from(schema.conversationStates);
+    if (input.next.kind !== 'review') throw new Error('expected review');
+    expect(
+      await adapter.execute({
+        ...input,
+        next: { kind: 'review', payload: { ...input.next.payload, resolvedDate: '2026-01-01' } },
+      }),
+    ).toEqual({ status: 'conflict' });
+    let checks = 0;
+    await expect(
+      adapter.execute({
+        ...input,
+        assertExecutionCurrent: () =>
+          ++checks > 1 ? Promise.reject(new Error('lease lost')) : Promise.resolve(),
+      }),
+    ).rejects.toThrow('lease lost');
+    expect(await db.select().from(schema.userCategories)).toHaveLength(1);
+    expect(await db.select().from(schema.conversationStates)).toEqual(before);
+  });
+  it.each(['unseen', 'receipt', 'target', 'baseline', 'config'] as const)(
+    'rejects %s catalog authority without creating an orphan',
+    async (race) => {
+      const { adapter, input } = await catalogInput();
+      if (race === 'unseen') {
+        input.choice.catalogPresentation!.presentedAt = null;
+        await storeChildChoice(input.choice);
+      }
+      if (race === 'receipt')
+        input.catalogEvidence.receivedAt = input.choice.catalogPresentation!.presentedAt!;
+      if (race === 'target') input.selected.name = 'Otra';
+      if (race === 'baseline')
+        await db
+          .update(schema.userCategories)
+          .set({ isActive: false })
+          .where(eq(schema.userCategories.id, existingId));
+      if (race === 'config')
+        await db
+          .update(schema.spreadsheetConfigs)
+          .set({ sheetName: 'Changed' })
+          .where(eq(schema.spreadsheetConfigs.id, configId));
+      const before = await db.select().from(schema.conversationStates);
+      expect((await adapter.execute(input)).status).not.toBe('updated');
+      expect(await db.select().from(schema.userCategories)).toHaveLength(1);
+      expect(await db.select().from(schema.conversationStates)).toEqual(before);
+    },
+  );
+
+  it.each([true, false])(
+    'atomically continues the saved child (exact=%s) and rejects a forged successor',
+    async (exact) => {
+      const { pending } = await presentedChoice();
+      pending.pendingHierarchy = { version: 1, requestedSubcategory: 'Supermercado' };
+      await db.insert(schema.userSubcategories).values({
+        id: otherChildId,
+        categoryId: existingId,
+        rawValue: exact ? 'Supermercado' : 'Restaurante',
+        normalizedValue: exact ? 'supermercado' : 'restaurante',
+      });
+      const adapter = new DrizzleExpenseCategoryChoiceCommit(db);
+      pending.baseline = await adapter.load(configId);
+      await storeChildChoice(pending);
+      const selected = { id: existingId, name: 'Comida', add: false };
+      const successor = prepareExpenseChoiceSuccessor(pending, selected, pending.baseline, newId);
+      const args = {
+        userId,
+        channel: 'telegram' as const,
+        expected: {
+          revision: '7',
+          currentState: 'EXPENSE_CORRECTING' as const,
+          expiry: 'unexpired' as const,
+        },
+        choice: pending,
+        selected,
+        next: successor,
+      };
+      const before = await db.select().from(schema.conversationStates);
+      const forged =
+        successor.kind === 'choice'
+          ? { ...successor, payload: { ...successor.payload, attemptedName: 'Inventada' } }
+          : { ...successor, payload: { ...successor.payload, resolvedSubcategoryId: newId } };
+      expect(await adapter.execute({ ...args, next: forged })).toEqual({ status: 'conflict' });
+      expect(await db.select().from(schema.conversationStates)).toEqual(before);
+      expect(await adapter.execute(args)).toMatchObject({
+        status: 'updated',
+        state: {
+          currentState: exact ? 'EXPENSE_REVIEW' : 'EXPENSE_CORRECTING',
+          revision: '8',
+          expiresAt: before[0]!.expiresAt,
+        },
+      });
+      expect(await db.select().from(schema.userSubcategories)).toHaveLength(1);
+      expect(await db.select().from(schema.expenseRecords)).toHaveLength(0);
+    },
+  );
+
   it.each([
     ['subcategory', 'whatsapp'],
     ['category', 'whatsapp'],
@@ -249,16 +486,18 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
     };
     await storeChildChoice(pending);
     const reviewed = {
-      ...original(),
+      ...pending.proposed,
+      correctionCycles: pending.correctionCycles,
       reviewBinding: advanceExpenseReviewBinding(original().reviewBinding),
     };
     const commit = () =>
       new DrizzleExpenseCategoryChoiceCommit(db).execute({
         userId,
+        channel: 'telegram',
         expected: { revision: '7', currentState: 'EXPENSE_CORRECTING', expiry: 'unexpired' },
         choice: pending,
         selected: { id: existingId, name: 'Comida', add: false },
-        next: reviewed,
+        next: { kind: 'review' as const, payload: reviewed },
       });
     return { pending, commit };
   }
@@ -275,8 +514,11 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
         choice: pending,
         selected: { id: existingId, name: 'Comida', add: false },
         next: {
-          ...original(),
-          reviewBinding: advanceExpenseReviewBinding(original().reviewBinding),
+          kind: 'review' as const,
+          payload: {
+            ...original(),
+            reviewBinding: advanceExpenseReviewBinding(original().reviewBinding),
+          },
         },
       }),
     ).toEqual({ status: 'stale' });
@@ -301,8 +543,11 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
         choice: lexical,
         selected: { id: existingId, name: 'Comida', add: false },
         next: {
-          ...original(),
-          reviewBinding: advanceExpenseReviewBinding(original().reviewBinding),
+          kind: 'review' as const,
+          payload: {
+            ...original(),
+            reviewBinding: advanceExpenseReviewBinding(original().reviewBinding),
+          },
         },
       }),
     ).toEqual({ status: 'conflict' });
@@ -350,12 +595,17 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
     await expect(
       new DrizzleExpenseCategoryChoiceCommit(db).execute({
         userId,
+        channel: 'telegram',
         expected: { revision: '7', currentState: 'EXPENSE_CORRECTING', expiry: 'unexpired' },
         choice: fresh.pending,
         selected: { id: existingId, name: 'Comida', add: false },
         next: {
-          ...original(),
-          reviewBinding: advanceExpenseReviewBinding(original().reviewBinding),
+          kind: 'review' as const,
+          payload: {
+            ...fresh.pending.proposed,
+            correctionCycles: fresh.pending.correctionCycles,
+            reviewBinding: advanceExpenseReviewBinding(original().reviewBinding),
+          },
         },
         assertExecutionCurrent: () => Promise.reject(new Error('lease lost')),
       }),
@@ -448,9 +698,13 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
       choice: pending,
       selected: { id: newId, name: 'Restaurante', add: false },
       next: {
-        ...childNext(),
-        extracted: { ...childNext().extracted, subcategoriaRaw: 'Restaurante' },
-        resolvedSubcategory: 'Restaurante',
+        kind: 'review' as const,
+        payload: {
+          ...childNext(),
+          correctionCycles: pending.correctionCycles,
+          extracted: { ...childNext().extracted, subcategoriaRaw: 'Restaurante' },
+          resolvedSubcategory: 'Restaurante',
+        },
       },
     };
     return { pending, input, adapter };
@@ -653,10 +907,11 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
     const commit = new DrizzleExpenseCategoryChoiceCommit(db);
     const result = await commit.execute({
       userId,
+      channel: 'whatsapp',
       expected: { revision: '7', currentState: 'EXPENSE_CORRECTING', expiry: 'unexpired' },
       choice: choice(),
       selected: { id: newId, name: 'Mascotas', add: true },
-      next: next(),
+      next: { kind: 'review' as const, payload: next() },
     });
     expect(result).toMatchObject({
       status: 'updated',
@@ -675,10 +930,11 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
     expect(
       await commit.execute({
         userId,
+        channel: 'whatsapp',
         expected: { revision: '7', currentState: 'EXPENSE_CORRECTING', expiry: 'unexpired' },
         choice: choice(),
         selected: { id: newId, name: 'Mascotas', add: true },
-        next: next(),
+        next: { kind: 'review' as const, payload: next() },
       }),
     ).toEqual({ status: 'stale' });
     expect(
@@ -697,10 +953,11 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
     });
     const result = await new DrizzleExpenseCategoryChoiceCommit(db).execute({
       userId,
+      channel: 'whatsapp',
       expected: { revision: '7', currentState: 'EXPENSE_CORRECTING', expiry: 'unexpired' },
       choice: choice(),
       selected: { id: newId, name: 'Mascotas', add: true },
-      next: next(),
+      next: { kind: 'review' as const, payload: next() },
     });
     expect(result).toEqual({ status: 'conflict' });
     expect(
@@ -721,10 +978,11 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
     expect(
       await new DrizzleExpenseCategoryChoiceCommit(db).execute({
         userId,
+        channel: 'whatsapp',
         expected: { revision: '7', currentState: 'EXPENSE_CORRECTING', expiry: 'unexpired' },
         choice: choice(),
         selected: { id: newId, name: 'Mascotas', add: true },
-        next: next(),
+        next: { kind: 'review' as const, payload: next() },
       }),
     ).toEqual({ status: 'stale' });
     expect(await db.select().from(schema.userCategories)).toHaveLength(1);
@@ -755,10 +1013,11 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
     expect(
       await new DrizzleExpenseCategoryChoiceCommit(db).execute({
         userId,
+        channel: 'whatsapp',
         expected: { revision: '7', currentState: 'EXPENSE_CORRECTING', expiry: 'unexpired' },
         choice: pending,
         selected: { id: newId, name: 'Mascotas', add: true },
-        next: next(),
+        next: { kind: 'review' as const, payload: next() },
       }),
     ).toMatchObject({ status: 'updated' });
     expect(
@@ -771,10 +1030,11 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
     expect(
       await new DrizzleExpenseCategoryChoiceCommit(db).execute({
         userId,
+        channel: 'whatsapp',
         expected: { revision: '7', currentState: 'EXPENSE_CORRECTING', expiry: 'unexpired' },
         choice: choice(),
         selected: { id: newId, name: 'Mascotas', add: true },
-        next: invalidNext,
+        next: { kind: 'review' as const, payload: invalidNext },
       }),
     ).toEqual({ status: 'conflict' });
     expect(await db.select().from(schema.userCategories)).toHaveLength(1);
@@ -788,10 +1048,11 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
     expect(
       await commit.execute({
         userId,
+        channel: 'whatsapp',
         expected: { revision: '7', currentState: 'EXPENSE_CORRECTING', expiry: 'unexpired' },
         choice: { ...choice(), choiceId: 'other-choice' },
         selected: { id: newId, name: 'Mascotas', add: true },
-        next: next(),
+        next: { kind: 'review' as const, payload: next() },
       }),
     ).toEqual({ status: 'stale' });
     await db
@@ -801,10 +1062,11 @@ describePostgres('expense category choice commit (PostgreSQL)', () => {
     expect(
       await commit.execute({
         userId,
+        channel: 'whatsapp',
         expected: { revision: '7', currentState: 'EXPENSE_CORRECTING', expiry: 'unexpired' },
         choice: choice(),
         selected: { id: newId, name: 'Mascotas', add: true },
-        next: next(),
+        next: { kind: 'review' as const, payload: next() },
       }),
     ).toEqual({ status: 'stale' });
     expect(await db.select().from(schema.userCategories)).toHaveLength(1);

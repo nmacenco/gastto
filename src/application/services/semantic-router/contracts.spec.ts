@@ -10,6 +10,56 @@ import { FSM_STATES } from '../../../domain/entities/ConversationState';
 import { STATE_ACTION_POLICY } from './policy';
 
 describe('semantic trust boundaries', () => {
+  it.each(['category-choice', 'subcategory-choice', 'catalog-confirmation'] as const)(
+    'narrows request-only intents in %s',
+    (substep) => {
+      const input = {
+        ...buildSemanticInput(),
+        state: 'EXPENSE_CORRECTING' as const,
+        substep,
+        allowedActions: [
+          'request_choice_controls' as const,
+          'request_clarification' as const,
+          'out_of_scope' as const,
+        ],
+      };
+      for (const intent of [
+        'show',
+        'back',
+        'cancel',
+        'add',
+        'next',
+        'previous',
+        'confirm',
+        'choose',
+      ] as const) {
+        const result = {
+          status: 'proposed' as const,
+          decision: { action: 'request_choice_controls' as const, intent },
+          metadata: {
+            provider: 'offline',
+            model: 'fixture',
+            promptVersion: 'none',
+            contractVersion: CONTRACT_VERSION,
+            latencyMs: 0,
+            inputTokens: null,
+            outputTokens: null,
+          },
+        };
+        const allowed =
+          substep === 'catalog-confirmation'
+            ? ['show', 'back', 'cancel', 'confirm', 'choose']
+            : ['show', 'back', 'cancel', 'add', 'next', 'previous'];
+        expect(assessSemanticProposal(input, result).status).toBe(
+          allowed.includes(intent) ? 'allowed' : 'forbidden_action',
+        );
+        expect(
+          ConversationDecisionSchema.safeParse({ ...result.decision, add: true }).success,
+        ).toBe(false);
+      }
+    },
+  );
+
   it('accepts only closed help arguments and respects caller-narrowed topics', () => {
     const decision = { action: 'request_contextual_help' as const, topic: 'change_sheet' as const };
     expect(ConversationDecisionSchema.parse(decision)).toEqual(decision);

@@ -1,3 +1,6 @@
+import { hasPresentedCatalogConsent } from '../../services/expense-catalog-consent';
+import { normalizeExpenseReviewPayload } from '../../../domain/value-objects/expense-review-payload';
+import { prepareExpenseChoiceSuccessor } from '../../services/prepareExpenseChoiceSuccessor';
 import { randomUUID } from 'node:crypto';
 import type {
   ConversationState,
@@ -16,6 +19,7 @@ import type { TransitionConversationState } from '../conversation/TransitionConv
 import type { CorrectExpenseOutcome } from './CorrectExpenseUseCase';
 import {
   parseExpenseCategoryChoice,
+  parseExpenseChoiceRecovery,
   hasCurrentExpenseChoiceParent,
   type ExpenseCategoryChoiceState,
 } from './ExpenseCategoryChoiceState';
@@ -87,7 +91,10 @@ export class ResolveExpenseCategoryChoice {
       subcategoryColumnMapped:
         input.correction.status === 'unresolved_subcategory'
           ? input.correction.subcategoryColumnMapped
-          : false,
+          : (input.correction.subcategoryColumnMapped ?? false),
+      ...(input.correction.status === 'unresolved_category' && input.correction.pendingHierarchy
+        ? { pendingHierarchy: input.correction.pendingHierarchy }
+        : {}),
       sourceConfigId: input.correction.sourceConfigId,
       baseline,
       original: input.original,
@@ -123,13 +130,15 @@ export class ResolveExpenseCategoryChoice {
     const receivedAt = Date.parse(input.receivedAt);
     if (!Number.isFinite(receivedAt) || receivedAt < observed.updatedAt.getTime())
       return { status: 'stale' };
-    if (choice.stage === 'choose' && input.channel !== 'whatsapp') return { status: 'invalid' };
+    if (input.channel !== 'whatsapp') return { status: 'invalid' };
     await this.deps.transitionState.assertExecutionIsCurrent(input.userId);
     const command = input.rawMessage.trim();
     if (/^volver$/iu.test(command)) {
       const review = {
         ...choice.original,
-        ...(choice.sourceConfigVersion ? { correctionCycles: choice.correctionCycles } : {}),
+        ...(choice.sourceConfigVersion || choice.proposed.correctionCycles !== undefined
+          ? { correctionCycles: choice.correctionCycles }
+          : {}),
         reviewBinding: advanceExpenseReviewBinding(choice.original.reviewBinding),
       };
       await this.deps.transitionState.execute({
@@ -228,7 +237,9 @@ export class ResolveExpenseCategoryChoice {
     if (input.action === 'b') {
       const review = {
         ...choice.original,
-        ...(choice.sourceConfigVersion ? { correctionCycles: choice.correctionCycles } : {}),
+        ...(choice.sourceConfigVersion || choice.proposed.correctionCycles !== undefined
+          ? { correctionCycles: choice.correctionCycles }
+          : {}),
         reviewBinding: advanceExpenseReviewBinding(choice.original.reviewBinding),
       };
       await this.deps.transitionState.execute({
@@ -252,18 +263,135 @@ export class ResolveExpenseCategoryChoice {
     return { status: 'confirm', choice: updated };
   }
 
-  private async validateDisplayed(input: Omit<SelectDisplayedExpenseChoiceInput, 'position'>) {
+  async confirmCatalogAddition(
+    input: Omit<SelectDisplayedExpenseChoiceInput, 'position'>,
+  ): Promise<DisplayedExpenseChoiceResult> {
+    try {
+      const context = await this.validateDisplayed(input, 'confirm');
+      if (!context) return { status: 'stale' };
+      const { choice, observed } = context;
+      const rows =
+        choice.kind === 'category'
+          ? choice.baseline.categories
+          : choice.baseline.subcategories.filter(
+              (row) => row.categoryId === choice.parentCategoryId,
+            );
+      const matches = rows.filter(
+        (row) => normalizeName(row.name) === normalizeName(choice.attemptedName),
+      );
+      if (matches.length > 1 || matches[0]?.isActive) return { status: 'conflict' };
+      const existing = matches[0];
+      return await this.commitSelected(
+        input.userId,
+        observed,
+        choice,
+        {
+          id: existing?.id ?? randomUUID(),
+          name: existing?.name ?? choice.attemptedName,
+          add: true,
+        },
+        'telegram',
+        true,
+        {
+          kind: 'presented_catalog',
+          presentationId: input.presentationId,
+          receivedAt: input.receivedAt,
+        },
+      );
+    } catch (error) {
+      return { status: error instanceof StaleConversationStateError ? 'stale' : 'unavailable' };
+    }
+  }
+
+  async actCatalogControl(
+    input: Omit<SelectDisplayedExpenseChoiceInput, 'position'> & { action: 'r' | 'b' },
+  ): Promise<ExpenseCategoryChoiceOutcome> {
+    const context = await this.validateDisplayed(input, 'confirm');
+    if (!context) return { status: 'stale' };
+    const { choice, observed } = context;
+    if (input.action === 'b') {
+      const review = {
+        ...choice.original,
+        ...(choice.sourceConfigVersion || choice.proposed.correctionCycles !== undefined
+          ? { correctionCycles: choice.correctionCycles }
+          : {}),
+        reviewBinding: advanceExpenseReviewBinding(choice.original.reviewBinding),
+      };
+      await this.deps.transitionState.execute({
+        userId: input.userId,
+        targetState: 'EXPENSE_REVIEW',
+        payload: review,
+        expiresAt: observed.expiresAt,
+        expected: input.expected,
+      });
+      return { status: 'review', payload: review };
+    }
+    const { presentation: _presentation, catalogPresentation: _catalog, ...base } = choice;
+    const updated: ExpenseCategoryChoiceState = {
+      ...base,
+      stage: 'choose',
+      choiceId: randomUUID(),
+    };
+    await this.deps.transitionState.execute({
+      userId: input.userId,
+      targetState: 'EXPENSE_CORRECTING',
+      payload: { ...updated },
+      expiresAt: observed.expiresAt,
+      expected: input.expected,
+    });
+    return { status: 'choose', choice: updated };
+  }
+
+  async restoreOriginalFromRecovery(
+    input: Omit<SelectDisplayedExpenseChoiceInput, 'position'>,
+  ): Promise<ExpenseCategoryChoiceOutcome> {
+    const checked = await this.deps.snapshotValidator?.execute(input);
+    if (checked?.status !== 'current') return { status: 'stale' };
+    const choice = parseExpenseChoiceRecovery(checked.state.statePayload);
+    const receipt = Date.parse(input.receivedAt);
+    if (
+      checked.state.currentState !== 'EXPENSE_CORRECTING' ||
+      (checked.state.statePayload?.executionClaim !== undefined &&
+        checked.state.statePayload.executionClaim !== null) ||
+      !choice?.presentation?.presentedAt ||
+      choice.presentation.presentationId !== input.presentationId ||
+      !Number.isFinite(receipt) ||
+      receipt <= Date.parse(choice.presentation.presentedAt) ||
+      !checked.state.expiresAt ||
+      receipt >= checked.state.expiresAt.getTime()
+    )
+      return { status: 'stale' };
+    const review = {
+      ...choice.original,
+      correctionCycles: choice.correctionCycles,
+      reviewBinding: advanceExpenseReviewBinding(choice.original.reviewBinding),
+    };
+    await this.deps.transitionState.execute({
+      userId: input.userId,
+      targetState: 'EXPENSE_REVIEW',
+      payload: review,
+      expiresAt: checked.state.expiresAt,
+      expected: input.expected,
+    });
+    return { status: 'review', payload: review };
+  }
+
+  private async validateDisplayed(
+    input: Omit<SelectDisplayedExpenseChoiceInput, 'position'>,
+    stage: 'choose' | 'confirm' = 'choose',
+  ) {
     const checked = await this.deps.snapshotValidator?.execute(input);
     if (checked?.status !== 'current') return null;
     const observed = checked.state;
     const choice = parseExpenseCategoryChoice(observed.statePayload);
-    const presentation = choice?.presentation;
+    const presentation = stage === 'confirm' ? choice?.catalogPresentation : choice?.presentation;
     const receipt = Date.parse(input.receivedAt);
     if (
       observed.currentState !== 'EXPENSE_CORRECTING' ||
       !choice ||
       !hasCurrentExpenseChoiceParent(choice, choice.baseline) ||
-      choice.stage !== 'choose' ||
+      choice.stage !== stage ||
+      (stage === 'confirm' && !hasPresentedCatalogConsent(choice, input, observed.expiresAt)) ||
       !presentation?.presentedAt ||
       presentation.presentationId !== input.presentationId ||
       !Number.isFinite(receipt) ||
@@ -305,6 +433,7 @@ export class ResolveExpenseCategoryChoice {
     selected: { id: string; name: string; add: boolean },
     channel: 'telegram' | 'whatsapp',
     displayed: true,
+    catalogEvidence?: Parameters<ExpenseCategoryChoiceCommit['execute']>[0]['catalogEvidence'],
   ): Promise<DisplayedExpenseChoiceResult>;
   private async commitSelected(
     userId: string,
@@ -313,50 +442,38 @@ export class ResolveExpenseCategoryChoice {
     selected: { id: string; name: string; add: boolean },
     channel: 'telegram' | 'whatsapp',
     displayed = false,
+    catalogEvidence?: Parameters<ExpenseCategoryChoiceCommit['execute']>[0]['catalogEvidence'],
   ): Promise<ExpenseCategoryChoiceOutcome | DisplayedExpenseChoiceResult> {
-    const keepChild =
-      selected.id === choice.original.resolvedCategoryId &&
-      choice.baseline.subcategories.some(
-        (child) =>
-          child.id === choice.original.resolvedSubcategoryId &&
-          child.categoryId === selected.id &&
-          child.isActive,
-      );
-    const nextCategory: ExpenseReviewPayload = {
-      ...choice.proposed,
-      ...(choice.sourceConfigVersion ? { correctionCycles: choice.correctionCycles } : {}),
-      extracted: {
-        ...choice.proposed.extracted,
-        categoriaRaw: selected.name,
-        subcategoriaRaw: keepChild ? choice.proposed.extracted.subcategoriaRaw : null,
-        confianzaCategoria: 'alta',
-        confianzaSubcategoria: keepChild ? choice.proposed.extracted.confianzaSubcategoria : 'nula',
-      },
-      resolvedCategory: selected.name,
-      resolvedCategoryId: selected.id,
-      categoryStatus: 'confirmed',
-      resolvedSubcategory: keepChild ? (choice.proposed.resolvedSubcategory ?? null) : null,
-      resolvedSubcategoryId: keepChild ? (choice.proposed.resolvedSubcategoryId ?? null) : null,
-      subcategoryStatus: keepChild ? (choice.proposed.subcategoryStatus ?? 'none') : 'none',
-      reviewBinding: advanceExpenseReviewBinding(choice.original.reviewBinding),
+    const newRow = {
+      id: selected.id,
+      name: selected.name,
+      normalizedName: normalizeName(selected.name),
+      isActive: true,
     };
-    const next: ExpenseReviewPayload =
-      choice.kind === 'subcategory'
-        ? {
-            ...choice.proposed,
-            ...(choice.sourceConfigVersion ? { correctionCycles: choice.correctionCycles } : {}),
-            extracted: {
-              ...choice.proposed.extracted,
-              subcategoriaRaw: selected.name,
-              confianzaSubcategoria: 'alta',
-            },
-            resolvedSubcategory: selected.name,
-            resolvedSubcategoryId: selected.id,
-            subcategoryStatus: 'confirmed',
-            subcategoryEnabled: true,
-            reviewBinding: advanceExpenseReviewBinding(choice.original.reviewBinding),
-          }
-        : nextCategory;
+    const baseline = selected.add
+      ? {
+          categories:
+            choice.kind === 'category'
+              ? choice.baseline.categories.some((row) => row.id === selected.id)
+                ? choice.baseline.categories.map((row) =>
+                    row.id === selected.id ? { ...row, isActive: true } : row,
+                  )
+                : [...choice.baseline.categories, newRow]
+              : choice.baseline.categories,
+          subcategories:
+            choice.kind === 'subcategory'
+              ? choice.baseline.subcategories.some((row) => row.id === selected.id)
+                ? choice.baseline.subcategories.map((row) =>
+                    row.id === selected.id ? { ...row, isActive: true } : row,
+                  )
+                : [
+                    ...choice.baseline.subcategories,
+                    { ...newRow, categoryId: choice.parentCategoryId! },
+                  ]
+              : choice.baseline.subcategories,
+        }
+      : choice.baseline;
+    const next = prepareExpenseChoiceSuccessor(choice, selected, baseline, randomUUID());
     await this.deps.transitionState.assertExecutionIsCurrent(userId);
     const result = await this.deps.commit.execute({
       userId: userId,
@@ -365,11 +482,15 @@ export class ResolveExpenseCategoryChoice {
       choice,
       selected,
       next,
+      ...(catalogEvidence ? { catalogEvidence } : {}),
       assertExecutionCurrent: () => this.deps.transitionState.assertExecutionIsCurrent(userId),
     });
     if (result.status === 'updated') {
       this.deps.transitionState.adoptCommittedState(result.state);
-      return { status: 'review', payload: next };
+      const committedChoice = parseExpenseCategoryChoice(result.state.statePayload);
+      return next.kind === 'choice' && committedChoice
+        ? { status: 'choose', choice: committedChoice }
+        : { status: 'review', payload: normalizeExpenseReviewPayload(result.state.statePayload) };
     }
     if (displayed) return { status: result.status };
     if (result.status === 'conflict') {
@@ -396,6 +517,7 @@ export interface SelectDisplayedExpenseChoiceInput {
   readonly receivedAt: string;
 }
 export type DisplayedExpenseChoiceResult =
+  | { readonly status: 'choose'; readonly choice: ExpenseCategoryChoiceState }
   | { readonly status: 'review'; readonly payload: ExpenseReviewPayload }
   | {
       readonly status: 'clarification_required';

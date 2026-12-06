@@ -1,3 +1,4 @@
+import { hasPresentedCatalogConsent } from '../../services/expense-catalog-consent';
 import { expenseChoiceCopies } from '../../copies/expense-choice.copies';
 import { randomBytes } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -12,6 +13,8 @@ import type {
 import { StaleConversationStateError } from '../../../domain/errors/StaleConversationStateError';
 import {
   parseExpenseChoiceCallback,
+  parseExpenseCatalogCallback,
+  encodeExpenseCatalogCallback,
   encodeExpenseChoiceCallback,
 } from '../../../domain/value-objects/expense-choice-callback';
 import type { ExpenseChoicePresenter } from '../../ports/output/expense-choice.presenter';
@@ -26,6 +29,7 @@ import {
   orderedExpenseChoiceOptions,
   hasCurrentExpenseChoiceParent,
   parseExpenseCategoryChoice,
+  parseExpenseChoiceRecovery,
   type ExpenseCategoryChoiceState,
   type ExpenseChoicePresentation,
 } from './ExpenseCategoryChoiceState';
@@ -36,7 +40,15 @@ import type {
 } from './ResolveExpenseCategoryChoice';
 import type { CancelExpenseRegistrationUseCase } from './CancelExpenseRegistrationUseCase';
 
-export type ChoiceControlsIntent = 'show' | 'back' | 'cancel' | 'add' | 'next' | 'previous';
+export type ChoiceControlsIntent =
+  | 'show'
+  | 'back'
+  | 'cancel'
+  | 'add'
+  | 'next'
+  | 'previous'
+  | 'confirm'
+  | 'choose';
 export interface RequestExpenseChoiceControlsInput {
   readonly userId: string;
   readonly externalId: string;
@@ -78,7 +90,8 @@ export class RequestExpenseChoiceControls {
   private async context(
     input: Omit<RequestExpenseChoiceControlsInput, 'intent'>,
   ): Promise<
-    { state: ConversationState; choice: ExpenseCategoryChoiceState } | ChoiceControlsOutcome
+    | { state: ConversationState; choice: ExpenseCategoryChoiceState; recoveryOnly: boolean }
+    | ChoiceControlsOutcome
   > {
     if (input.channel !== 'telegram') return { status: 'unavailable' as const };
     const identity = await this.deps.users.findByMessagingIdentity(input.channel, input.externalId);
@@ -106,8 +119,11 @@ export class RequestExpenseChoiceControls {
       checked.state.statePayload.executionClaim !== null
     )
       return { status: 'operation_in_progress' as const };
-    const choice = parseExpenseCategoryChoice(checked.state.statePayload);
-    return choice ? { state: checked.state, choice } : { status: 'stale' as const };
+    const strict = parseExpenseCategoryChoice(checked.state.statePayload);
+    const choice = strict ?? parseExpenseChoiceRecovery(checked.state.statePayload);
+    return choice
+      ? { state: checked.state, choice, recoveryOnly: !strict }
+      : { status: 'stale' as const };
   }
 
   async execute(input: RequestExpenseChoiceControlsInput): Promise<ChoiceControlsOutcome> {
@@ -116,7 +132,14 @@ export class RequestExpenseChoiceControls {
     try {
       const context = await this.context(input);
       if ('status' in context) return context;
-      if (context.choice.stage !== 'choose') return { status: 'stale' };
+      if (context.recoveryOnly && input.intent !== 'show') return { status: 'stale' };
+      const catalog = context.choice.stage === 'confirm' && !context.recoveryOnly;
+      if (
+        catalog
+          ? ['add', 'next', 'previous'].includes(input.intent)
+          : ['confirm', 'choose'].includes(input.intent)
+      )
+        return { status: 'stale' };
       const { choice, state } = context;
       if (!this.deps.presenter) return { status: 'unavailable' };
       const config = await this.deps.configs.findByUserId(input.userId);
@@ -135,7 +158,11 @@ export class RequestExpenseChoiceControls {
       const unchanged = isDeepStrictEqual(baseline, choice.baseline);
       if (input.intent !== 'show' && !unchanged) return { status: 'stale' };
       const presentation = choice.presentation;
-      if (['back', 'cancel', 'add'].includes(input.intent) && presentation?.presentedAt) {
+      const currentPresentation = catalog ? choice.catalogPresentation : presentation;
+      if (
+        ['back', 'cancel', 'add', 'confirm', 'choose'].includes(input.intent) &&
+        currentPresentation?.presentedAt
+      ) {
         const fresh = await this.deps.snapshotValidator.execute(input);
         await this.deps.transitionState.assertExecutionIsCurrent(input.userId);
         return { status: fresh.status === 'current' ? 'current_controls' : 'stale' };
@@ -172,16 +199,53 @@ export class RequestExpenseChoiceControls {
           .map((row, index) => ({ position: index + 1, id: row.id, label: row.name })),
         presentedAt: null,
       };
-      const next: ExpenseCategoryChoiceState = {
-        ...refreshed,
+      const nextCatalogPresentation = {
+        version: 1 as const,
+        presentationId: randomBytes(16).toString('base64url'),
+        revision:
+          (choice.catalogPresentation?.revision ?? 0) < Number.MAX_SAFE_INTEGER
+            ? (choice.catalogPresentation?.revision ?? 0) + 1
+            : 1,
+        choiceId: choice.choiceId,
+        stage: 'confirm' as const,
+        kind: choice.kind,
+        attemptedName: choice.attemptedName,
+        parentCategoryId: choice.parentCategoryId,
+        parentCategoryName: choice.parentCategoryName,
         sourceConfigVersion: version,
-        presentation: nextPresentation,
+        baseline,
+        presentedAt: null,
       };
-      const output = prepareExpenseChoicePresentation(
-        input.externalId,
-        next,
-        this.deps.naturalSelectionAvailable?.(input.userId, choice.kind) === true,
-      );
+      const { presentation: _oldPage, catalogPresentation: _oldCatalog, ...base } = refreshed;
+      const next: ExpenseCategoryChoiceState = {
+        ...base,
+        sourceConfigVersion: version,
+        ...(catalog
+          ? { catalogPresentation: nextCatalogPresentation }
+          : { presentation: nextPresentation }),
+      };
+      const validatedNext = parseExpenseCategoryChoice(next);
+      if (
+        !context.recoveryOnly &&
+        (!validatedNext || (catalog && !validatedNext.catalogPresentation))
+      )
+        return { status: 'unavailable' };
+      let output = catalog
+        ? prepareExpenseCatalogPresentation(input.externalId, next)
+        : prepareExpenseChoicePresentation(
+            input.externalId,
+            next,
+            this.deps.naturalSelectionAvailable?.(input.userId, choice.kind) === true,
+          );
+      if (context.recoveryOnly)
+        output = {
+          ...output,
+          text: 'No pude recuperar la subcategoría solicitada. Podés volver al gasto original o cancelarlo.',
+          buttons: output.buttons.slice(-1),
+        };
+      const persisted = context.recoveryOnly
+        ? { ...state.statePayload, ...next, pendingHierarchy: state.statePayload?.pendingHierarchy }
+        : { ...next };
       // Bound the complete plain-text body to the Telegram message limit.
       if (output.text.length > 4000) return { status: 'unavailable' };
       const currentConfig = await this.deps.configs.findByUserId(input.userId);
@@ -204,7 +268,7 @@ export class RequestExpenseChoiceControls {
       const saved = await this.deps.transitionState.execute({
         userId: input.userId,
         targetState: 'EXPENSE_CORRECTING',
-        payload: { ...next },
+        payload: persisted,
         expiresAt: state.expiresAt,
         expected: input.expected,
       });
@@ -226,8 +290,15 @@ export class RequestExpenseChoiceControls {
         userId: input.userId,
         targetState: 'EXPENSE_CORRECTING',
         payload: {
-          ...next,
-          presentation: { ...nextPresentation, presentedAt: new Date().toISOString() },
+          ...persisted,
+          ...(catalog
+            ? {
+                catalogPresentation: {
+                  ...nextCatalogPresentation,
+                  presentedAt: new Date().toISOString(),
+                },
+              }
+            : { presentation: { ...nextPresentation, presentedAt: new Date().toISOString() } }),
         },
         expiresAt: state.expiresAt,
         expected: this.deps.transitionState.precondition(saved.state, 'unexpired'),
@@ -260,16 +331,28 @@ export class RequestExpenseChoiceControls {
       const callback = parseExpenseChoiceCallback(input.callbackData);
       const context = await this.context(input);
       if ('status' in context) return context;
+      if (parseExpenseCatalogCallback(input.callbackData))
+        return this.handleCatalogCallback(input, context);
       const presentation = context.choice.presentation;
       if (
         !callback ||
-        context.choice.stage !== 'choose' ||
+        (!context.recoveryOnly && context.choice.stage !== 'choose') ||
         !presentation?.presentedAt ||
         callback.reference !== presentation.presentationId ||
         !Number.isFinite(Date.parse(input.receivedAt)) ||
         Date.parse(input.receivedAt) <= Date.parse(presentation.presentedAt)
       )
         return { status: 'stale' };
+      if (context.recoveryOnly) {
+        if (callback.action !== 'b' && callback.action !== 'x') return { status: 'stale' };
+        if (callback.action === 'b')
+          return this.deps.resolveChoice.restoreOriginalFromRecovery({
+            userId: input.userId,
+            expected: input.expected,
+            presentationId: callback.reference,
+            receivedAt: input.receivedAt,
+          });
+      }
       const bound = {
         userId: input.userId,
         expected: input.expected,
@@ -314,6 +397,62 @@ export class RequestExpenseChoiceControls {
       return { status: error instanceof StaleConversationStateError ? 'stale' : 'unavailable' };
     }
   }
+  private async handleCatalogCallback(
+    input: Omit<RequestExpenseChoiceControlsInput, 'intent'> & {
+      callbackData: string;
+      receivedAt: string;
+    },
+    context: {
+      state: ConversationState;
+      choice: ExpenseCategoryChoiceState;
+      recoveryOnly: boolean;
+    },
+  ) {
+    const callback = parseExpenseCatalogCallback(input.callbackData);
+    if (
+      !callback ||
+      context.recoveryOnly ||
+      !hasPresentedCatalogConsent(
+        context.choice,
+        { presentationId: callback.reference, receivedAt: input.receivedAt },
+        context.state.expiresAt,
+      )
+    )
+      return { status: 'stale' as const };
+    const bound = {
+      userId: input.userId,
+      expected: input.expected,
+      presentationId: callback.reference,
+      receivedAt: input.receivedAt,
+    };
+    if (callback.action === 'c') return this.deps.resolveChoice.confirmCatalogAddition(bound);
+    if (callback.action === 'r' || callback.action === 'b')
+      return this.deps.resolveChoice.actCatalogControl({ ...bound, action: callback.action });
+    const config = await this.deps.configs.findByUserId(input.userId);
+    if (
+      !config ||
+      !config.isActive ||
+      config.userId !== input.userId ||
+      config.id !== context.choice.sourceConfigId ||
+      expenseChoiceConfigVersion(config) !== context.choice.sourceConfigVersion ||
+      !hasCurrentExpenseChoiceParent(context.choice, context.choice.baseline) ||
+      !isDeepStrictEqual(await this.deps.commit.load(config.id), context.choice.baseline)
+    )
+      return { status: 'stale' as const };
+    await this.deps.transitionState.assertExecutionIsCurrent(input.userId);
+    const result = await this.deps.cancelExpense.execute({
+      userId: input.userId,
+      chatId: input.externalId,
+      channel: input.channel,
+      currentState: 'EXPENSE_CORRECTING',
+      source: 'catalog_callback',
+      expected: input.expected,
+      catalogCallback: callback,
+      receivedAt: input.receivedAt,
+      completedCount: context.choice.original.queueRegisteredCount ?? 0,
+    });
+    return { status: result.status === 'cancelled' ? ('cancelled' as const) : ('stale' as const) };
+  }
 }
 
 export function prepareExpenseChoicePresentation(
@@ -346,6 +485,26 @@ export function prepareExpenseChoicePresentation(
         ? [[button(expenseChoiceCopies.next, 'n')]]
         : []),
       [button(expenseChoiceCopies.add(choice.attemptedName), 'a')],
+      [button(expenseChoiceCopies.back, 'b'), button(expenseChoiceCopies.cancel, 'x')],
+    ],
+  };
+}
+
+export function prepareExpenseCatalogPresentation(
+  externalId: string,
+  choice: ExpenseCategoryChoiceState,
+): Parameters<ExpenseChoicePresenter['present']>[0] {
+  const reference = choice.catalogPresentation!.presentationId;
+  const button = (label: string, action: 'c' | 'r' | 'b' | 'x') => ({
+    label,
+    reference: encodeExpenseCatalogCallback({ action, reference }),
+  });
+  return {
+    externalId,
+    text: expenseChoiceCopies.catalogQuestion(choice),
+    buttons: [
+      [button(expenseChoiceCopies.add(choice.attemptedName), 'c')],
+      [button('Elegir otra opción', 'r')],
       [button(expenseChoiceCopies.back, 'b'), button(expenseChoiceCopies.cancel, 'x')],
     ],
   };

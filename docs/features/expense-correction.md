@@ -137,3 +137,17 @@ Correction prompts separate the question from the examples and the optional canc
 Date corrections use the same explicit calendar formats and validated receipt time suffixes as [expense review](./expense-summary-review.md). `ayer`, `hoy`, and `mañana` use the current local calendar day, without UTC conversion. An invalid explicit date raises `EXPENSE_DATE_INVALID` before persisting a replacement review, preserving the existing date and draft. The worker presents date-format guidance based on the effective persisted state. Invalid dates no longer silently substitute today.
 
 Date failures during correction never run initial-attempt recovery or emit its resend/reset copy. The retained review and correction-cycle state remain unchanged; cancellation guidance is based on a fresh persisted-state read, with administrator guidance for an unresolved financial claim.
+
+
+## Multi-turn correction continuation (2026-12-05)
+
+A validated correction naming an unresolved parent and an explicit child retains strict optional `pendingHierarchy: { version: 1, requestedSubcategory }`. The name is trimmed and limited to 120 characters. Other edits stay in `proposed`; `original` remains the root pre-correction review. Missing metadata means legacy/no child intent. Malformed or unsupported present intent cannot continue as if absent.
+
+Selecting or separately adding the parent deterministically resolves a unique exact normalized active child beneath that parent. Inactive children and names only under another parent remain unresolved. A missing child produces a fresh unpresented child choice, even with no active children. Its attempted name consumes the pending intent. No extra correction-provider call is made. The transaction validates and commits the complete review or child choice atomically; there is no intermediate parent-only review with save authority.
+
+The originating unresolved correction increments the count once before the choice starts. Resolution steps and re-presentation retain that count, the original deadline, queued-batch progress and actual zero/high/final confirmation requirements. Legacy counts are not retroactively incremented. Back restores the root review with a fresh binding. Delivery failure after commit recovers the successor through `/opciones` or review `/revisar` without replay. Catalog and financial confirmation remain independent. See the [decision](../adr/2026-12-05-preserve-correction-hierarchy-and-bind-catalog-consent.md).
+
+
+## Independent catalog consent (2026-12-05)
+
+Telegram catalog creation now requires a successfully delivered, current `eca1` button for the exact named target. Ordinary confirm-stage text only requests controls or clarification; `confirmar agregar`, `no`, `volver` and written cancellation grant no authority. A parent addition continues saved child resolution, and a missing child needs a separate question/click. The question warns that added catalog entries remain after back/cancel. Creation and successor commit together; the complete expense still needs its own actual amount-stage/final confirmation. See [natural selection](./natural-option-selection.md#independent-catalog-consent-2026-12-05) for presentation, receipt, current-state and outage guards. WhatsApp lexical compatibility remains assigned to master phase 7.

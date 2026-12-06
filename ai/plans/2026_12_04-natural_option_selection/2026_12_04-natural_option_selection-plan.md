@@ -406,6 +406,12 @@ Verification:
 
 The final delta fingerprint is `74045658faf148f95b50940c6201ea7dd13b5388f2d04c1058ed4cc4be86ceea` across six changed/new source/test paths (sorted path, NUL, bytes, NUL), relative to the HEAD above; docs, graph artifacts and the owner's Compose edit are excluded. The bounded follow-up has 489 passing tests. The earlier 3,425-test full-suite result is historical and was not rerun for this patch. No measured coverage or live provider/chat success is claimed. A new actual case 2 Telegram trial remains required; the correction-call profile adjustment is not proof of the original failure category or provider quality.
 
+## Corrected child trial accepted by owner (2026-12-05)
+
+After the Groq correction/recovery patch, the owner reported that the repeated test completed successfully. This accepts the reported corrected unknown-child smoke case. No new transcript, per-step assertions, write counts or telemetry tuple were supplied, so this report does not close every category/child manual scenario, independent provider evaluation, earlier query/zero/high gates or release acceptance. The earlier failed observation remains historical evidence and is superseded for this reported smoke case only.
+
+The owner asked what the next step would be and explicitly instructed not to begin it. The next functional master item is phase 5, multi-turn correction recovery; its separate implementation plan is not created or executed by this acceptance update. No application changes or new checks are claimed.
+
 ## Next step
 
-Run and record the actual category/child Telegram Spanish trials, then resolve separate provider/release and preceding acceptance gates before rollout or further master-phase implementation.
+When explicitly requested, prepare the separate master phase 5 correction-recovery plan, carrying forward the accepted corrected-child smoke and remaining manual/prerequisite/provider/release gates; do not begin implementation from this status update.

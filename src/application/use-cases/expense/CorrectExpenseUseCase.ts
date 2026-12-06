@@ -1,3 +1,4 @@
+import type { PendingExpenseHierarchy } from './ExpenseCategoryChoiceState';
 import { resolveExpenseCalendarDate } from '../../services/resolveExpenseCalendarDate';
 import { ExpenseDateInvalidError } from '../../services/ExpenseDateInvalidError';
 // LAYER: Application
@@ -39,6 +40,8 @@ export type CorrectExpenseOutcome =
   | { status: 'new_expense' }
   | {
       status: 'unresolved_category';
+      pendingHierarchy?: PendingExpenseHierarchy;
+      subcategoryColumnMapped?: boolean;
       attemptedName: string;
       suggestedName: string | null;
       candidates: string[];
@@ -143,14 +146,22 @@ export class CorrectExpenseUseCase {
       return { status: 'not_interpretable' };
     }
 
+    if (
+      suggestion.changedFields.includes('subcategoria') &&
+      (!suggestion.subcategoriaRaw?.trim() || suggestion.subcategoriaRaw.trim().length > 120)
+    )
+      return { status: 'not_interpretable' };
+
     const applied = await this.applySuggestion(input, state.payload, suggestion, hierarchy);
     if (applied.status === 'unresolved_category' || applied.status === 'unresolved_subcategory') {
       if (state.correctionCycles + 1 > MAX_CORRECTION_CYCLES)
         return { status: 'cycle_limit', payload: state.payload };
       return {
         ...applied,
+        correctionCycles: state.correctionCycles + 1,
         payload: {
           ...applied.payload,
+          correctionCycles: state.correctionCycles + 1,
           pendingHighAmountConfirmation: await this.isHighAmount(userId, applied.payload),
         },
       };
@@ -328,9 +339,31 @@ export class CorrectExpenseUseCase {
           normalizeCategoryTarget(attemptedName),
         );
         if (!exact && explicitlyNamed && hierarchy.spreadsheetId) {
+          if (
+            subcategoryWasCorrected &&
+            attemptedSubcategory &&
+            !normalizeCategoryTarget(input.rawMessage).includes(
+              normalizeCategoryTarget(attemptedSubcategory),
+            )
+          )
+            return { status: 'not_interpretable' };
           const proposed = this.applyOtherFields(current, suggestion, paymentSelection);
           return {
             status: 'unresolved_category',
+            ...(subcategoryWasCorrected &&
+            attemptedSubcategory?.trim() &&
+            attemptedSubcategory.trim().length <= 120 &&
+            normalizeCategoryTarget(input.rawMessage).includes(
+              normalizeCategoryTarget(attemptedSubcategory),
+            )
+              ? {
+                  pendingHierarchy: {
+                    version: 1 as const,
+                    requestedSubcategory: attemptedSubcategory.trim(),
+                  },
+                  subcategoryColumnMapped: hierarchy.subcategoryColumnMapped,
+                }
+              : {}),
             attemptedName,
             suggestedName: selectedParentName,
             candidates:

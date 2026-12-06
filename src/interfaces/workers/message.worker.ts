@@ -143,6 +143,7 @@ import type { ResolveExpensePaymentMethod } from '../../application/use-cases/ex
 import type { ResolveExpenseCategoryChoice } from '../../application/use-cases/expense/ResolveExpenseCategoryChoice';
 import {
   parseExpenseCategoryChoice,
+  parseExpenseChoiceRecovery,
   type ExpenseCategoryChoiceState,
 } from '../../application/use-cases/expense/ExpenseCategoryChoiceState';
 import { parseSettingsVocabularyPayload } from '../../application/use-cases/spreadsheet/SettingsVocabularyFlow';
@@ -345,9 +346,6 @@ export async function processMessageJob(
       const currentState = conversationState?.currentState ?? 'IDLE';
       const migratedReview = isExplicitReviewScope(conversationState, channel);
       const migratedChoice = isExpenseChoiceScope(conversationState, channel);
-      const migratedChoiceChoosing =
-        migratedChoice &&
-        parseExpenseCategoryChoice(conversationState?.statePayload)?.stage === 'choose';
       let earlySemanticObserved = false;
       const observeInformationBeforeOAuth = async (): Promise<boolean> => {
         if (
@@ -360,7 +358,7 @@ export async function processMessageJob(
           !['IDLE', 'EXPENSE_REVIEW'].includes(currentState) ||
           data.callbackData !== undefined ||
           (!migratedReview &&
-            !migratedChoiceChoosing &&
+            !migratedChoice &&
             (data.rawMessage.trim().toLowerCase() === 'continuar' ||
               isStartOnboardingCommand(data.rawMessage) ||
               isSettingsCommand(data.rawMessage) ||
@@ -542,7 +540,7 @@ export async function processMessageJob(
         }
         const expected = opts.transitionState.precondition(conversationState, 'unexpired');
         if (command === '/cancelar') {
-          const choice = parseExpenseCategoryChoice(conversationState.statePayload);
+          const choice = parseExpenseChoiceRecovery(conversationState.statePayload);
           const result = await opts.cancelExpenseRegistration.execute({
             userId,
             chatId: externalId,
@@ -567,20 +565,24 @@ export async function processMessageJob(
           });
           opts.logger.info?.({
             event: 'expense_choice_callback',
-            kind: 'category',
+            kind: parseExpenseCategoryChoice(conversationState.statePayload)?.kind ?? 'unknown',
             outcome: result?.status ?? 'unavailable',
           });
           if (result?.status === 'review')
             await presentExpenseChoiceReview(userId, result.payload, messaging, externalId, opts);
+          else if (result?.status === 'choose')
+            await presentCurrentExpenseChoice(userId, externalId, channel, opts, messaging);
           else if (result?.status === 'confirm')
-            await messaging.sendMessage(externalId, expenseChoiceConfirmationCopy(result.choice));
+            await presentCurrentExpenseChoice(userId, externalId, channel, opts, messaging);
           else if (result?.status !== 'presented' && result?.status !== 'cancelled')
-            await messaging.sendMessage(externalId, expenseChoiceStale);
+            await messaging.sendMessage(
+              externalId,
+              result?.status === 'delivery_failed' || result?.status === 'unavailable'
+                ? expenseChoiceCopies.unavailable
+                : expenseChoiceStale,
+            );
         } else {
-          const choice = parseExpenseCategoryChoice(conversationState.statePayload);
-          if (choice?.stage === 'confirm')
-            await messaging.sendMessage(externalId, expenseChoiceConfirmationCopy(choice));
-          else await presentCurrentExpenseChoice(userId, externalId, channel, opts, messaging);
+          await presentCurrentExpenseChoice(userId, externalId, channel, opts, messaging);
         }
         return true;
       };
@@ -792,7 +794,7 @@ export async function processMessageJob(
         if (await handleReviewRecovery()) return;
         if (
           !migratedReview &&
-          !migratedChoiceChoosing &&
+          !migratedChoice &&
           data.callbackData === undefined &&
           isExplicitCancelCommand(data.rawMessage) &&
           conversationState !== null &&
@@ -881,7 +883,7 @@ export async function processMessageJob(
           ? await opts.spreadsheetConfigRepository.findByUserId(userId)
           : null;
       const deterministicDecision: DeterministicRoutingDecision =
-        (migratedReview || migratedChoiceChoosing) && data.callbackData === undefined
+        (migratedReview || migratedChoice) && data.callbackData === undefined
           ? { kind: 'fsm_handler' }
           : opts.deterministicRoutingPolicy.decide({
               state: currentState,
@@ -905,11 +907,11 @@ export async function processMessageJob(
             currentState === 'SETTINGS_MAPPING' ||
             currentState === 'SETTINGS_CATEGORIES' ||
             (!migratedReview &&
-              !migratedChoiceChoosing &&
+              !migratedChoice &&
               data.callbackData === undefined &&
               isSettingsCommand(data.rawMessage)) ||
             (!migratedReview &&
-              !migratedChoiceChoosing &&
+              !migratedChoice &&
               data.callbackData === undefined &&
               isExplicitCancelCommand(data.rawMessage)) ||
             (currentState === 'IDLE' &&
@@ -921,11 +923,11 @@ export async function processMessageJob(
               !isCancelIntent(data.rawMessage) &&
               !isUndoIntent(data.rawMessage)) ||
             (!migratedReview &&
-              !migratedChoiceChoosing &&
+              !migratedChoice &&
               currentState === 'EXPENSE_REVIEW' &&
               data.callbackData === undefined &&
               parseExpensePaymentCommand(data.rawMessage) !== null) ||
-            (!migratedChoiceChoosing &&
+            (!migratedChoice &&
               currentState === 'EXPENSE_CORRECTING' &&
               parseExpenseCategoryChoice(conversationState?.statePayload) !== null)
           ) {
@@ -933,9 +935,13 @@ export async function processMessageJob(
             return;
           }
           if (
-            migratedChoiceChoosing &&
+            migratedChoice &&
             data.callbackData === undefined &&
-            !parseExpenseCategoryChoice(conversationState?.statePayload)?.presentation?.presentedAt
+            !(parseExpenseCategoryChoice(conversationState?.statePayload)?.stage === 'confirm'
+              ? parseExpenseCategoryChoice(conversationState?.statePayload)?.catalogPresentation
+                  ?.presentedAt
+              : parseExpenseCategoryChoice(conversationState?.statePayload)?.presentation
+                  ?.presentedAt)
           ) {
             await presentCurrentExpenseChoice(userId, externalId, channel, opts, messaging);
             return;
@@ -988,7 +994,11 @@ export async function processMessageJob(
               const sent = await messaging.sendMessage(
                 externalId,
                 result?.status === 'current_controls'
-                  ? expenseChoiceCopies.controls
+                  ? parseExpenseCategoryChoice(
+                      opts.transitionState.currentState(userId)?.statePayload,
+                    )?.stage === 'confirm'
+                    ? expenseChoiceCopies.catalogControls
+                    : expenseChoiceCopies.controls
                   : expenseChoiceGuidance,
               );
               delivery = sent.status;
@@ -1181,6 +1191,8 @@ export async function processMessageJob(
                   externalId,
                   opts,
                 );
+              else if (result?.status === 'choose')
+                await presentCurrentExpenseChoice(userId, externalId, channel, opts, messaging);
               else
                 await messaging.sendMessage(
                   externalId,
@@ -1241,7 +1253,7 @@ export async function processMessageJob(
             }
             return;
           }
-          if (migratedChoiceChoosing && data.callbackData === undefined) {
+          if (migratedChoice && data.callbackData === undefined) {
             await messaging.sendMessage(externalId, expenseChoiceGuidance);
             return;
           }
@@ -1935,10 +1947,7 @@ async function routeByState(
     return;
   }
 
-  if (
-    isExpenseChoiceScope(conversationState, channel) &&
-    parseExpenseCategoryChoice(conversationState?.statePayload)?.stage === 'choose'
-  ) {
+  if (isExpenseChoiceScope(conversationState, channel)) {
     await messaging.sendMessage(externalId, expenseChoiceGuidance);
     return;
   }
@@ -3500,8 +3509,14 @@ async function presentCurrentExpenseChoice(
   fallbackChoice?: ExpenseCategoryChoiceState,
 ): Promise<void> {
   const state = opts.transitionState.currentState(userId);
-  const choice = parseExpenseCategoryChoice(state?.statePayload) ?? fallbackChoice;
-  if (!state || !choice) return;
+  const choice =
+    parseExpenseCategoryChoice(state?.statePayload) ??
+    parseExpenseChoiceRecovery(state?.statePayload) ??
+    fallbackChoice;
+  if (!state || !choice) {
+    await messaging.sendMessage(externalId, expenseChoiceCopies.unavailable);
+    return;
+  }
   if (channel === 'whatsapp') {
     await messaging.sendMessage(externalId, expenseChoiceCopy(choice));
     return;

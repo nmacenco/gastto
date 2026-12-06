@@ -55,7 +55,7 @@ export class ProjectSemanticRouterInput {
         ? choice.kind === 'category'
           ? 'category-choice'
           : 'subcategory-choice'
-        : 'legacy-choice';
+        : 'catalog-confirmation';
     const step = conversationState.statePayload?.step;
     return typeof step === 'string' && step.length > 0 ? step : null;
   }
@@ -87,7 +87,9 @@ export class ProjectSemanticRouterInput {
     }
 
     if (
-      (substep === 'category-choice' || substep === 'subcategory-choice') &&
+      (substep === 'category-choice' ||
+        substep === 'subcategory-choice' ||
+        substep === 'catalog-confirmation') &&
       input.channel === 'whatsapp'
     )
       return { status: 'unsupported', code: 'UNSUPPORTED_STATE' };
@@ -137,6 +139,16 @@ export class ProjectSemanticRouterInput {
       case 'EXPENSE_REVIEW':
         return this.projectReview(payload);
       case 'EXPENSE_CORRECTING': {
+        if (substep === 'catalog-confirmation') {
+          const choice = parseExpenseCategoryChoice(payload);
+          return choice?.catalogPresentation?.presentedAt
+            ? {
+                ...emptyContext(),
+                pendingQuestion:
+                  'Usá Agregar para autorizar la incorporación nombrada al catálogo o Elegir otra opción. El gasto necesita confirmación independiente.',
+              }
+            : null;
+        }
         if (substep === 'category-choice' || substep === 'subcategory-choice') {
           const snapshot = projectOptionSelectionSnapshot(conversationState);
           return snapshot

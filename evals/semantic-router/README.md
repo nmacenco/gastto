@@ -193,3 +193,8 @@ The manifest pins 348 development / 59 historical held-out cases. Version 12 add
 ## Parent-scoped child v13 boundary
 
 The current manifest pins 381 development / 59 historical held-out cases. Version 13 adds 33 development cases: the 15-action child policy matrix, 14 child language cases and four explicit parent/kind/normalized-duplicate/foreign-reference grounding stimuli. Earlier bodies, families and splits remain unchanged apart from datasetVersion. Existing independently authored category fixture responses are adapted to the new child scope; grounding stimuli have separately authored response content. Contract v8, policy v9, runtime prompt v11, evaluator prompt v10 and reference v3 identify this candidate. Both choice scopes lack independent held-out language samples. Fixture agreement does not establish accuracy, live usability or promotion readiness. The older tables and replay counts above remain historical.
+
+
+## Catalog consent, corpus v14 (2026-12-05)
+
+The current corpus contains 406 development and 59 historical held-out cases. Version 14 adds 10 authored catalog language examples and a 15-action catalog protocol grid. Contract v9/policy v10 allow only request-only catalog controls and guidance at `catalog-confirmation`. Runtime prompt is v12; the isolated evaluator prompt is v11. Prior case bodies, families and splits remain intact apart from datasetVersion. The manifest pins both artifact hashes. Offline fixtures do not establish provider quality. Independent held-out catalog/choice language, adjudication, live trials, budgets and promotion remain pending.

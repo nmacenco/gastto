@@ -1,3 +1,4 @@
+import { CallbackDataSchema } from '../../../application/ports/IncomingMessageJob';
 // LAYER: Infrastructure / Tests
 // Unit tests for TelegramPayloadParser.
 // Covers happy path, unsupported types, and malformed payloads.
@@ -466,4 +467,28 @@ describe('parseTelegramPayload', () => {
       expect(result.messageType).toBe('MALFORMED');
     });
   });
+});
+
+describe('catalog callback transport', () => {
+  it.each(['c', 'r', 'b', 'x'])(
+    'normalizes and validates the strict catalog %s callback job',
+    (action) => {
+      const choice = `eca1:${action}:abcdefghijklmnopqrstuv`;
+      const result = parseTelegramPayload({
+        update_id: 1,
+        callback_query: {
+          id: 'catalog-callback',
+          from: { id: 123 },
+          message: { message_id: 1, chat: { id: 123 }, date: 1 },
+          data: choice,
+        },
+      });
+      expect(result).toMatchObject({ messageType: 'CALLBACK', callbackData: { choice } });
+      expect(CallbackDataSchema.safeParse({ choice }).success).toBe(true);
+      expect(CallbackDataSchema.safeParse({ choice: choice + ':1' }).success).toBe(false);
+      expect(CallbackDataSchema.safeParse({ choice: choice.replace('eca1', 'eca2') }).success).toBe(
+        false,
+      );
+    },
+  );
 });

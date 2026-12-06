@@ -4,7 +4,7 @@ export type ConversationDecision =
   | ContextualHelpRequest
   | {
       action: 'request_choice_controls';
-      intent: 'show' | 'back' | 'cancel' | 'add' | 'next' | 'previous';
+      intent: 'show' | 'back' | 'cancel' | 'add' | 'next' | 'previous' | 'confirm' | 'choose';
     }
   | { action: 'request_review_controls'; intent: 'confirm' | 'cancel' | 'show' }
   | { action: 'register_expense' }

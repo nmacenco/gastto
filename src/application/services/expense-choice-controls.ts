@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { ConversationState } from '../../domain/entities/ConversationState';
 import type { SpreadsheetConfig } from '../../domain/entities/SpreadsheetConfig';
-import { parseExpenseCategoryChoice } from '../use-cases/expense/ExpenseCategoryChoiceState';
 
 /** Migration scope is independent of rollout and presentation availability. */
 export function isExpenseChoiceScope(
@@ -11,7 +10,7 @@ export function isExpenseChoiceScope(
   return (
     channel !== 'whatsapp' &&
     state?.currentState === 'EXPENSE_CORRECTING' &&
-    parseExpenseCategoryChoice(state.statePayload) !== null
+    state.statePayload?._type === 'ExpenseCategoryChoice'
   );
 }
 

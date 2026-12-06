@@ -26,6 +26,8 @@ import {
 import {
   encodeExpenseChoiceCallback,
   parseExpenseChoiceCallback,
+  encodeExpenseCatalogCallback,
+  parseExpenseCatalogCallback,
 } from '../../../domain/value-objects/expense-choice-callback';
 
 function harness(
@@ -179,10 +181,31 @@ function harness(
       const result = await write({
         userId: input.userId,
         expected: input.expected,
-        nextState: 'EXPENSE_REVIEW',
-        payload: { ...input.next },
+        nextState: input.next.kind === 'choice' ? 'EXPENSE_CORRECTING' : 'EXPENSE_REVIEW',
+        payload: { ...input.next.payload },
         expiresAt: state.expiresAt,
       });
+      if (result.status === 'updated' && input.selected.add) {
+        const rows =
+          input.choice.kind === 'category' ? baseline.categories : baseline.subcategories;
+        const old = rows.find((row) => row.id === input.selected.id);
+        if (old) old.isActive = true;
+        else if (input.choice.kind === 'category')
+          baseline.categories.push({
+            id: input.selected.id,
+            name: input.selected.name,
+            normalizedName: input.selected.name.toLowerCase(),
+            isActive: true,
+          });
+        else
+          baseline.subcategories.push({
+            id: input.selected.id,
+            name: input.selected.name,
+            normalizedName: input.selected.name.toLowerCase(),
+            isActive: true,
+            categoryId: input.choice.parentCategoryId!,
+          });
+      }
       return result.status === 'updated' ? result : { status: 'stale' };
     }),
   };
@@ -541,7 +564,8 @@ describe('presented category choice authority', () => {
           receivedAt: new Date(Date.now() + 100).toISOString(),
         }),
       ),
-    ).toMatchObject({ status: 'choose' });
+    ).toMatchObject({ status: 'invalid' });
+    expect(h.choice().stage).toBe('confirm');
     expect(projectOptionSelectionSnapshot(h.state())).toBeNull();
   });
 
@@ -577,7 +601,7 @@ describe('choice proposal and amount-stage boundaries', () => {
     for (const decision of [
       { action: 'select_option', userReference: 'Comida', id: 'foreign' },
       { action: 'request_choice_controls', intent: 'add', add: true },
-      { action: 'request_choice_controls', intent: 'confirm' },
+      { action: 'request_choice_controls', intent: 'execute_addition' },
       { action: 'request_choice_controls', intent: 'cancel', userId: 'owner' },
     ])
       expect(ConversationDecisionSchema.safeParse(decision).success).toBe(false);
@@ -918,4 +942,376 @@ describe('strict choice callback and recovery grammar', () => {
   );
   it('accepts only whole tokens with case folding and outer whitespace', () =>
     expect(parseChoiceRecoveryCommand('  /OPCIONES  ')).toBe('/opciones'));
+});
+
+describe('parent-to-child continuation', () => {
+  it.each(['exact', 'missing', 'inactive', 'other-parent', 'empty'] as const)(
+    'retains the complete correction, root, count and deadline for %s child',
+    async (scenario) => {
+      const h = harness();
+      const child = {
+        id: 'child',
+        categoryId: scenario === 'other-parent' ? 'category-1' : 'category-0',
+        name: 'Supermercado',
+        normalizedName: 'supermercado',
+        isActive: scenario !== 'inactive',
+      };
+      if (scenario !== 'empty') h.baseline.subcategories.push(child);
+      h.setState({
+        statePayload: {
+          ...h.choice(),
+          baseline: structuredClone(h.baseline),
+          pendingHierarchy: {
+            version: 1,
+            requestedSubcategory: scenario === 'missing' ? 'Otro' : 'Supermercado',
+          },
+          proposed: {
+            ...h.original,
+            extracted: { ...h.original.extracted, monto: 35, moneda: 'USD', medioPago: 'tarjeta' },
+            resolvedDate: '2026-12-03',
+          },
+        },
+      });
+      const deadline = h.state().expiresAt;
+      expect(await h.display()).toEqual({ status: 'presented' });
+      const parentReference = h.choice().presentation!.presentationId;
+      const result = await h.click('s');
+      expect(h.state().expiresAt).toEqual(deadline);
+      expect(h.commit.execute).toHaveBeenCalledTimes(1);
+      expect(h.commit.execute.mock.calls[0]![0].selected.add).toBe(false);
+      if (scenario === 'exact') {
+        expect(result).toMatchObject({
+          status: 'review',
+          payload: {
+            resolvedSubcategoryId: 'child',
+            resolvedCategoryId: 'category-0',
+            extracted: { monto: 35, moneda: 'USD', medioPago: 'tarjeta' },
+            resolvedDate: '2026-12-03',
+            correctionCycles: 2,
+            queueRegisteredCount: 2,
+          },
+        });
+      } else {
+        expect(result).toMatchObject({
+          status: 'choose',
+          choice: {
+            kind: 'subcategory',
+            parentCategoryId: 'category-0',
+            correctionCycles: 2,
+            original: h.original,
+            proposed: {
+              extracted: { monto: 35, moneda: 'USD', medioPago: 'tarjeta' },
+              queueRegisteredCount: 2,
+            },
+          },
+        });
+        expect(h.choice().pendingHierarchy).toBeUndefined();
+        expect(h.choice().presentation).toBeUndefined();
+        expect(await h.display()).toEqual({ status: 'presented' });
+        const current = h.state();
+        expect(await h.click('a', 1, parentReference)).toEqual({ status: 'stale' });
+        expect(h.state()).toEqual(current);
+        expect(await h.click('b')).toMatchObject({
+          status: 'review',
+          payload: { extracted: { monto: 12 }, correctionCycles: 2 },
+        });
+      }
+    },
+  );
+
+  it.each([
+    null,
+    { version: 2, requestedSubcategory: 'Hija' },
+    { version: 1, requestedSubcategory: '' },
+    { version: 1, requestedSubcategory: 'a'.repeat(121) },
+    { version: 1, requestedSubcategory: 'Hija', id: 'foreign' },
+  ])('rejects malformed present intent without treating it as absent (%j)', (pendingHierarchy) => {
+    const h = harness();
+    expect(parseExpenseCategoryChoice({ ...h.choice(), pendingHierarchy })).toBeNull();
+    expect(parseExpenseCategoryChoice(h.choice())).not.toBeNull();
+  });
+  it('round-trips durable intent across restart and presentation recovery', async () => {
+    const h = harness();
+    h.setState({
+      statePayload: {
+        ...h.choice(),
+        pendingHierarchy: { version: 1, requestedSubcategory: ' Hija ' },
+      },
+    });
+    expect(await h.display()).toEqual({ status: 'presented' });
+    const reloaded = parseExpenseCategoryChoice(JSON.parse(JSON.stringify(h.state().statePayload)));
+    expect(reloaded?.pendingHierarchy).toEqual({ version: 1, requestedSubcategory: 'Hija' });
+    expect(reloaded?.proposed.extracted.monto).toBe(12);
+  });
+});
+
+async function openCatalog(h: ReturnType<typeof harness>) {
+  await h.display();
+  expect(await h.click('a')).toMatchObject({ status: 'confirm' });
+  expect(h.commit.execute).not.toHaveBeenCalled();
+  expect(await h.display()).toEqual({ status: 'presented' });
+}
+function catalogClick(
+  h: ReturnType<typeof harness>,
+  action: 'c' | 'r' | 'b' | 'x',
+  reference = h.choice().catalogPresentation!.presentationId,
+) {
+  return h.run(() =>
+    h.controls.handleCallback({
+      ...h.input(),
+      callbackData: encodeExpenseCatalogCallback({ action, reference }),
+      receivedAt: new Date(Date.now() + 100).toISOString(),
+    }),
+  );
+}
+describe('independent delivered catalog consent', () => {
+  it.each(['category', 'subcategory'] as const)(
+    'requires the named delivered %s control and rejects direct text',
+    async (kind) => {
+      const h = harness(2, true, true, kind);
+      await openCatalog(h);
+      const before = h.state();
+      const body = h.present.mock.calls.at(-1)![0];
+      expect(body.text).toContain('Mascotas');
+      expect(body.text).toContain('aunque después');
+      if (kind === 'subcategory') expect(body.text).toContain('Comida');
+      expect(
+        body.buttons.flat().every((button) => parseExpenseCatalogCallback(button.reference)),
+      ).toBe(true);
+      for (const rawMessage of [
+        'sí',
+        'confirmar agregar',
+        'no',
+        'volver',
+        'cancelar',
+        'agregalo y guardalo',
+        'Para cambiar de hoja, ¿qué tengo que hacer?',
+      ]) {
+        expect(
+          await h.run(() =>
+            h.resolve.reply({
+              userId: 'owner',
+              channel: 'telegram',
+              rawMessage,
+              receivedAt: new Date(Date.now() + 100).toISOString(),
+            }),
+          ),
+        ).toEqual({ status: 'invalid' });
+      }
+      expect(
+        await h.run(() =>
+          h.cancel.execute({
+            userId: 'owner',
+            chatId: 'chat',
+            channel: 'telegram',
+            currentState: 'EXPENSE_CORRECTING',
+            source: 'text',
+          }),
+        ),
+      ).toEqual({ status: 'not_requested' });
+      expect(h.state()).toEqual(before);
+      expect(await catalogClick(h, 'c')).toMatchObject({
+        status: 'review',
+        payload: { extracted: { monto: 12 } },
+      });
+      expect(h.commit.execute).toHaveBeenCalledTimes(1);
+      expect(h.commit.execute.mock.calls[0]![0]).toMatchObject({
+        selected: { add: true, name: 'Mascotas' },
+        catalogEvidence: { kind: 'presented_catalog' },
+      });
+      expect(
+        await catalogClick(
+          h,
+          'c',
+          (before.statePayload!.catalogPresentation as { presentationId: string }).presentationId,
+        ),
+      ).toEqual({ status: 'stale' });
+    },
+  );
+  it('creates only the parent, continues the saved missing child and requires a separate child confirmation', async () => {
+    const h = harness();
+    h.setState({
+      statePayload: {
+        ...h.choice(),
+        pendingHierarchy: { version: 1, requestedSubcategory: 'Supermercado' },
+        proposed: { ...h.original, extracted: { ...h.original.extracted, monto: 35 } },
+      },
+    });
+    const deadline = h.state().expiresAt;
+    await openCatalog(h);
+    const parentRef = h.choice().catalogPresentation!.presentationId;
+    expect(await catalogClick(h, 'c')).toMatchObject({
+      status: 'choose',
+      choice: {
+        kind: 'subcategory',
+        attemptedName: 'Supermercado',
+        parentCategoryName: 'Mascotas',
+      },
+    });
+    expect(h.baseline.categories).toHaveLength(3);
+    expect(h.baseline.subcategories).toHaveLength(0);
+    await h.display();
+    const current = h.state();
+    expect(await catalogClick(h, 'c', parentRef)).toEqual({ status: 'stale' });
+    expect(h.state()).toEqual(current);
+    expect(await h.click('a')).toMatchObject({ status: 'confirm' });
+    await h.display();
+    expect(h.present.mock.calls.at(-1)![0].text).toContain('Supermercado');
+    expect(await catalogClick(h, 'c')).toMatchObject({
+      status: 'review',
+      payload: {
+        resolvedCategory: 'Mascotas',
+        resolvedSubcategory: 'Supermercado',
+        extracted: { monto: 35 },
+        correctionCycles: 2,
+      },
+    });
+    expect(h.baseline.subcategories).toHaveLength(1);
+    expect(h.commit.execute).toHaveBeenCalledTimes(2);
+    expect(h.state().expiresAt).toEqual(deadline);
+  });
+  it('cancels the child flow without undoing an already authorized parent addition', async () => {
+    const h = harness();
+    h.setState({
+      statePayload: {
+        ...h.choice(),
+        pendingHierarchy: { version: 1, requestedSubcategory: 'Supermercado' },
+      },
+    });
+    await openCatalog(h);
+    expect(await catalogClick(h, 'c')).toMatchObject({ status: 'choose' });
+    expect(h.baseline.categories).toHaveLength(3);
+    await h.display();
+    expect(await h.click('x')).toEqual({ status: 'cancelled' });
+    expect(h.state().currentState).toBe('IDLE');
+    expect(h.baseline.categories).toHaveLength(3);
+    expect(h.baseline.categories.some((row) => row.name === 'Mascotas' && row.isActive)).toBe(true);
+    expect(h.baseline.subcategories).toHaveLength(0);
+    expect(h.commit.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['r', 'b', 'x'] as const)(
+    'supports current catalog %s without creation or expiry renewal',
+    async (action) => {
+      const h = harness();
+      await openCatalog(h);
+      const deadline = h.state().expiresAt;
+      expect(await catalogClick(h, action)).toMatchObject({
+        status: action === 'r' ? 'choose' : action === 'b' ? 'review' : 'cancelled',
+      });
+      expect(h.commit.execute).not.toHaveBeenCalled();
+      if (action !== 'x') expect(h.state().expiresAt).toEqual(deadline);
+      if (action === 'r') {
+        expect(h.choice().catalogPresentation).toBeUndefined();
+        expect(await h.display()).toEqual({ status: 'presented' });
+      }
+    },
+  );
+  it.each(['send', 'mark', 'lease'] as const)(
+    'failed catalog %s cannot authorize creation and supports recovery',
+    async (failure) => {
+      const h = harness();
+      await h.display();
+      await h.click('a');
+      if (failure === 'send') h.present.mockRejectedValueOnce(new Error('delivery uncertain'));
+      if (failure === 'mark')
+        h.write
+          .mockImplementationOnce((input) => {
+            // Preserve the actual first write; fail the presentation-marking boundary below instead.
+            h.setState({
+              revision: String(Number(h.state().revision) + 1),
+              statePayload: input.payload,
+            });
+            return Promise.resolve({ status: 'updated' as const, state: h.state() });
+          })
+          .mockRejectedValueOnce(new Error('mark unavailable'));
+      if (failure === 'lease')
+        h.present.mockImplementationOnce(() => {
+          h.loseLease();
+          return Promise.resolve({ status: 'success' });
+        });
+      expect((await h.display()).status).not.toBe('presented');
+      expect(h.choice().catalogPresentation?.presentedAt).toBeNull();
+      if (failure === 'lease') await expect(catalogClick(h, 'c')).rejects.toThrow('stale');
+      else expect((await catalogClick(h, 'c')).status).not.toBe('review');
+      expect(h.commit.execute).not.toHaveBeenCalled();
+      if (failure !== 'lease') {
+        expect(await h.display()).toEqual({ status: 'presented' });
+        expect(await catalogClick(h, 'c')).toMatchObject({ status: 'review' });
+      }
+    },
+  );
+  it.each(['parent', 'baseline', 'config', 'receipt', 'foreign', 'expiry'] as const)(
+    'rejects catalog %s races without changing current controls',
+    async (race) => {
+      const h = harness(2, true, true, 'subcategory');
+      await openCatalog(h);
+      const before = h.state();
+      if (race === 'parent') h.baseline.categories[0]!.isActive = false;
+      if (race === 'baseline') h.baseline.subcategories[0]!.name = 'Renamed';
+      if (race === 'config') h.config.sheetName = 'Changed';
+      if (race === 'foreign')
+        h.users.findByMessagingIdentity.mockResolvedValueOnce({
+          ...(await h.users.findByMessagingIdentity()),
+          userId: 'foreign',
+        });
+      if (race === 'expiry') h.setState({ expiresAt: new Date(Date.now() - 1) });
+      const result =
+        race === 'receipt'
+          ? await h.run(() =>
+              h.controls.handleCallback({
+                ...h.input(),
+                callbackData: encodeExpenseCatalogCallback({
+                  action: 'c',
+                  reference: h.choice().catalogPresentation!.presentationId,
+                }),
+                receivedAt: h.choice().catalogPresentation!.presentedAt!,
+              }),
+            )
+          : await catalogClick(h, 'c');
+      expect(result.status).not.toBe('review');
+      expect(h.commit.execute).not.toHaveBeenCalled();
+      if (race !== 'expiry') expect(h.state()).toEqual(before);
+    },
+  );
+  it('preserves malformed intent for root-back recovery without permitting selection', async () => {
+    const h = harness();
+    const invalid = { version: 9, requestedSubcategory: 'Hija' };
+    h.setState({ statePayload: { ...h.choice(), pendingHierarchy: invalid } });
+    expect(await h.display()).toEqual({ status: 'presented' });
+    expect(h.state().statePayload!.pendingHierarchy).toEqual(invalid);
+    expect(h.present.mock.calls.at(-1)![0].buttons.flat()).toHaveLength(2);
+    const raw = h.state().statePayload!;
+    const reference = (raw.presentation as { presentationId: string }).presentationId;
+    expect(await h.click('s', 1, reference)).toEqual({ status: 'stale' });
+    expect(await h.click('b', 1, reference)).toMatchObject({
+      status: 'review',
+      payload: { extracted: { monto: 12 } },
+    });
+  });
+});
+
+describe('strict catalog callback grammar', () => {
+  const reference = 'abcdefghijklmnopqrstuv';
+  it.each(['c', 'r', 'b', 'x'] as const)(
+    'round-trips %s without target or identity arguments',
+    (action) => {
+      const value = encodeExpenseCatalogCallback({ action, reference });
+      expect(value.length).toBeLessThanOrEqual(64);
+      expect(parseExpenseCatalogCallback(value)).toEqual({ action, reference });
+      expect(parseExpenseChoiceCallback(value)).toBeNull();
+    },
+  );
+  it.each([
+    `eca2:c:${reference}`,
+    `eca1:s:${reference}`,
+    `eca1:c:${reference}:1`,
+    `eca1:c:${reference}\n`,
+    ` eca1:c:${reference}`,
+    `eca1:c:${reference.slice(1)}`,
+    `eca1:c:${reference}:user`,
+    `ec1:a:${reference}`,
+  ])('rejects %s', (value) => {
+    expect(parseExpenseCatalogCallback(value)).toBeNull();
+  });
 });

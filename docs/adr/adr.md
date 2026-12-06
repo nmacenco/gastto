@@ -892,3 +892,5 @@ _Gastto ADR Pack · Release 1 MVP · Pendiente de aceptación formal del equipo 
 ## Local configuration queries (2026-12-04)
 
 See [read local configuration before OAuth](./2026-12-04-read-local-configuration-before-oauth.md).
+
+- [Preserve Correction Hierarchy and Bind Catalog Consent](./2026-12-05-preserve-correction-hierarchy-and-bind-catalog-consent.md): atomic continuation and independent catalog consent.

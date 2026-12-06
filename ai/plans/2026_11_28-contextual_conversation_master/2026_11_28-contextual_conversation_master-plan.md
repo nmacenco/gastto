@@ -137,15 +137,21 @@ Full-plan execution update (2026-12-05): both implementation slices are delivere
 
 Local trial follow-up (2026-12-05): the owner reported that unknown-child correction returned only review-control guidance. Telemetry shows correction dispatch failed before the choice list; actual phase 2 acceptance is therefore still open. The [bounded Groq correction/recovery patch](../2026_12_04-natural_option_selection/2026_12_04-natural_option_selection-plan.md#reported-child-trial-correction-failure-2026-12-05) records 489 passing affected tests, private diagnostic improvements and the required real retry, without claiming the original provider error category or a new full-suite result.
 
+Owner smoke acceptance (2026-12-05): after the correction-profile fix, the owner reported the repeated child trial completed successfully. See the [bounded acceptance record](../2026_12_04-natural_option_selection/2026_12_04-natural_option_selection-plan.md#corrected-child-trial-accepted-by-owner-2026-12-05). This accepts that corrected smoke case, not every prior manual/provider/release gate. The owner explicitly requested identification of the next step only; no phase 5 plan or implementation is started.
+
 ### 5. Multi-turn correction recovery
 
 Carry a requested child through resolution of an unknown parent.
 
-- [ ] Extend the persisted correction payload to retain the requested child and other pending edits. Read older payloads safely. Resolve the child within the chosen parent and use the existing separate confirmation for catalog additions.
-- [ ] Apply the explicit-action contract to catalog-addition confirmation in this flow and present fresh expense controls after correction. Document temporary compatibility and reject controls from an earlier parent/child resolution.
+See the [multi-turn correction recovery plan](../2026_12_05-multi_turn_correction_recovery/2026_12_05-multi_turn_correction_recovery-plan.md), approved on 2026-12-05 with two implementation phases and their contracts: retain and complete the originating correction through parent/child resolution, then migrate independent Telegram catalog-addition consent to current presented controls. The plan carries forward the accepted corrected-child smoke and the remaining phase 2a/query/manual/provider/release gates. The owner subsequently requested full-plan implementation without stops. Both implementation slices are delivered in the working tree with evidence in the subplan; Spanish/operator/provider/release acceptance remains open and no rollout is authorized.
+
+- [x] Extend the persisted correction payload to retain the requested child and other pending edits. Read older payloads safely. Resolve the child within the chosen parent and use the existing separate confirmation for catalog additions.
+- [x] Apply the explicit-action contract to catalog-addition confirmation in this flow and present fresh expense controls after correction. Document temporary compatibility and reject controls from an earlier parent/child resolution.
 - [ ] Request an unknown parent and a named child together. Select an existing parent. Verify that the bot resolves or offers the child under that parent and presents the entire revised expense for confirmation.
-- [ ] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
-- [ ] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
+- [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
+- [x] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
+
+Implementation evidence includes deterministic multi-field parent/child continuation, independent delivered catalog consent, 40 disposable PostgreSQL commit cases and 86 real PostgreSQL/Redis expense workflows. The unchecked chat task above remains manual/operator acceptance; fixture replay does not close it. The continuation checkpoint is satisfied by the explicit full-plan instruction.
 
 ### 6. Entry into settings
 
@@ -171,7 +177,7 @@ Extend coverage one interaction at a time using friction observed during the ear
 
 ## Next step
 
-Record the actual phase 4 category/child Telegram trials and close the remaining query, phase 2a compatibility and provider/release gates before authorizing later master phases.
+Complete the pending Spanish/operator/provider/release acceptance in the [phase 5 evidence](../2026_12_05-multi_turn_correction_recovery/2026_12_05-multi_turn_correction_recovery-plan.md); later master phases require separate implementation authorization and prior acceptance gates remain open.
 
 
 ## Phase 1 validation observations (2026-11-28)

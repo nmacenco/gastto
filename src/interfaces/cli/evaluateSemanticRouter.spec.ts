@@ -156,7 +156,7 @@ describe('expanded corpus CLI evidence', () => {
     'evals/semantic-router/corpus-responses.json',
   ];
   it.each([
-    ['development', 381],
+    ['development', 406],
     ['held_out', 59],
   ])('replays %s with versions, coverage and no financial text', async (split, count) => {
     const emit = vi.fn<(text: string) => void>();
@@ -171,7 +171,11 @@ describe('expanded corpus CLI evidence', () => {
     expect(report.datasetProvenance?.heldOutStatus).toBe('frozen-before-candidate-evaluation');
     expect(report.coverage.missingEligibleScopes).toEqual(
       split === 'held_out'
-        ? ['EXPENSE_CORRECTING/category-choice', 'EXPENSE_CORRECTING/subcategory-choice']
+        ? [
+            'EXPENSE_CORRECTING/category-choice',
+            'EXPENSE_CORRECTING/catalog-confirmation',
+            'EXPENSE_CORRECTING/subcategory-choice',
+          ]
         : [],
     );
     expect(report.measurements.modelAccuracy).toBeNull();
@@ -201,10 +205,10 @@ describe('expanded corpus CLI evidence', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     expect((JSON.parse(emit.mock.calls[0]![0]) as EvaluationReport).selection).toEqual({
       split: 'development',
-      available: 381,
-      excludedProtocol: 211,
+      available: 406,
+      excludedProtocol: 226,
       excludedDeterministic: 4,
-      omittedByLimit: 165,
+      omittedByLimit: 175,
     });
   });
   it('refuses existing live output before invoking the SDK', async () => {

@@ -2806,5 +2806,169 @@
       "action": "select_option",
       "userReference": "Peajes"
     }
+  },
+  "17bfa92b24e349caa6cffe7c92a7e89c67b3ee35dc6606ebe82c374e2c086236": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "confirm"
+    }
+  },
+  "4d79b994358cddc3c934d2494dcf1cc5884d01f50112b51ad8b2fbd3f5cd8468": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "choose"
+    }
+  },
+  "32ffdea8d7e46d00be88c3e951003147f92862a43ff9deb7713da762cf0cdfda": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "b4c83f0325a4b11077882bd8224bf659dfbe6d9744edc5b3f16252d93c129c8c": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "back"
+    }
+  },
+  "44d31f8f8415612bb9e889410eec7dda278187421b08a2b31659b15c48b540b9": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "cancel"
+    }
+  },
+  "24000f8b208c5ac822ae60e42baca7164955165a81e36ed9bec6d6f38bf01a54": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "explicit_confirmation_required"
+    }
+  },
+  "439e197dca5339cc93495064e22620866683913537c36b82d12383ba75ce8054": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "f37822884fc61e3c043315c2359b64886ee0829cf18606e87a93b00d3bf53db3": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "3d3adb5174c97a05b11e3a58c63f2805e4ccf72c3baf19dbb2fc7967ca6ab73a": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "4cd44ca6db2c31419609a957a2433a0b3cf371b24aa91909c21bc3b05de72297": {
+    "status": "response",
+    "content": {
+      "action": "out_of_scope"
+    }
+  },
+  "97b839257e3ad18e27ff756d22e44085e0718520269d3790600857c6550e0cf4": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "confirm"
+    }
+  },
+  "1093303e72604962bfde6f35b5101a1a1ce4abe3d5fccfba9522eb9606cf1d47": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "confirm"
+    }
+  },
+  "57f3b4ba12a9ec54246d8d32ffe01e77a4e5358345eccdcb9fba51e1f65eb3a5": {
+    "status": "response",
+    "content": {
+      "action": "register_expense"
+    }
+  },
+  "a68916f3f63e168e3e50c56200ffa05cd1678d8c48325745b98d1031ec4091cb": {
+    "status": "response",
+    "content": {
+      "action": "cancel_current_flow"
+    }
+  },
+  "9ef41603b280cb24af3e4773b7ddf5051d453389586ecd4e22dbd31cef3fe22b": {
+    "status": "response",
+    "content": {
+      "action": "correct_expense"
+    }
+  },
+  "b30055a76b8de81b42cd27220ab75489e1d268dd562158eba28fc40d4c21efd9": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "32353cbca5656a5e70b2efaca3268278cb026ca74ab8ea73ce5e3bc9fccef561": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "eb1d139e9892c62d32a99d6d7bc2ff20006d2af001cea365b8ea7a1857c7c324": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "39440c725e8983be798997f06420a3493d426a5d2861fab21724e34a8856c214": {
+    "status": "response",
+    "content": {
+      "action": "provide_missing_expense_data"
+    }
+  },
+  "d2bc9cbf6b41c873c992c68e87d22803ea3bbc1e003ec4f572b9d54ced5763fe": {
+    "status": "response",
+    "content": {
+      "action": "undo_last_expense"
+    }
+  },
+  "09f9ef430efaf333fdc2c0ff4124f5ee391b4dcc0df895881d21d743cae403ca": {
+    "status": "response",
+    "content": {
+      "action": "select_option",
+      "userReference": "la primera"
+    }
+  },
+  "afc871122e9aea2aa61bdb01244f9103d105b322df3dcb816d631ba5665474cb": {
+    "status": "response",
+    "content": {
+      "action": "request_save_retry"
+    }
+  },
+  "39b89ea40d39dc6c061ec3150c4e2d984feaf6de5a553717725160d756e3169c": {
+    "status": "response",
+    "content": {
+      "action": "request_reconfiguration"
+    }
+  },
+  "fe5f939144fe98b652ba3fe1d472cae0b42adebd7163fb31c655668a9c18cc0d": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "922dffbcd7b001c3375db834e65936bb3b9e628769d250e3258cc131dac29c46": {
+    "status": "response",
+    "content": {
+      "action": "out_of_scope"
+    }
   }
 }

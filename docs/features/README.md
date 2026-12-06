@@ -71,3 +71,7 @@ The [formatting convention](./conversational-message-formatting.md) now document
 [Expense review](./expense-summary-review.md) documents explicit calendar parsing, validated receipt times, and owned initial-date-failure recovery with resend guidance. [Correction](./expense-correction.md) preserves the pending review on invalid dates; [clarification](./clarification-request.md) validates dates before replacing its retained context. [Conversation state management](./conversation-state-management.md) covers revision/expiry/lease guards and suppression of stale recovery notices. The PostgreSQL/Redis acceptance record is linked from the review feature.
 
 - [Current data queries](./current-data-queries.md): read-only active catalog and configured-destination questions with stage-appropriate continuation.
+
+Multi-turn correction recovery extends [expense correction](./expense-correction.md), [natural selection](./natural-option-selection.md), [hierarchy](./subcategory-hierarchy.md) and [conversation state](./conversation-state-management.md) with durable requested-child intent and atomic successors.
+
+Independent Telegram catalog controls are documented in [routing](./incoming-message-routing.md), [natural selection](./natural-option-selection.md) and [evaluation](./semantic-router-evaluation.md).

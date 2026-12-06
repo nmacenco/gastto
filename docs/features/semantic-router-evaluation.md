@@ -1,5 +1,9 @@
 # Feature: Semantic Router Evaluation
 
+## Catalog-consent evaluation boundary (2026-12-05)
+
+The active tuple is contract v9, policy v10, runtime prompt v12, isolated evaluator prompt v11 and corpus/labels v14. The corpus adds 25 authored catalog language/protocol cases: 406 development and 59 historical held-out cases. Request-only confirm/choose intents are stage-narrowed; catalog creation, decline, cancellation and save are never semantic authority. The held-out split has no independent category-choice, subcategory-choice or catalog-confirmation language. Offline replay verifies fixture contracts and policy only; independent labels, real provider/chat trials, budgets, shadow evidence and rollout acceptance remain pending. Earlier version/count records below are historical.
+
 ## Natural category and child choice boundary (2026-12-05)
 
 Current runtime versions are `semantic-contract-v8` / `semantic-policy-v9`, runtime prompt `semantic-router-v11`, isolated evaluator prompt `semantic-openai-v10` and resolver `option-reference-v3`. Corpus/labels v13 adds 33 development cases for parent-scoped child language, the complete proposal matrix and explicit parent/kind/duplicate/foreign-reference grounding. There are 381 development and 59 historical held-out cases. Earlier case bodies/splits/families remain unchanged apart from datasetVersion; fixture/manifest bytes are pinned by SHA-256. The resolver evidence schema validates kind/substep/parent consistency and never projects trusted binding fields to the model.

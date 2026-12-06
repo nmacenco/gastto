@@ -1,8 +1,10 @@
+import { hasPresentedCatalogConsent } from '../../services/expense-catalog-consent';
+import type { ExpenseCatalogCallback } from '../../../domain/value-objects/expense-choice-callback';
 import {
   isExpenseChoiceScope,
   parseChoiceRecoveryCommand,
 } from '../../services/expense-choice-controls';
-import { parseExpenseCategoryChoice } from './ExpenseCategoryChoiceState';
+import { parseExpenseChoiceRecovery } from './ExpenseCategoryChoiceState';
 import type { ExpenseChoiceCallback } from '../../../domain/value-objects/expense-choice-callback';
 // LAYER: Application
 // Cancels an in-progress expense registration without touching expense records.
@@ -47,6 +49,12 @@ export type CancelExpenseRegistrationInput = CancelExpenseRegistrationInputBase 
         choiceCallback: ExpenseChoiceCallback;
         receivedAt: string;
       }
+    | {
+        source: 'catalog_callback';
+        expected: ConversationStatePrecondition;
+        catalogCallback: ExpenseCatalogCallback;
+        receivedAt: string;
+      }
     | { source: 'semantic'; expected: ConversationStatePrecondition }
     | { source: 'formal'; expected: ConversationStatePrecondition; rawMessage: string }
   );
@@ -70,7 +78,7 @@ export class CancelExpenseRegistrationUseCase {
       return { status: 'not_requested' };
     const observed = this.deps.transitionState.currentState(input.userId);
     if (isExpenseChoiceScope(observed, input.channel)) {
-      const choice = parseExpenseCategoryChoice(observed?.statePayload);
+      const choice = parseExpenseChoiceRecovery(observed?.statePayload);
       const presentation = choice?.presentation;
       const validFormal =
         input.source === 'formal' && parseChoiceRecoveryCommand(input.rawMessage) === '/cancelar';
@@ -82,16 +90,25 @@ export class CancelExpenseRegistrationUseCase {
         input.choiceCallback.reference === presentation.presentationId &&
         Number.isFinite(Date.parse(input.receivedAt)) &&
         Date.parse(input.receivedAt) > Date.parse(presentation.presentedAt);
-      const compatibilityText = choice?.stage === 'confirm' && input.source === 'text';
+      const validCatalog =
+        input.source === 'catalog_callback' &&
+        input.catalogCallback.action === 'x' &&
+        !!choice &&
+        hasPresentedCatalogConsent(
+          choice,
+          { presentationId: input.catalogCallback.reference, receivedAt: input.receivedAt },
+          observed?.expiresAt ?? null,
+        );
       if (
         (observed?.statePayload?.executionClaim !== null &&
           observed?.statePayload?.executionClaim !== undefined) ||
-        (!validFormal && !validCallback && !compatibilityText) ||
+        (!validFormal && !validCallback && !validCatalog) ||
         !observed?.expiresAt ||
         observed.expiresAt.getTime() <= Date.now()
       )
         return { status: 'not_requested' };
-    } else if (input.source === 'choice_callback') return { status: 'not_requested' };
+    } else if (input.source === 'choice_callback' || input.source === 'catalog_callback')
+      return { status: 'not_requested' };
     if (
       input.channel !== 'whatsapp' &&
       (input.currentState === 'EXPENSE_REVIEW' || observed?.currentState === 'EXPENSE_REVIEW')
@@ -141,7 +158,8 @@ export class CancelExpenseRegistrationUseCase {
       expiresAt: null,
       ...(input.source === 'semantic' ||
       input.source === 'formal' ||
-      input.source === 'choice_callback'
+      input.source === 'choice_callback' ||
+      input.source === 'catalog_callback'
         ? { expected: input.expected }
         : {}),
     });

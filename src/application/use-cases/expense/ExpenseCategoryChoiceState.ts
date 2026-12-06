@@ -1,9 +1,61 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   normalizeExpenseReviewPayload,
   type ExpenseReviewPayload,
 } from '../../../domain/value-objects/expense-review-payload';
 import type { VocabularySnapshot } from '../../ports/SettingsVocabularyCommit';
 import { z } from 'zod';
+
+const vocabularySnapshotSchema = z
+  .object({
+    categories: z.array(
+      z
+        .object({
+          id: z.string().min(1),
+          name: z.string().min(1),
+          normalizedName: z.string().min(1),
+          isActive: z.boolean(),
+        })
+        .strict(),
+    ),
+    subcategories: z.array(
+      z
+        .object({
+          id: z.string().min(1),
+          categoryId: z.string().min(1),
+          name: z.string().min(1),
+          normalizedName: z.string().min(1),
+          isActive: z.boolean(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export const catalogPresentationSchema = z
+  .object({
+    version: z.literal(1),
+    presentationId: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
+    revision: z.number().int().positive().safe(),
+    choiceId: z.string().min(1),
+    stage: z.literal('confirm'),
+    kind: z.enum(['category', 'subcategory']),
+    attemptedName: z.string().trim().min(1).max(120),
+    parentCategoryId: z.string().min(1).nullable(),
+    parentCategoryName: z.string().min(1).nullable(),
+    sourceConfigVersion: z.string().regex(/^[a-f0-9]{64}$/),
+    baseline: vocabularySnapshotSchema,
+    presentedAt: z.string().datetime({ offset: true }).nullable(),
+  })
+  .strict();
+export type ExpenseCatalogPresentation = z.infer<typeof catalogPresentationSchema>;
+
+export const pendingExpenseHierarchySchema = z
+  .object({
+    version: z.literal(1),
+    requestedSubcategory: z.string().trim().min(1).max(120),
+  })
+  .strict();
+export type PendingExpenseHierarchy = z.infer<typeof pendingExpenseHierarchySchema>;
 
 export const expenseChoicePresentationSchema = z
   .object({
@@ -83,6 +135,8 @@ export interface ExpenseCategoryChoiceState {
   original: ExpenseReviewPayload;
   proposed: ExpenseReviewPayload;
   correctionCycles: number;
+  pendingHierarchy?: PendingExpenseHierarchy;
+  catalogPresentation?: ExpenseCatalogPresentation;
   presentation?: ExpenseChoicePresentation;
   sourceConfigVersion?: string;
 }
@@ -118,6 +172,9 @@ export function parseExpenseCategoryChoice(value: unknown): ExpenseCategoryChoic
       ((data.parentCategoryId !== undefined && data.parentCategoryId !== null) ||
         (data.parentCategoryName !== undefined && data.parentCategoryName !== null)))
   )
+    return null;
+  const pending = pendingExpenseHierarchySchema.safeParse(data.pendingHierarchy);
+  if (Object.hasOwn(data, 'pendingHierarchy') && (!pending.success || kind !== 'category'))
     return null;
   const baseline = data.baseline as VocabularySnapshot;
   if (!baseline || !Array.isArray(baseline.categories) || !Array.isArray(baseline.subcategories))
@@ -172,6 +229,19 @@ export function parseExpenseCategoryChoice(value: unknown): ExpenseCategoryChoic
       )
         presentation = candidate;
     }
+    const catalog = catalogPresentationSchema.safeParse(data.catalogPresentation);
+    const catalogPresentation =
+      catalog.success &&
+      data.stage === 'confirm' &&
+      catalog.data.choiceId === data.choiceId &&
+      catalog.data.kind === kind &&
+      catalog.data.attemptedName === data.attemptedName &&
+      catalog.data.parentCategoryId === (data.parentCategoryId ?? null) &&
+      catalog.data.parentCategoryName === (data.parentCategoryName ?? null) &&
+      catalog.data.sourceConfigVersion === data.sourceConfigVersion &&
+      isDeepStrictEqual(catalog.data.baseline, baseline)
+        ? catalog.data
+        : undefined;
     return {
       _type: 'ExpenseCategoryChoice',
       kind,
@@ -182,13 +252,15 @@ export function parseExpenseCategoryChoice(value: unknown): ExpenseCategoryChoic
       parentCategoryId: kind === 'subcategory' ? (data.parentCategoryId as string) : null,
       parentCategoryName: kind === 'subcategory' ? (data.parentCategoryName as string) : null,
       subcategoryColumnMapped:
-        kind === 'subcategory' ? (data.subcategoryColumnMapped as boolean) : false,
+        typeof data.subcategoryColumnMapped === 'boolean' ? data.subcategoryColumnMapped : false,
       sourceConfigId: data.sourceConfigId,
       baseline,
       original: normalizeExpenseReviewPayload(data.original),
       proposed: normalizeExpenseReviewPayload(data.proposed),
       correctionCycles: data.correctionCycles,
+      ...(pending.success ? { pendingHierarchy: pending.data } : {}),
       ...(presentation ? { presentation } : {}),
+      ...(catalogPresentation ? { catalogPresentation } : {}),
       ...(typeof data.sourceConfigVersion === 'string' &&
       /^[a-f0-9]{64}$/.test(data.sourceConfigVersion)
         ? { sourceConfigVersion: data.sourceConfigVersion }
@@ -197,4 +269,11 @@ export function parseExpenseCategoryChoice(value: unknown): ExpenseCategoryChoic
   } catch {
     return null;
   }
+}
+
+/** Only root-back/cancel recovery may inspect a draft with malformed continuation intent. */
+export function parseExpenseChoiceRecovery(value: unknown): ExpenseCategoryChoiceState | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { pendingHierarchy: _pending, ...base } = value as Record<string, unknown>;
+  return parseExpenseCategoryChoice(base);
 }

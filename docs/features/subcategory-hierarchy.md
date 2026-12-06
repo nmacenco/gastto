@@ -200,3 +200,12 @@ Category and subcategory columns must still match the captured mapping confirmat
 ## Hierarchy delivery evidence (2026-11-24)
 
 Every detected or edited hierarchy is first persisted as unpresented. Only adapter-reported successful delivery records evidence bound to its proposal ID, complete hierarchy, orphan warnings, stable draft identities and destination/mapping context. A failed send or interrupted evidence write cannot authorize acceptance. Re-presentation retains the identified draft and waits for another reply. Old placeholder-generated defaults are re-detected from the linked sheet rows instead of being silently committed. See [category confirmation](./category-confirmation.md#successful-presentation-before-acceptance-2026-11-24) for recovery and finalization rules.
+
+
+## Multi-turn correction continuation (2026-12-05)
+
+A combined correction retains the requested child while its parent is unresolved. After parent selection or separately confirmed creation, only a unique exact normalized active child within that parent resolves automatically. Inactive children and names only under another parent open a parent-scoped child choice, including an empty list. No fuzzy/default/sole-child inference or extra correction-provider call is made. The root review and other validated edits remain durable; the choice/review successor commits atomically. See [correction recovery](./expense-correction.md#multi-turn-correction-continuation-2026-12-05).
+
+## Independent catalog consent (2026-12-05)
+
+Each Telegram addition requires its own current delivered `eca1` confirmation bound to kind/name/parent/configuration/baseline. Parent reactivation preserves its stable identity and leaves old inactive children inactive. Parent consent cannot create a child or save the expense. Back/cancel preserve earlier catalog additions, as warned. WhatsApp compatibility remains master phase 7. See [catalog controls](./natural-option-selection.md#independent-catalog-consent-2026-12-05) and the [decision](../adr/2026-12-05-preserve-correction-hierarchy-and-bind-catalog-consent.md).

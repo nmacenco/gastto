@@ -12,7 +12,7 @@ Telegram email requests live in `access_requests`, outside the FSM, so cancellat
 
 ## Delivered expense choices (2026-12-05)
 
-Within `EXPENSE_CORRECTING`, valid `ExpenseCategoryChoice` choose payloads project to synthetic `category-choice` or `subcategory-choice` for Telegram semantic selection. The persisted state remains `EXPENSE_CORRECTING`; no new FSM state is added. Child lists require the exact active reviewed parent. Both kinds allow only `select_option`, request-only `request_choice_controls`, clarification and out-of-scope proposals. Text/button selection returns to `EXPENSE_REVIEW` with an advanced unpresented binding, retaining the original deadline and independent amount-stage/final confirmation. Show/navigation stays in choose, add enters independent catalog confirm, back restores review and guarded cancel advances FIFO. Confirm remains lexical compatibility assigned to master phase 5; WhatsApp remains phase 7. See [natural option selection](../features/natural-option-selection.md).
+Within `EXPENSE_CORRECTING`, valid `ExpenseCategoryChoice` choose payloads project to synthetic `category-choice` or `subcategory-choice` for Telegram semantic selection. The persisted state remains `EXPENSE_CORRECTING`; no new FSM state is added. Child lists require the exact active reviewed parent. Both kinds allow only `select_option`, request-only `request_choice_controls`, clarification and out-of-scope proposals. Text/button selection returns to `EXPENSE_REVIEW` with an advanced unpresented binding, retaining the original deadline and independent amount-stage/final confirmation. Show/navigation stays in choose, add enters independent catalog confirm, back restores review and guarded cancel advances FIFO. Telegram confirm projects `catalog-confirmation`, allowing only request-only controls plus clarification/out-of-scope. Its `eca1` callbacks require successfully delivered catalog evidence. WhatsApp lexical compatibility remains phase 7. See [natural option selection](../features/natural-option-selection.md).
 
 ## State table
 
@@ -225,3 +225,12 @@ The normative ownership requirement is [ARCH-02](../engineering/quality-rules.md
 ## Contextual help eligibility
 
 `request_contextual_help` is allowed only in `IDLE/default` and valid presented `EXPENSE_REVIEW/default` under `semantic-policy-v5`. It starts no additional flow and preserves review data, financial confirmation binding, expiry and pending queue. A non-undo help message consumes any previous-save immediate-undo marker in `IDLE` or `EXPENSE_REVIEW` before its snapshot. This guarded same-state security write increments the conversation row revision once and removes only that marker. One execution context spans admission and dispatch, and an invalidated same-user context cannot be reopened by a nested scope. Other states/substeps remain outside help. See [contextual help](../features/contextual-help.md).
+
+
+## Multi-turn correction continuation (2026-12-05)
+
+Parent resolution commits either `EXPENSE_CORRECTING` with a fresh child `choose`, or the complete `EXPENSE_REVIEW` with an advanced unpresented review binding. The persisted state remains authoritative; no intermediate parent-only review or new FSM state is introduced. Root back restores the pre-correction review, cancellation advances FIFO, and continuation retains the original deadline, amount-stage obligations and exactly-once originating correction count. See [correction recovery](../features/expense-correction.md#multi-turn-correction-continuation-2026-12-05).
+
+## Independent catalog consent (2026-12-05)
+
+Telegram confirm projects synthetic `catalog-confirmation`. Only request-only `show | confirm | choose | back | cancel` controls and clarification/out-of-scope are eligible. `eca1:c` commits one catalog target plus its child/review successor; `r` returns to a fresh choose, `b` restores root review and `x` delegates guarded cancellation/FIFO. All require current successful presentation; text cannot execute those actions. Exact `/opciones` and `/cancelar` and typed callbacks remain model-independent. WhatsApp lexical compatibility remains master phase 7. See [catalog controls](../features/natural-option-selection.md#independent-catalog-consent-2026-12-05).

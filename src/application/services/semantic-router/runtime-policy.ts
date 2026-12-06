@@ -56,7 +56,9 @@ function isEnabledSemanticState(state: FsmState, substep: string | null): boolea
   return (
     isEnabledExpenseState(state) ||
     (state === 'EXPENSE_CORRECTING' &&
-      (substep === 'category-choice' || substep === 'subcategory-choice')) ||
+      (substep === 'category-choice' ||
+        substep === 'subcategory-choice' ||
+        substep === 'catalog-confirmation')) ||
     state === 'ONBOARDING_FILE' ||
     state === 'ONBOARDING_SHEET'
   );

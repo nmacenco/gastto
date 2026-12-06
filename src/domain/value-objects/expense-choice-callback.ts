@@ -21,3 +21,19 @@ export function encodeExpenseChoiceCallback(callback: ExpenseChoiceCallback): st
   if (!parseExpenseChoiceCallback(value)) throw new Error('Invalid expense choice callback');
   return value;
 }
+
+export type ExpenseCatalogCallback = { action: 'c' | 'r' | 'b' | 'x'; reference: string };
+export function parseExpenseCatalogCallback(value: string): ExpenseCatalogCallback | null {
+  const match = /^eca1:([crbx]):([A-Za-z0-9_-]{22})$/.exec(value);
+  if (!match || match[0] !== value) return null;
+  const action = match[1];
+  const reference = match[2];
+  return reference && (action === 'c' || action === 'r' || action === 'b' || action === 'x')
+    ? { action, reference }
+    : null;
+}
+export function encodeExpenseCatalogCallback(callback: ExpenseCatalogCallback): string {
+  const value = `eca1:${callback.action}:${callback.reference}`;
+  if (!parseExpenseCatalogCallback(value)) throw new Error('Invalid expense catalog callback');
+  return value;
+}

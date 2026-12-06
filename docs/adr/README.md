@@ -63,3 +63,5 @@ For new ADRs, use [`docs/templates/adr.md`](../templates/adr.md).
 - [Share primary AI provider selection across runtime capabilities](2026-11-29-shared-llm-provider-selection.md): one primary provider/model/credential with task-specific ports, strict proposal validation and vendor protocol adapters.
 
 - [Read local configuration before OAuth](./2026-12-04-read-local-configuration-before-oauth.md): guarded informational admission for current-data questions.
+
+- [Preserve Correction Hierarchy and Bind Catalog Consent](./2026-12-05-preserve-correction-hierarchy-and-bind-catalog-consent.md): atomic continuation and independent catalog consent.

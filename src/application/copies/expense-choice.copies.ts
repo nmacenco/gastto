@@ -10,6 +10,8 @@ export const expenseChoiceCopies = {
   stale: 'La lista cambió. Volvé a consultar las opciones con /opciones antes de elegir.',
   ambiguous: '¿Cuál de las opciones querés usar? Decime el nombre o tocá su botón.',
   invalid: 'No pude identificar una opción de la lista.',
+  catalogControls:
+    'Usá Agregar para autorizar solo la incorporación nombrada, Elegir otra opción, Volver al gasto o Cancelar gasto. El gasto necesita su propia confirmación.',
   controls:
     'Usá el botón correspondiente: Volver al gasto, Cancelar gasto o Agregar. Agregar requiere otra confirmación independiente.',
   back: 'Volver al gasto',
@@ -27,6 +29,16 @@ export const expenseChoiceCopies = {
       '\n\n' +
       this.recovery
     );
+  },
+  catalogQuestion(choice: ExpenseCategoryChoiceState): string {
+    return [
+      choice.kind === 'subcategory'
+        ? `¿Querés agregar la subcategoría "${choice.attemptedName}" dentro de "${choice.parentCategoryName}"?`
+        : `¿Querés agregar la categoría "${choice.attemptedName}"?`,
+      'Se agregará al catálogo y seguirá disponible aunque después vuelvas atrás o canceles este gasto.',
+      'Esto no guarda el gasto ni agrega otra categoría o subcategoría. Después revisarás el gasto completo.',
+      'Usá Agregar para autorizar esta incorporación o Elegir otra opción. Para volver a mostrar estos botones, enviá /opciones; para descartar el gasto, /cancelar.',
+    ].join('\n\n');
   },
   list(choice: ExpenseCategoryChoiceState, naturalSelectionAvailable = false): string {
     const presentation = choice.presentation!;
@@ -52,7 +64,7 @@ export const expenseChoiceCopies = {
         : [
             'Usá los botones. Para volver a ver las opciones, enviá /opciones. Para descartar este gasto, enviá /cancelar.',
           ]),
-      'La selección vuelve al gasto; todavía necesitás confirmarlo para guardarlo.',
+      'Cuando termines de elegir, volverás al gasto; todavía necesitás confirmarlo para guardarlo.',
       ...(choice.kind === 'subcategory' && !choice.subcategoryColumnMapped
         ? [
             'La subcategoría solo aparecerá en la planilla cuando configures la columna de subcategoría.',

@@ -9,7 +9,7 @@ import type { ConversationDecision } from '../../../domain/value-objects/convers
 import { CONTEXTUAL_HELP_TOPICS } from '../../../domain/value-objects/contextual-help';
 import { allowedActionsFor } from './policy';
 
-export const CONTRACT_VERSION = 'semantic-contract-v8';
+export const CONTRACT_VERSION = 'semantic-contract-v9';
 export const helpTopicSchema = z.enum(CONTEXTUAL_HELP_TOPICS);
 export const actionSchema = z.enum([
   'request_choice_controls',
@@ -32,7 +32,7 @@ export const ConversationDecisionSchema = z.discriminatedUnion('action', [
   z
     .object({
       action: z.literal('request_choice_controls'),
-      intent: z.enum(['show', 'back', 'cancel', 'add', 'next', 'previous']),
+      intent: z.enum(['show', 'back', 'cancel', 'add', 'next', 'previous', 'confirm', 'choose']),
     })
     .strict(),
   z
@@ -197,6 +197,12 @@ export function assessSemanticProposal(
   return {
     status:
       input.allowedActions.includes(parsed.data.decision.action) &&
+      (parsed.data.decision.action !== 'request_choice_controls' ||
+        (input.substep === 'catalog-confirmation'
+          ? ['show', 'confirm', 'choose', 'back', 'cancel'].includes(parsed.data.decision.intent)
+          : ['show', 'back', 'cancel', 'add', 'next', 'previous'].includes(
+              parsed.data.decision.intent,
+            ))) &&
       (parsed.data.decision.action !== 'request_contextual_help' ||
         input.context.help?.topics.includes(parsed.data.decision.topic) === true)
         ? 'allowed'

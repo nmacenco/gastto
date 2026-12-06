@@ -5,7 +5,10 @@ import { DispatchExpenseChoiceSelection } from '../../src/application/use-cases/
 import { DrizzleExpenseCategoryChoiceCommit } from '../../src/infrastructure/db/repositories/DrizzleExpenseCategoryChoiceCommit';
 import { ResolveOptionReference } from '../../src/application/services/semantic-router/ResolveOptionReference';
 import { parseExpenseCategoryChoice } from '../../src/application/use-cases/expense/ExpenseCategoryChoiceState';
-import { encodeExpenseChoiceCallback } from '../../src/domain/value-objects/expense-choice-callback';
+import {
+  encodeExpenseChoiceCallback,
+  encodeExpenseCatalogCallback,
+} from '../../src/domain/value-objects/expense-choice-callback';
 import { TelegramExpenseChoicePresenter } from '../../src/infrastructure/adapters/telegram/TelegramExpenseChoicePresenter';
 import { RequestExpenseReviewControls } from '../../src/application/use-cases/expense/RequestExpenseReviewControls';
 import { encodeExpenseReviewCallback } from '../../src/domain/value-objects/expense-review-callback';
@@ -116,8 +119,8 @@ const REPORTED_RECEIPT =
 const ROUTER_METADATA = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v10',
-  contractVersion: 'semantic-contract-v8' as const,
+  promptVersion: 'semantic-openai-v11',
+  contractVersion: 'semantic-contract-v9' as const,
   latencyMs: 11,
   inputTokens: 18,
   outputTokens: 4,
@@ -1020,6 +1023,332 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     expect(h.appendRow).not.toHaveBeenCalled();
   });
 
+  it.each(['exact', 'missing', 'add'] as const)(
+    'recovers combined correction through %s child with independent catalog and financial authority',
+    async (scenario) => {
+      const h = await buildHarness();
+      const base = 100000;
+      const { state, choice } = await openCategoryChoice(h, base);
+      // Replace the originating correction with a complete persisted intent at the same real worker boundary.
+      // Return to root, then submit the actual combined correction through routing/provider dispatch.
+      const back = await deliverWebhook(
+        h,
+        '',
+        base + 2,
+        encodeExpenseChoiceCallback({
+          action: 'b',
+          reference: choice.presentation!.presentationId,
+        }),
+      );
+      await processMessageJob({ data: back[0] } as Job<ProcessMessageJobData>, h.deps);
+      const config = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+      const parents = await db.select().from(schema.userCategories);
+      const parent = parents.find((row) => row.rawValue === 'Comida')!;
+      if (scenario === 'exact')
+        await db.insert(schema.userSubcategories).values({
+          categoryId: parent.id,
+          rawValue: 'Supermercado',
+          normalizedValue: 'supermercado',
+        });
+      h.interpretCorrection.mockResolvedValueOnce({
+        intent: 'correction',
+        changedFields: ['monto', 'moneda', 'fecha', 'medio_pago', 'categoria', 'subcategoria'],
+        monto: 35,
+        moneda: 'USD',
+        fechaRaw: '2026-12-03',
+        medioPago: 'tarjeta',
+        categoriaRaw: 'AlimentosNuevos',
+        subcategoriaRaw: 'Supermercado',
+      });
+      h.routerDecide.mockResolvedValueOnce({
+        status: 'proposed',
+        decision: { action: 'correct_expense' },
+        metadata: ROUTER_METADATA,
+      });
+      await deliverWebhookAndProcess(
+        h,
+        'eran 35 USD el 2026-12-03 con tarjeta, categoría AlimentosNuevos y subcategoría Supermercado',
+        base + 3,
+      );
+      const pending = parseExpenseCategoryChoice(
+        (await h.stateRepo.findByUserId(h.userId))!.statePayload,
+      )!;
+      expect(pending.pendingHierarchy).toEqual({
+        version: 1,
+        requestedSubcategory: 'Supermercado',
+      });
+      const calls = h.interpretCorrection.mock.calls.length;
+      const queueBefore = await h.queueRepo.findByUserId(h.userId);
+      if (scenario === 'add') {
+        await processChoiceCallback(
+          h,
+          encodeExpenseChoiceCallback({
+            action: 'a',
+            reference: pending.presentation!.presentationId,
+          }),
+          base + 4,
+        );
+        let current = parseExpenseCategoryChoice(
+          (await h.stateRepo.findByUserId(h.userId))!.statePayload,
+        )!;
+        expect(current.catalogPresentation?.presentedAt).toBeTruthy();
+        const before = await h.stateRepo.findByUserId(h.userId);
+        const beforeRouter = h.routerDecide.mock.calls.length;
+        for (const [index, raw] of [
+          'sí',
+          'confirmar agregar',
+          'no lo agregues',
+          'agregalo y guardalo',
+          'Para cambiar de hoja, ¿qué tengo que hacer?',
+        ].entries()) {
+          await deliverWebhookAndProcess(h, raw, base + 5 + index, true);
+          expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+        }
+        expect(h.routerDecide.mock.calls.length - beforeRouter).toBe(5);
+        expect(await db.select().from(schema.userCategories)).toHaveLength(2);
+        h.setMode('off');
+        h.routerDecide.mockRejectedValue(new Error('model outage'));
+        await processChoiceCallback(
+          h,
+          encodeExpenseCatalogCallback({
+            action: 'c',
+            reference: current.catalogPresentation!.presentationId,
+          }),
+          base + 11,
+        );
+        current = parseExpenseCategoryChoice(
+          (await h.stateRepo.findByUserId(h.userId))!.statePayload,
+        )!;
+        expect(current).toMatchObject({
+          kind: 'subcategory',
+          attemptedName: 'Supermercado',
+          presentation: { presentedAt: expect.any(String) },
+        });
+        expect(await db.select().from(schema.userCategories)).toHaveLength(3);
+        expect(await db.select().from(schema.userSubcategories)).toHaveLength(0);
+        await processChoiceCallback(
+          h,
+          encodeExpenseChoiceCallback({
+            action: 'a',
+            reference: current.presentation!.presentationId,
+          }),
+          base + 12,
+        );
+        current = parseExpenseCategoryChoice(
+          (await h.stateRepo.findByUserId(h.userId))!.statePayload,
+        )!;
+        await processChoiceCallback(
+          h,
+          encodeExpenseCatalogCallback({
+            action: 'c',
+            reference: current.catalogPresentation!.presentationId,
+          }),
+          base + 13,
+        );
+        expect(await db.select().from(schema.userSubcategories)).toHaveLength(1);
+      } else {
+        await processChoiceCallback(
+          h,
+          encodeExpenseChoiceCallback({
+            action: 's',
+            reference: pending.presentation!.presentationId,
+            position: 1,
+          }),
+          base + 4,
+        );
+        if (scenario === 'missing') {
+          const child = parseExpenseCategoryChoice(
+            (await h.stateRepo.findByUserId(h.userId))!.statePayload,
+          )!;
+          expect(child).toMatchObject({
+            kind: 'subcategory',
+            parentCategoryId: parent.id,
+            attemptedName: 'Supermercado',
+            presentation: { options: [], presentedAt: expect.any(String) },
+          });
+          const before = await h.stateRepo.findByUserId(h.userId);
+          await processChoiceCallback(
+            h,
+            encodeExpenseChoiceCallback({
+              action: 'a',
+              reference: pending.presentation!.presentationId,
+            }),
+            base + 5,
+          );
+          expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+          await processChoiceCallback(
+            h,
+            encodeExpenseChoiceCallback({
+              action: 'b',
+              reference: child.presentation!.presentationId,
+            }),
+            base + 6,
+          );
+          expect((await h.stateRepo.findByUserId(h.userId))!.statePayload).toMatchObject({
+            extracted: { monto: 10 },
+          });
+          return;
+        }
+      }
+      const review = (await h.stateRepo.findByUserId(h.userId))!;
+      expect(review).toMatchObject({
+        currentState: 'EXPENSE_REVIEW',
+        expiresAt: state.expiresAt,
+        statePayload: {
+          extracted: { monto: 35, moneda: 'USD', medioPago: 'tarjeta' },
+          resolvedDate: '2026-12-03',
+          resolvedSubcategory: 'Supermercado',
+        },
+      });
+      expect(h.interpretCorrection).toHaveBeenCalledTimes(calls);
+      expect(await h.queueRepo.findByUserId(h.userId)).toEqual(queueBefore);
+      expect(await db.select().from(schema.expenseRecords)).toHaveLength(0);
+      expect(h.appendRow).not.toHaveBeenCalled();
+      expect(h.deleteRow).not.toHaveBeenCalled();
+      expect(config).not.toBeNull();
+      const save = await currentReviewCallback(h, 'combined-final-confirm');
+      await processMessageJob(save, h.deps);
+      await processMessageJob(save, h.deps);
+      expect(h.appendRow).toHaveBeenCalledTimes(1);
+    },
+    30000,
+  );
+
+  it('offers only guarded root recovery for malformed persisted child intent after restart', async () => {
+    const h = await buildHarness();
+    const base = 100300;
+    const { state, choice } = await openCategoryChoice(h, base);
+    await db
+      .update(schema.conversationStates)
+      .set({
+        statePayload: {
+          ...choice,
+          pendingHierarchy: { version: 9, requestedSubcategory: 'Supermercado' },
+        },
+      })
+      .where(eq(schema.conversationStates.userId, h.userId));
+    await deliverWebhookAndProcess(h, '/opciones', base + 2);
+    const recovered = (await h.stateRepo.findByUserId(h.userId))!;
+    expect(recovered.statePayload!.pendingHierarchy).toEqual({
+      version: 9,
+      requestedSubcategory: 'Supermercado',
+    });
+    const reference = (recovered.statePayload!.presentation as { presentationId: string })
+      .presentationId;
+    expect(h.messages.at(-1)).toContain('gasto original');
+    await processChoiceCallback(
+      h,
+      encodeExpenseChoiceCallback({ action: 's', reference, position: 1 }),
+      base + 3,
+    );
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(recovered);
+    await processChoiceCallback(
+      h,
+      encodeExpenseChoiceCallback({ action: 'b', reference }),
+      base + 4,
+    );
+    expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+      currentState: 'EXPENSE_REVIEW',
+      expiresAt: state.expiresAt,
+      statePayload: { extracted: { monto: 10 } },
+    });
+    expect(h.appendRow).not.toHaveBeenCalled();
+  }, 30000);
+
+  it('recovers after catalog creation and failed review delivery without replaying creation', async () => {
+    const h = await buildHarness();
+    const base = 100100;
+    const { choice } = await openCategoryChoice(h, base);
+    await processChoiceCallback(
+      h,
+      encodeExpenseChoiceCallback({ action: 'a', reference: choice.presentation!.presentationId }),
+      base + 2,
+    );
+    const catalog = parseExpenseCategoryChoice(
+      (await h.stateRepo.findByUserId(h.userId))!.statePayload,
+    )!;
+    const consent = encodeExpenseCatalogCallback({
+      action: 'c',
+      reference: catalog.catalogPresentation!.presentationId,
+    });
+    const send = vi.mocked(h.deps.messagingAdapters.telegram.sendMessage).getMockImplementation()!;
+    const fail = vi
+      .spyOn(h.deps.messagingAdapters.telegram, 'sendMessage')
+      .mockImplementation(async (id, text) =>
+        text.startsWith('REVIEW') ? { status: 'failure', errorCode: 'TEST' } : send(id, text),
+      );
+    await processChoiceCallback(h, consent, base + 3);
+    const review = await h.stateRepo.findByUserId(h.userId);
+    expect(review).toMatchObject({
+      currentState: 'EXPENSE_REVIEW',
+      statePayload: { resolvedCategory: 'Mascotas', reviewBinding: { presentedAt: null } },
+    });
+    const catalogAfter = await db.select().from(schema.userCategories);
+    expect(catalogAfter).toHaveLength(3);
+    fail.mockImplementation(send);
+    await processChoiceCallback(h, consent, base + 4);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(review);
+    await deliverWebhookAndProcess(h, '/revisar', base + 5);
+    expect((await h.stateRepo.findByUserId(h.userId))!.statePayload!.reviewBinding).toMatchObject({
+      presentedAt: expect.any(String),
+    });
+    expect(await db.select().from(schema.userCategories)).toEqual(catalogAfter);
+    expect(await db.select().from(schema.expenseRecords)).toHaveLength(0);
+    expect(h.appendRow).not.toHaveBeenCalled();
+  }, 30000);
+
+  it.each(['off', 'shadow', 'enabled'] as const)(
+    'catalog recovery/cancel preserves FIFO in %s mode and outage',
+    async (mode) => {
+      const h = await buildHarness();
+      const base = 100200;
+      const { choice } = await openCategoryChoice(h, base);
+      await processChoiceCallback(
+        h,
+        encodeExpenseChoiceCallback({
+          action: 'a',
+          reference: choice.presentation!.presentationId,
+        }),
+        base + 2,
+      );
+      await h.queueRepo.enqueue(h.userId, 'Taxi 20 EUR', 'telegram');
+      const current = (await h.stateRepo.findByUserId(h.userId))!;
+      const old = parseExpenseCategoryChoice(current.statePayload)!.catalogPresentation!
+        .presentationId;
+      h.setMode(mode);
+      h.routerDecide.mockRejectedValue(new Error('unavailable'));
+      const calls = h.routerDecide.mock.calls.length;
+      await deliverWebhookAndProcess(h, '/opciones', base + 3);
+      expect(h.routerDecide).toHaveBeenCalledTimes(calls);
+      const refreshed = (await h.stateRepo.findByUserId(h.userId))!;
+      expect(refreshed.expiresAt).toEqual(current.expiresAt);
+      expect(
+        parseExpenseCategoryChoice(refreshed.statePayload)!.catalogPresentation!.presentationId,
+      ).not.toBe(old);
+      await processChoiceCallback(
+        h,
+        encodeExpenseCatalogCallback({ action: 'c', reference: old }),
+        base + 4,
+      );
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(refreshed);
+      await deliverWebhookAndProcess(h, '/cancelar', base + 5);
+      expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
+        currentState: 'EXPENSE_REVIEW',
+        statePayload: { rawMessage: 'Taxi 20 EUR' },
+      });
+      expect(await h.queueRepo.findByUserId(h.userId)).toEqual([]);
+      expect(await db.select().from(schema.userCategories)).toHaveLength(2);
+      expect(h.routerDecide).toHaveBeenCalledTimes(calls);
+      expect(h.appendRow).not.toHaveBeenCalled();
+    },
+    30000,
+  );
+
+  async function processChoiceCallback(h: ExpenseFlowHarness, data: string, updateId: number) {
+    const jobs = await deliverWebhook(h, '', updateId, data);
+    await processMessageJob({ data: jobs[0] } as Job<ProcessMessageJobData>, h.deps);
+  }
+
   it.each(['la primera', 'usá Comida', 'button'])(
     'selects a category through webhook %s, rejects old controls and saves once with current review controls',
     async (reference) => {
@@ -1441,9 +1770,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         policyOutcome: 'allowed_enabled',
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v10',
-        contractVersion: 'semantic-contract-v8',
-        policyVersion: 'semantic-policy-v9',
+        promptVersion: 'semantic-openai-v11',
+        contractVersion: 'semantic-contract-v9',
+        policyVersion: 'semantic-policy-v10',
         latencyMs: 11,
       }),
       expect.objectContaining({ state: 'EXPENSE_REVIEW', policyOutcome: 'deterministic_bypass' }),
