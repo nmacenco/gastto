@@ -527,7 +527,8 @@ describe('linked-subcategory expense lifecycle through the message worker', () =
       ).resolves.toMatchObject({ status: 'confirmation_required' });
       expect(harness.deletedRows).toEqual([]);
       await processMessageJob(buildJob({ rawMessage: 'configuración' }), harness.deps);
-      expect(harness.conversationRepo.state.currentState).toBe('SETTINGS_MENU');
+      expect(harness.conversationRepo.state.currentState).toBe('IDLE');
+      expect(harness.messages.at(-1)).toContain('/ajustes');
     },
   );
 

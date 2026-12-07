@@ -1,3 +1,13 @@
+import type { DispatchSettingsInteraction } from '../../application/use-cases/spreadsheet/DispatchSettingsInteraction';
+import {
+  currentSettingsPresentation,
+  isSettingsInteractionScope,
+  isSheetSettingsCandidate,
+} from '../../application/services/settings-interactions';
+import type { EnterSpreadsheetSettings } from '../../application/use-cases/spreadsheet/EnterSpreadsheetSettings';
+import type { RequestSettingsControls } from '../../application/use-cases/spreadsheet/RequestSettingsControls';
+import { parseSettingsCallback } from '../../domain/value-objects/settings-callback';
+import { settingsControlCopies } from '../../application/services/settings-interactions';
 import {
   isExpenseChoiceScope,
   parseChoiceRecoveryCommand,
@@ -178,6 +188,9 @@ const USER_LOCK_TTL_MS = 180_000;
 const USER_LOCK_RENEW_MS = 30_000;
 
 export interface MessageWorkerDeps {
+  dispatchSettingsInteraction?: DispatchSettingsInteraction;
+  enterSpreadsheetSettings?: Pick<EnterSpreadsheetSettings, 'execute'>;
+  requestSettingsControls?: RequestSettingsControls;
   getCurrentSpreadsheetDestination?: Pick<GetCurrentSpreadsheetDestination, 'execute'> | undefined;
   listExpenseCategories?: Pick<ListExpenseCategories, 'execute'> | undefined;
   requestExpenseReviewControls?: Pick<RequestExpenseReviewControls, 'execute'> | undefined;
@@ -345,6 +358,7 @@ export async function processMessageJob(
       await opts.transitionState.assertExecutionIsCurrent(userId);
       const currentState = conversationState?.currentState ?? 'IDLE';
       const migratedReview = isExplicitReviewScope(conversationState, channel);
+      const migratedSettings = isSettingsInteractionScope(conversationState, channel);
       const migratedChoice = isExpenseChoiceScope(conversationState, channel);
       let earlySemanticObserved = false;
       const observeInformationBeforeOAuth = async (): Promise<boolean> => {
@@ -361,7 +375,7 @@ export async function processMessageJob(
             !migratedChoice &&
             (data.rawMessage.trim().toLowerCase() === 'continuar' ||
               isStartOnboardingCommand(data.rawMessage) ||
-              isSettingsCommand(data.rawMessage) ||
+              (channel !== 'telegram' && isSettingsCommand(data.rawMessage)) ||
               parseExpensePaymentCommand(data.rawMessage) !== null))
         )
           return false;
@@ -372,7 +386,12 @@ export async function processMessageJob(
               rawMessage: data.rawMessage,
               hasCallback: false,
             });
-        if (!migratedReview && deterministicDecision.kind === 'sensitive_command') return false;
+        if (
+          !migratedReview &&
+          deterministicDecision.kind === 'sensitive_command' &&
+          !(channel === 'telegram' && deterministicDecision.command === 'settings')
+        )
+          return false;
         earlySemanticObserved = true;
         try {
           return await opts.transitionState.runWithState(conversationState, async () => {
@@ -586,6 +605,195 @@ export async function processMessageJob(
         }
         return true;
       };
+      const presentSettingsAfterAction = async (): Promise<void> => {
+        const state = opts.transitionState.currentState(userId);
+        if (!isSettingsInteractionScope(state, channel) || !state) return;
+        if (currentSettingsPresentation(state)) return;
+        const result = await opts.requestSettingsControls?.execute({
+          userId,
+          externalId,
+          channel,
+          expected: opts.transitionState.precondition(state, 'unexpired'),
+        });
+        if (result?.status !== 'presented')
+          await messaging.sendMessage(externalId, settingsControlCopies.recovery);
+      };
+      const handleSettingsRecovery = async (): Promise<boolean> => {
+        if (channel !== 'telegram' || !conversationState) return false;
+        const callback =
+          data.callbackData && 'settings' in data.callbackData
+            ? parseSettingsCallback(data.callbackData.settings)
+            : null;
+        const command =
+          data.callbackData === undefined ? data.rawMessage.trim().toLowerCase() : null;
+        if (!callback && command !== '/ajustes' && command !== '/cancelar') return false;
+        if (getFinancialExecutionClaim(conversationState.statePayload)) {
+          await messaging.sendMessage(externalId, expenseCopies.financialOutcomeUnknown());
+          return true;
+        }
+        if (command === '/cancelar' && (migratedReview || migratedChoice)) return false;
+        if (command === '/cancelar') {
+          if (currentState === 'IDLE') {
+            conversationState = await consumeImmediateUndoEligibility(conversationState, opts);
+            return true;
+          }
+          if (
+            currentState.startsWith('EXPENSE_') &&
+            [
+              'EXPENSE_RECEIVING',
+              'EXPENSE_CLARIFYING',
+              'EXPENSE_CORRECTING',
+              'EXPENSE_REVIEW',
+            ].includes(currentState)
+          ) {
+            await opts.cancelExpenseRegistration.execute({
+              userId,
+              chatId: externalId,
+              currentState,
+              channel,
+              source: 'formal',
+              expected: opts.transitionState.precondition(conversationState, 'unexpired'),
+              rawMessage: data.rawMessage,
+            });
+          } else {
+            await opts.cancelConversationFlow.execute({
+              userId,
+              externalId,
+              channel,
+              state: conversationState,
+              source: 'text',
+              messagingPort: messaging,
+            });
+          }
+          return true;
+        }
+        conversationState = await consumeImmediateUndoEligibility(conversationState, opts);
+        const input = {
+          userId,
+          externalId,
+          channel,
+          expected: opts.transitionState.precondition(conversationState, 'unexpired'),
+        } as const;
+        const recordSettingsAction = (action: string, outcome: string): void => {
+          opts.logger.info?.({
+            event: 'settings_action_dispatch',
+            action,
+            outcome,
+            source: 'callback',
+          });
+        };
+        if (callback?.verb === 'e') {
+          const result = await opts.enterSpreadsheetSettings?.execute({
+            ...input,
+            source: {
+              kind: 'callback',
+              reference: callback.reference,
+              receivedAt: data.receivedAt,
+              sourceMessageId: data.externalMessageId,
+            },
+          });
+          recordSettingsAction('e', result?.status ?? 'unavailable');
+          if (result?.status !== 'opened')
+            await messaging.sendMessage(externalId, settingsControlCopies.stale);
+          return true;
+        }
+        if (callback) {
+          if (
+            callback.verb === 'a' &&
+            (await opts.requestSettingsControls?.isCommittedActivation({
+              ...input,
+              reference: callback.reference,
+            }))
+          ) {
+            await messaging.sendMessage(
+              externalId,
+              'Este cambio de hoja ya está aplicado. Podés consultar qué hoja está activa. No se repitió la activación.',
+            );
+            return true;
+          }
+          const checked = await opts.requestSettingsControls?.validAction({
+            ...input,
+            reference: callback.reference,
+            receivedAt: data.receivedAt,
+          });
+          if (!checked || !checked.presentation.actions.includes(callback.verb)) {
+            recordSettingsAction(callback.verb, 'stale_context');
+            await messaging.sendMessage(externalId, settingsControlCopies.stale);
+            return true;
+          }
+          if (callback.verb === 'x') {
+            await opts.cancelConversationFlow.execute({
+              userId,
+              externalId,
+              channel,
+              state: checked.state,
+              source: 'text',
+              messagingPort: messaging,
+            });
+          } else if (
+            callback.verb === 'o' &&
+            checked.presentation.screen === 'root' &&
+            checked.presentation.options.some((o) => o.position === callback.position)
+          ) {
+            if (callback.position === 8)
+              await handleAccountDeletionPreview(
+                '8',
+                userId,
+                checked.state,
+                opts,
+                messaging,
+                externalId,
+              );
+            else
+              await routeByState(
+                currentState,
+                { ...data, callbackData: undefined },
+                checked.state,
+                opts,
+                messaging,
+                callback.position,
+              );
+            await presentSettingsAfterAction();
+          } else if (isSheetSettingsCandidate(checked.state) && opts.settingsDestinationFlow) {
+            const result =
+              callback.verb === 'o'
+                ? await opts.settingsDestinationFlow.selectDisplayedSheet({
+                    userId,
+                    externalId,
+                    expected: input.expected,
+                    presentationReference: callback.reference,
+                    position: callback.position,
+                  })
+                : callback.verb === 'c' || callback.verb === 'a' || callback.verb === 'b'
+                  ? await opts.settingsDestinationFlow.handleAction({
+                      userId,
+                      externalId,
+                      expected: input.expected,
+                      reference: callback.reference,
+                      action: callback.verb,
+                      receivedAt: data.receivedAt,
+                      sourceMessageId: data.externalMessageId,
+                    })
+                  : { status: 'stale_context' };
+            recordSettingsAction(callback.verb, result.status);
+            if (result.status === 'advanced') await presentSettingsAfterAction();
+            else if (result.status !== 'activated')
+              await messaging.sendMessage(externalId, settingsControlCopies.recovery);
+          } else await messaging.sendMessage(externalId, settingsControlCopies.stale);
+          return true;
+        }
+        const result = await opts.requestSettingsControls?.execute(input);
+        if (result?.status !== 'presented')
+          await messaging.sendMessage(
+            externalId,
+            result?.status === 'blocked_active_flow'
+              ? settingsControlCopies.blocked(conversationState)
+              : result?.status === 'setup_required'
+                ? settingsControlCopies.setup
+                : settingsControlCopies.unavailable,
+          );
+        return true;
+      };
       const handleReviewRecovery = async (): Promise<boolean> => {
         const command =
           data.callbackData === undefined ? parseReviewRecoveryCommand(data.rawMessage) : null;
@@ -639,6 +847,7 @@ export async function processMessageJob(
         channel === 'telegram' &&
         data.callbackData === undefined &&
         ((data.rawMessage.trim() === '8' &&
+          !migratedSettings &&
           currentState === 'SETTINGS_MENU' &&
           conversationState?.statePayload?.screen === undefined) ||
           conversationState?.statePayload?.screen === 'account_deletion' ||
@@ -793,8 +1002,17 @@ export async function processMessageJob(
         if (await handleChoiceRecovery()) return;
         if (await handleReviewRecovery()) return;
         if (
+          currentState !== 'IDLE' &&
+          (data.callbackData === undefined ||
+            ('settings' in data.callbackData &&
+              parseSettingsCallback(data.callbackData.settings)?.verb === 'x')) &&
+          (await handleSettingsRecovery())
+        )
+          return;
+        if (
           !migratedReview &&
           !migratedChoice &&
+          !migratedSettings &&
           data.callbackData === undefined &&
           isExplicitCancelCommand(data.rawMessage) &&
           conversationState !== null &&
@@ -877,6 +1095,7 @@ export async function processMessageJob(
       await opts.transitionState.assertExecutionIsCurrent(userId);
       if (await handleChoiceRecovery()) return;
       if (await handleReviewRecovery()) return;
+      if (await handleSettingsRecovery()) return;
       if (await observeInformationBeforeOAuth()) return;
       const idleConfig =
         currentState === 'IDLE'
@@ -900,28 +1119,26 @@ export async function processMessageJob(
           if (!leaseValid) return;
           await opts.transitionState.assertExecutionIsCurrent(userId);
           if (
-            currentState === 'SETTINGS_MENU' ||
+            (!migratedSettings && currentState === 'SETTINGS_MENU') ||
             currentState === 'SETTINGS_OAUTH' ||
             currentState === 'SETTINGS_FILE' ||
-            currentState === 'SETTINGS_SHEET' ||
-            currentState === 'SETTINGS_MAPPING' ||
-            currentState === 'SETTINGS_CATEGORIES' ||
+            (!migratedSettings &&
+              ['SETTINGS_SHEET', 'SETTINGS_MAPPING', 'SETTINGS_CATEGORIES'].includes(
+                currentState,
+              )) ||
             (!migratedReview &&
               !migratedChoice &&
               data.callbackData === undefined &&
+              channel !== 'telegram' &&
               isSettingsCommand(data.rawMessage)) ||
             (!migratedReview &&
               !migratedChoice &&
+              !migratedSettings &&
               data.callbackData === undefined &&
               isExplicitCancelCommand(data.rawMessage)) ||
             (currentState === 'IDLE' &&
               data.callbackData === undefined &&
               isStartOnboardingCommand(data.rawMessage)) ||
-            (currentState === 'IDLE' &&
-              data.callbackData === undefined &&
-              idleConfig?.categoriesConfirmedAt === null &&
-              !isCancelIntent(data.rawMessage) &&
-              !isUndoIntent(data.rawMessage)) ||
             (!migratedReview &&
               !migratedChoice &&
               currentState === 'EXPENSE_REVIEW' &&
@@ -944,6 +1161,37 @@ export async function processMessageJob(
                   ?.presentedAt)
           ) {
             await presentCurrentExpenseChoice(userId, externalId, channel, opts, messaging);
+            return;
+          }
+          if (
+            migratedSettings &&
+            conversationState?.expiresAt &&
+            conversationState.expiresAt.getTime() <= Date.now()
+          ) {
+            await opts.transitionState.execute({
+              userId,
+              targetState: 'IDLE',
+              payload: null,
+              expiresAt: null,
+              expected: opts.transitionState.precondition(conversationState, 'expired'),
+            });
+            await messaging.sendMessage(externalId, settingsCopies.expired());
+            return;
+          }
+          if (
+            migratedSettings &&
+            conversationState &&
+            data.callbackData === undefined &&
+            !currentSettingsPresentation(conversationState)
+          ) {
+            const recovered = await opts.requestSettingsControls?.execute({
+              userId,
+              externalId,
+              channel,
+              expected: opts.transitionState.precondition(conversationState, 'unexpired'),
+            });
+            if (recovered?.status !== 'presented')
+              await messaging.sendMessage(externalId, settingsControlCopies.recovery);
             return;
           }
           let semanticTurn = earlySemanticTurn;
@@ -970,6 +1218,82 @@ export async function processMessageJob(
             await messaging.sendMessage(
               externalId,
               await currentSemanticGuidance(opts, userId, channel, semanticTurn.reason),
+            );
+            return;
+          }
+          if (semanticTurn?.status === 'settings_action' && conversationState) {
+            if (semanticTurn.decision.action !== 'request_settings_entry') {
+              const result = await opts.dispatchSettingsInteraction?.execute({
+                userId,
+                externalId,
+                channel,
+                expected: semanticTurn.expected,
+                decision: semanticTurn.decision,
+                rawMessage: data.rawMessage,
+                receivedAt: data.receivedAt,
+              });
+              await opts.transitionState.assertExecutionIsCurrent(userId);
+              if (result?.status === 'menu_selection') {
+                if (result.position === 8)
+                  await handleAccountDeletionPreview(
+                    '8',
+                    userId,
+                    result.state,
+                    opts,
+                    messaging,
+                    externalId,
+                  );
+                else
+                  await routeByState(
+                    currentState,
+                    data,
+                    result.state,
+                    opts,
+                    messaging,
+                    result.position,
+                  );
+              } else if (result?.status === 'guidance')
+                await messaging.sendMessage(externalId, result.text);
+              else if (result?.status === 'advanced') await presentSettingsAfterAction();
+              else
+                await messaging.sendMessage(
+                  externalId,
+                  result?.status === 'clarification_required'
+                    ? 'No quedó clara la opción. Elegí un nombre o número de la lista presentada, o usá su botón.'
+                    : settingsControlCopies.recovery,
+                );
+              opts.observeSemanticRouting.recordSettingsDispatch?.(
+                semanticTurn,
+                result?.status ?? 'unavailable',
+              );
+              if (result?.status === 'menu_selection') await presentSettingsAfterAction();
+              return;
+            }
+            const result = await opts.enterSpreadsheetSettings?.execute({
+              userId,
+              externalId,
+              channel,
+              expected: semanticTurn.expected,
+              source: { kind: 'semantic' },
+            });
+            await opts.transitionState.assertExecutionIsCurrent(userId);
+            let delivery: 'success' | 'failure' =
+              result?.status === 'opened' ? 'success' : 'failure';
+            if (result?.status !== 'opened') {
+              const sent = await messaging.sendMessage(
+                externalId,
+                result?.status === 'blocked_active_flow'
+                  ? settingsControlCopies.blocked(conversationState)
+                  : result?.status === 'setup_required'
+                    ? settingsControlCopies.setup
+                    : settingsControlCopies.unavailable,
+              );
+              delivery = sent.status;
+            }
+            opts.observeSemanticRouting.recordSettingsDispatch?.(
+              semanticTurn,
+              result?.status ?? 'unavailable',
+              delivery,
             );
             return;
           }
@@ -1040,6 +1364,10 @@ export async function processMessageJob(
             return;
           }
           if (semanticTurn?.status === 'expense_action' && conversationState !== null) {
+            if (currentState === 'IDLE' && idleConfig?.categoriesConfirmedAt === null) {
+              await routeByState(currentState, data, conversationState, opts, messaging);
+              return;
+            }
             let outcome: Awaited<ReturnType<DispatchExpenseSemanticAction['execute']>>;
             try {
               outcome = await opts.dispatchExpenseSemanticAction.execute({
@@ -1253,6 +1581,10 @@ export async function processMessageJob(
             }
             return;
           }
+          if (migratedSettings && data.callbackData === undefined) {
+            await messaging.sendMessage(externalId, settingsControlCopies.recovery);
+            return;
+          }
           if (migratedChoice && data.callbackData === undefined) {
             await messaging.sendMessage(externalId, expenseChoiceGuidance);
             return;
@@ -1341,6 +1673,20 @@ export async function processMessageJob(
               userId,
             });
           }
+          return;
+        }
+        if (migratedSettings || (data.callbackData && 'settings' in data.callbackData)) {
+          const committed = opts.transitionState.currentState(userId);
+          opts.logger.error({
+            msg: 'Settings processing failed',
+            code: committed?.statePayload?.settingsActivationReceipt
+              ? 'SETTINGS_RESULT_DELIVERY_FAILED'
+              : 'SETTINGS_PROCESSING_FAILED',
+            errorType: err instanceof Error ? err.constructor.name : 'unknown',
+          });
+          await opts.transitionState.assertExecutionIsCurrent(userId);
+          if (!committed?.statePayload?.settingsActivationReceipt)
+            await messaging.sendMessage(externalId, settingsControlCopies.recovery);
           return;
         }
         opts.logger.error({
@@ -1516,6 +1862,7 @@ async function routeByState(
   conversationState: ConversationState | null,
   opts: MessageWorkerDeps,
   messaging: MessagingOutputPort,
+  selectedSettingsOption?: number,
 ): Promise<void> {
   const { userId, rawMessage, channel, externalId } = jobData;
 
@@ -1527,7 +1874,10 @@ async function routeByState(
     return;
   }
 
-  if (jobData.callbackData && 'choice' in jobData.callbackData) {
+  if (
+    jobData.callbackData &&
+    ('choice' in jobData.callbackData || 'settings' in jobData.callbackData)
+  ) {
     await messaging.sendMessage(externalId, expenseChoiceStale);
     return;
   }
@@ -1542,6 +1892,7 @@ async function routeByState(
   if (
     jobData.callbackData === undefined &&
     isExplicitCancelCommand(rawMessage) &&
+    !isSettingsInteractionScope(conversationState, channel) &&
     conversationState !== null &&
     (currentState.startsWith('ONBOARDING_') ||
       currentState.startsWith('SETTINGS_') ||
@@ -1622,7 +1973,27 @@ async function routeByState(
     return;
   }
 
+  if (
+    selectedSettingsOption === undefined &&
+    isSettingsInteractionScope(conversationState, channel)
+  ) {
+    await messaging.sendMessage(externalId, settingsControlCopies.recovery);
+    return;
+  }
+
   if (jobData.callbackData === undefined && isSettingsCommand(rawMessage)) {
+    if (
+      channel === 'telegram' &&
+      (currentState === 'IDLE' || currentState.startsWith('EXPENSE_'))
+    ) {
+      await messaging.sendMessage(
+        externalId,
+        currentState === 'IDLE'
+          ? settingsControlCopies.recovery
+          : settingsControlCopies.blocked(conversationState!),
+      );
+      return;
+    }
     if (currentState !== 'IDLE' && currentState !== 'SETTINGS_MENU') {
       await messaging.sendMessage(
         externalId,
@@ -1843,7 +2214,8 @@ async function routeByState(
       await opts.settingsVocabularyFlow.reply({ state: conversationState, externalId, rawMessage });
       return;
     }
-    const choice = rawMessage.trim();
+    const choice =
+      selectedSettingsOption === undefined ? rawMessage.trim() : String(selectedSettingsOption);
     if (choice === '7') {
       if (!opts.accessRequests || !opts.requestAccess) {
         await messaging.sendMessage(externalId, settingsCopies.unavailable());
@@ -1906,14 +2278,15 @@ async function routeByState(
       return;
     }
     if (choice === '4' && opts.settingsDestinationFlow) {
-      await opts.settingsDestinationFlow.startSheet(conversationState, externalId);
+      await opts.settingsDestinationFlow.startSheet(conversationState, externalId, channel);
       return;
     }
     if (choice === '3' && opts.settingsDestinationFlow) {
       await opts.settingsDestinationFlow.startFile(conversationState, externalId);
       return;
     }
-    await refreshSettingsDeadline(userId, conversationState, opts);
+    if (!(selectedSettingsOption === 1))
+      await refreshSettingsDeadline(userId, conversationState, opts);
     if (choice === '1') {
       if (!opts.getSpreadsheetSettings) throw new Error('Settings summary is not configured');
       const summary = await opts.getSpreadsheetSettings.execute({ userId });
@@ -1943,7 +2316,7 @@ async function routeByState(
       await messaging.sendMessage(externalId, settingsCopies.expired());
       return;
     }
-    await opts.settingsDestinationFlow.reply(conversationState, rawMessage, externalId);
+    await opts.settingsDestinationFlow.reply(conversationState, rawMessage, externalId, channel);
     return;
   }
 
@@ -3110,7 +3483,7 @@ async function handleExpenseReview(
   const { userId, rawMessage, externalId, callbackData } = jobData;
   const reviewPayload = tryNormalizeExpenseReviewPayload(statePayload);
 
-  if (callbackData && 'choice' in callbackData) {
+  if (callbackData && ('choice' in callbackData || 'settings' in callbackData)) {
     await messaging.sendMessage(externalId, expenseChoiceStale);
     return;
   }
@@ -3146,6 +3519,10 @@ async function handleExpenseReview(
 
   // Inline-button actions (Phase 3) take precedence over legacy text intents.
   if (callbackData !== undefined) {
+    if ('settings' in callbackData || 'choice' in callbackData) {
+      await messaging.sendMessage(externalId, settingsControlCopies.stale);
+      return;
+    }
     if (!opts.resolveExpenseSummaryAction) {
       await messaging.sendMessage(externalId, expenseCopies.expenseRegistrationUnavailable());
       return;

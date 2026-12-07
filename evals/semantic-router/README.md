@@ -198,3 +198,5 @@ The current manifest pins 381 development / 59 historical held-out cases. Versio
 ## Catalog consent, corpus v14 (2026-12-05)
 
 The current corpus contains 406 development and 59 historical held-out cases. Version 14 adds 10 authored catalog language examples and a 15-action catalog protocol grid. Contract v9/policy v10 allow only request-only catalog controls and guidance at `catalog-confirmation`. Runtime prompt is v12; the isolated evaluator prompt is v11. Prior case bodies, families and splits remain intact apart from datasetVersion. The manifest pins both artifact hashes. Offline fixtures do not establish provider quality. Independent held-out catalog/choice language, adjudication, live trials, budgets and promotion remain pending.
+
+Settings entry/screen coverage uses corpus/labels v15 (578 development, 59 historical held-out cases). New settings language is authored development evidence only; no independent held-out settings/provider-quality claim is made. The manifest hashes the exact corpus and replay responses.

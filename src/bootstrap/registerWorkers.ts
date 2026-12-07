@@ -1,3 +1,9 @@
+import { DispatchSettingsInteraction } from '../application/use-cases/spreadsheet/DispatchSettingsInteraction';
+import { describeSettingsCandidate } from '../application/services/settings-screen';
+import { RequestSettingsControls } from '../application/use-cases/spreadsheet/RequestSettingsControls';
+import { EnterSpreadsheetSettings } from '../application/use-cases/spreadsheet/EnterSpreadsheetSettings';
+import { ValidateConversationSnapshot } from '../application/services/semantic-router/ValidateConversationSnapshot';
+import { TelegramSettingsActionPresenter } from '../infrastructure/adapters/telegram/TelegramSettingsActionPresenter';
 // LAYER: Bootstrap
 // Creates BullMQ workers and auto-registers the Telegram webhook on startup.
 
@@ -187,7 +193,56 @@ export async function registerWorkers(
     // TODO: replace with real WhatsApp adapter when implemented
     whatsapp: telegramAdapter,
   };
+  const requestSettingsControls = new RequestSettingsControls({
+    users: deps.userRepo,
+    configurations: deps.spreadsheetConfigRepo,
+    validator: new ValidateConversationSnapshot(deps.conversationRepo, (userId) =>
+      deps.transitionState.isExecutionCurrent(userId),
+    ),
+    describeCandidate: describeSettingsCandidate,
+    transition: deps.transitionState,
+    presenter: new TelegramSettingsActionPresenter(telegramAdapter),
+    menuOptions: (config) => [
+      { position: 1, label: 'Estado de conexión' },
+      ...(config?.provider === 'google' && deps.googleOAuth?.startSettingsReauthorization
+        ? [{ position: 2, label: 'Volver a autorizar Google' }]
+        : []),
+      ...(config?.provider === 'google' && deps.googleOAuth?.settingsDestinationFlow
+        ? [
+            { position: 3, label: 'Cambiar planilla' },
+            { position: 4, label: 'Cambiar hoja' },
+          ]
+        : []),
+      ...(deps.settingsVocabularyFlow
+        ? [
+            { position: 5, label: 'Categorías y subcategorías' },
+            { position: 6, label: 'Medios de pago' },
+          ]
+        : []),
+      ...(deps.accessRequests && deps.requestAccess && env.ACCESS_APPROVAL_ENABLED
+        ? [{ position: 7, label: 'Cambiar cuenta de Google' }]
+        : []),
+      {
+        position: 8,
+        label:
+          env.NODE_ENV !== 'production' || env.ACCOUNT_DELETION_ENABLED === 'true'
+            ? 'Eliminar cuenta'
+            : 'Eliminar cuenta (no disponible)',
+      },
+    ],
+    ...(env.ACCESS_APPROVAL_ENABLED ? { accessRequests: deps.accessRequests } : {}),
+    ...(deps.accountDeletionRepo ? { deletionGate: deps.accountDeletionRepo } : {}),
+  });
   const messageWorker = createMessageWorker({
+    requestSettingsControls,
+    dispatchSettingsInteraction: new DispatchSettingsInteraction(
+      requestSettingsControls,
+      deps.googleOAuth?.settingsDestinationFlow ?? null,
+    ),
+    enterSpreadsheetSettings: new EnterSpreadsheetSettings(
+      requestSettingsControls,
+      deps.transitionState,
+    ),
     accountDeletionEnabled:
       env.NODE_ENV !== 'production' || env.ACCOUNT_DELETION_ENABLED === 'true',
     ...(restoreGuard ? { restoreGuard } : {}),

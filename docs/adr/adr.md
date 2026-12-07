@@ -894,3 +894,7 @@ _Gastto ADR Pack · Release 1 MVP · Pendiente de aceptación formal del equipo 
 See [read local configuration before OAuth](./2026-12-04-read-local-configuration-before-oauth.md).
 
 - [Preserve Correction Hierarchy and Bind Catalog Consent](./2026-12-05-preserve-correction-hierarchy-and-bind-catalog-consent.md): atomic continuation and independent catalog consent.
+
+## Contextual settings interaction (2026-12-06)
+
+See [bind contextual settings entry and sheet consent](./2026-12-06-bind-contextual-settings-entry-and-sheet-consent.md). Other settings/channel scopes remain deferred explicitly.

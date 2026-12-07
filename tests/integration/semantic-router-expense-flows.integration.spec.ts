@@ -1,3 +1,14 @@
+import { RequestSettingsControls } from '../../src/application/use-cases/spreadsheet/RequestSettingsControls';
+import { EnterSpreadsheetSettings } from '../../src/application/use-cases/spreadsheet/EnterSpreadsheetSettings';
+import { DispatchSettingsInteraction } from '../../src/application/use-cases/spreadsheet/DispatchSettingsInteraction';
+import {
+  SettingsDestinationFlow,
+  type SettingsDestinationFlowDeps,
+} from '../../src/application/use-cases/spreadsheet/SettingsDestinationFlow';
+import { DrizzleSettingsConfigurationActivation } from '../../src/infrastructure/db/repositories/DrizzleSettingsConfigurationActivation';
+import { currentSettingsPresentation } from '../../src/application/services/settings-interactions';
+import { describeSettingsCandidate } from '../../src/application/services/settings-screen';
+import { CancelConversationFlow } from '../../src/application/use-cases/conversation/CancelConversationFlow';
 import { ResolveExpenseCategoryChoice } from '../../src/application/use-cases/expense/ResolveExpenseCategoryChoice';
 import { GroqAdapter } from '../../src/infrastructure/adapters/llm/GroqAdapter';
 import { RequestExpenseChoiceControls } from '../../src/application/use-cases/expense/RequestExpenseChoiceControls';
@@ -20,7 +31,6 @@ import { GetCurrentSpreadsheetDestination } from '../../src/application/use-case
 import { eq } from 'drizzle-orm';
 import { GetSpreadsheetSettings } from '../../src/application/use-cases/spreadsheet/GetSpreadsheetSettings';
 import { DrizzleOAuthTokenRepository } from '../../src/infrastructure/db/repositories/DrizzleOAuthTokenRepository';
-import { DrizzleUserCategoryRepository } from '../../src/infrastructure/db/repositories/DrizzleUserCategoryRepository';
 import { DrizzleCategoryVocabularyRepository } from '../../src/infrastructure/db/repositories/DrizzleCategoryVocabularyRepository';
 import { DrizzleCategoryKeywordVocabularyRepository } from '../../src/infrastructure/db/repositories/DrizzleCategoryKeywordVocabularyRepository';
 import { ClassifyExpenseCategory } from '../../src/application/use-cases/expense/ClassifyExpenseCategory';
@@ -119,8 +129,8 @@ const REPORTED_RECEIPT =
 const ROUTER_METADATA = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v11',
-  contractVersion: 'semantic-contract-v9' as const,
+  promptVersion: 'semantic-openai-v12',
+  contractVersion: 'semantic-contract-v10' as const,
   latencyMs: 11,
   inputTokens: 18,
   outputTokens: 4,
@@ -521,6 +531,10 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       transitionState.isExecutionCurrent(userId),
     );
     const modes: Record<string, SemanticRoutingMode> = {
+      SETTINGS_MENU: initialMode,
+      SETTINGS_SHEET: initialMode,
+      SETTINGS_MAPPING: initialMode,
+      SETTINGS_CATEGORIES: initialMode,
       IDLE: initialMode,
       EXPENSE_RECEIVING: initialMode,
       EXPENSE_CLARIFYING: initialMode,
@@ -724,6 +738,234 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       },
     } satisfies ExpenseFlowHarness;
   }
+
+  function wireSettings(h: ExpenseFlowHarness) {
+    const transition = h.deps.transitionState;
+    const validator = new ValidateConversationSnapshot(h.stateRepo, (id) =>
+      transition.isExecutionCurrent(id),
+    );
+    const messaging = h.deps.messagingAdapters.telegram;
+    const token = vi.fn().mockResolvedValue({ accessToken: 'settings-test-token' });
+    const listSheets = vi.fn().mockResolvedValue([
+      { name: 'Actual', index: 0 },
+      { name: 'Nueva', index: 1 },
+    ]);
+    const flow = new SettingsDestinationFlow({
+      configRepository: h.deps.spreadsheetConfigRepository,
+      cloudStorage: {},
+      mappingRepository: new DrizzleColumnMappingRepository(db),
+      spreadsheetPortFactory: { create: () => ({ listSheets }) },
+      accessPortFactory: {
+        create: () => ({
+          validateSpreadsheetAccess: () =>
+            Promise.resolve({
+              kind: 'success',
+              preview: {
+                rows: [
+                  { index: 1, values: ['Amount', 'Category'] },
+                  { index: 2, values: [20, 'Comida'] },
+                ],
+              },
+            }),
+        }),
+      },
+      headerDetector: { detectHeaderRow: () => Promise.resolve(1) },
+      columnInference: {
+        infer: () =>
+          Promise.resolve({
+            mappings: [
+              { gasttoField: 'monto', columnIndex: 0, columnHeader: 'Amount', confidence: 'alta' },
+              {
+                gasttoField: 'categoria',
+                columnIndex: 1,
+                columnHeader: 'Category',
+                confidence: 'alta',
+              },
+            ],
+          }),
+      },
+      categoryReaderFactory: {
+        create: () => ({ readCategories: () => Promise.resolve(['Comida']) }),
+      },
+      categoryHierarchyReaderFactory: {},
+      tokenService: { getValidAccessToken: token },
+      detectPaymentMethods: {
+        execute: () => Promise.resolve({ names: ['Tarjeta'], columnMapped: false }),
+      },
+      activation: new DrizzleSettingsConfigurationActivation(db, (id) =>
+        transition.isExecutionCurrent(id),
+      ),
+      transitionState: transition,
+      snapshotValidator: validator,
+      messaging,
+    } as unknown as SettingsDestinationFlowDeps);
+    const presenter = {
+      present: vi.fn((input: { externalId: string; text: string }) =>
+        messaging.sendMessage(input.externalId, input.text),
+      ),
+    };
+    const controls = new RequestSettingsControls({
+      users: h.deps.userRepo,
+      configurations: h.deps.spreadsheetConfigRepository,
+      validator,
+      transition,
+      presenter,
+      describeCandidate: describeSettingsCandidate,
+      menuOptions: () => [
+        { position: 1, label: 'Estado de conexión' },
+        ...(h.deps.startSettingsReauthorization
+          ? [{ position: 2, label: 'Volver a autorizar Google' }]
+          : []),
+        { position: 4, label: 'Cambiar hoja' },
+      ],
+    });
+    h.deps.requestSettingsControls = controls;
+    h.deps.enterSpreadsheetSettings = new EnterSpreadsheetSettings(controls, transition);
+    h.deps.dispatchSettingsInteraction = new DispatchSettingsInteraction(controls, flow);
+    h.deps.settingsDestinationFlow = flow;
+    h.deps.cancelConversationFlow = new CancelConversationFlow({
+      transitionState: transition,
+      spreadsheetConfigRepository: h.deps.spreadsheetConfigRepository,
+      mappingCorrectionStateRepository: { load: vi.fn(), clear: vi.fn(), save: vi.fn() },
+      logger: h.deps.logger,
+    });
+    const previous = h.routerDecide.getMockImplementation()!;
+    h.routerDecide.mockImplementation((input) => {
+      let decision;
+      if (['Quiero cambiar de hoja', 'configuración'].includes(input.rawMessage))
+        decision = { action: 'request_settings_entry' };
+      else if (input.state.startsWith('SETTINGS_'))
+        decision = ['2', '4', 'la segunda', 'sí', 'no'].includes(input.rawMessage)
+          ? { action: 'select_option', userReference: input.rawMessage }
+          : { action: 'request_settings_controls', intent: 'confirm' };
+      return decision
+        ? Promise.resolve({ status: 'proposed', decision, metadata: ROUTER_METADATA })
+        : previous(input);
+    });
+    return { controls, presenter, token, listSheets };
+  }
+
+  async function settingsClick(
+    h: ExpenseFlowHarness,
+    verb: 'o' | 'c' | 'a' | 'x' | 'e',
+    id: number,
+    position?: number,
+    reference?: string,
+  ) {
+    const state = await h.stateRepo.findByUserId(h.userId);
+    const ref = reference ?? currentSettingsPresentation(state!)!.reference;
+    await processChoiceCallback(h, `st1:${verb}:${ref}${position ? ':' + position : ''}`, id);
+  }
+
+  it('routes settings entry and the complete sheet change through text and current callbacks without financial writes', async () => {
+    const h = await buildHarness();
+    wireSettings(h);
+    const original = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+    await deliverWebhookAndProcess(h, 'Quiero cambiar de hoja', 99001);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('SETTINGS_MENU');
+    await deliverWebhookAndProcess(h, '4', 99002, true);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('SETTINGS_SHEET');
+    await deliverWebhookAndProcess(h, 'la segunda', 99003, true);
+    expect((await h.stateRepo.findByUserId(h.userId))?.statePayload?.sheetName).toBe('Nueva');
+    await settingsClick(h, 'o', 99004, 2);
+    await settingsClick(h, 'c', 99005);
+    await settingsClick(h, 'c', 99006);
+    const final = await h.stateRepo.findByUserId(h.userId);
+    const reference = currentSettingsPresentation(final!)!.reference;
+    expect(final?.statePayload?.stage).toBe('payment_methods');
+    expect((await h.deps.spreadsheetConfigRepository.findByUserId(h.userId))?.id).toBe(
+      original?.id,
+    );
+    const before = structuredClone(final);
+    await deliverWebhookAndProcess(h, 'confirmar', 99007);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    const calls = h.routerDecide.mock.calls.length;
+    h.setMode('off');
+    h.routerDecide.mockRejectedValue(new Error('router unavailable'));
+    await settingsClick(h, 'a', 99008);
+    expect(h.routerDecide).toHaveBeenCalledTimes(calls);
+    expect((await h.deps.spreadsheetConfigRepository.findByUserId(h.userId))?.sheetName).toBe(
+      'Nueva',
+    );
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('IDLE');
+    await settingsClick(h, 'a', 99009, undefined, reference);
+    expect(
+      await db
+        .select()
+        .from(schema.spreadsheetConfigs)
+        .where(eq(schema.spreadsheetConfigs.userId, h.userId)),
+    ).toHaveLength(2);
+    expect(h.messages.at(-1)).toContain('ya está aplicado');
+    expect(h.appendRow).not.toHaveBeenCalled();
+    expect(h.deleteRow).not.toHaveBeenCalled();
+  });
+
+  it('blocks settings during review, does not retain entry and requires a fresh idle request', async () => {
+    const h = await buildHarness();
+    wireSettings(h);
+    await deliverWebhookAndProcess(h, 'Taxi 20 euros TC', 99101);
+    await deliverWebhookAndProcess(h, 'Taxi 20 euros TC', 99102);
+    await deliverWebhookAndProcess(h, 'Taxi 20 euros TC', 99103);
+    expect(await h.queueRepo.findByUserId(h.userId)).toHaveLength(2);
+    const queued = await h.queueRepo.findByUserId(h.userId);
+    const before = await h.stateRepo.findByUserId(h.userId);
+    expect(before?.currentState).toBe('EXPENSE_REVIEW');
+    await deliverWebhookAndProcess(h, 'Quiero cambiar de hoja', 99104);
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(h.messages.at(-1)).toContain('volvé a pedir');
+    expect(await h.queueRepo.findByUserId(h.userId)).toEqual(queued);
+    await deliverWebhookAndProcess(h, '/cancelar', 99105);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('EXPENSE_REVIEW');
+    await deliverWebhookAndProcess(h, 'Quiero cambiar de hoja', 99106);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('EXPENSE_REVIEW');
+    await deliverWebhookAndProcess(h, '/cancelar', 99107);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('EXPENSE_REVIEW');
+    await deliverWebhookAndProcess(h, '/cancelar', 99108);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('IDLE');
+    await deliverWebhookAndProcess(h, 'Quiero cambiar de hoja', 99109);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('SETTINGS_MENU');
+    expect(h.appendRow).not.toHaveBeenCalled();
+  });
+
+  it('recovers idle entry without a model and rejects unseen or superseded controls', async () => {
+    const h = await buildHarness('off');
+    const settings = wireSettings(h);
+    settings.presenter.present.mockResolvedValueOnce({
+      status: 'failure',
+      errorCode: 'test-delivery',
+    });
+    await deliverWebhookAndProcess(h, '/ajustes', 99201);
+    const unseen = (await h.stateRepo.findByUserId(h.userId))!.statePayload!
+      .settingsPresentation as { reference: string };
+    await settingsClick(h, 'e', 99202, undefined, unseen.reference);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('IDLE');
+    await deliverWebhookAndProcess(h, '/ajustes', 99203);
+    const current = currentSettingsPresentation((await h.stateRepo.findByUserId(h.userId))!)!;
+    await settingsClick(h, 'e', 99204, undefined, unseen.reference);
+    expect(
+      currentSettingsPresentation((await h.stateRepo.findByUserId(h.userId))!)?.reference,
+    ).toBe(current.reference);
+    await settingsClick(h, 'e', 99205);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('SETTINGS_MENU');
+    expect(h.routerDecide).not.toHaveBeenCalled();
+    await deliverWebhookAndProcess(h, '/cancelar', 99206);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('IDLE');
+  });
+
+  it('stops settings provider work after losing actual Redis ownership during token admission', async () => {
+    const h = await buildHarness();
+    const settings = wireSettings(h);
+    await deliverWebhookAndProcess(h, 'Quiero cambiar de hoja', 99301);
+    const before = await h.stateRepo.findByUserId(h.userId);
+    settings.token.mockImplementationOnce(async () => {
+      await redis.set('process-message:lock:' + h.userId, 'settings-successor', 'PX', 60000);
+      return { accessToken: 'settings-test-token' };
+    });
+    await settingsClick(h, 'o', 99302, 4);
+    expect(settings.listSheets).not.toHaveBeenCalled();
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(await redis.get('process-message:lock:' + h.userId)).toBe('settings-successor');
+  });
 
   async function openCategoryChoice(h: ExpenseFlowHarness, base: number) {
     const config = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
@@ -1770,9 +2012,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         policyOutcome: 'allowed_enabled',
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v11',
-        contractVersion: 'semantic-contract-v9',
-        policyVersion: 'semantic-policy-v10',
+        promptVersion: 'semantic-openai-v12',
+        contractVersion: 'semantic-contract-v10',
+        policyVersion: 'semantic-policy-v11',
         latencyMs: 11,
       }),
       expect.objectContaining({ state: 'EXPENSE_REVIEW', policyOutcome: 'deterministic_bypass' }),
@@ -2134,12 +2376,13 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         redirectUri: 'https://example.test/callback',
         generateState: () => 'reconnect-test-nonce',
       });
+      wireSettings(h);
       await deliverWebhookAndProcess(h, '¿Qué puedo configurar?', 98400);
-      expect(h.messages.at(-1)).toContain('configuración y elegí 2');
+      expect(h.messages.at(-1)).toContain('elegí 2');
       expect(h.messages.at(-1)).not.toContain('Escribí empezar');
       expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
       await deliverWebhookAndProcess(h, 'configuración', 98401);
-      await deliverWebhookAndProcess(h, '2', 98402);
+      await deliverWebhookAndProcess(h, '2', 98402, true);
       expect(await h.stateRepo.findByUserId(h.userId)).toMatchObject({
         currentState: 'SETTINGS_OAUTH',
       });

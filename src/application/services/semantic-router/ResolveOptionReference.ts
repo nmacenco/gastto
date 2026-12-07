@@ -1,3 +1,8 @@
+import {
+  currentSettingsPresentation,
+  settingsSubstep,
+  isSettingsInteractionScope,
+} from '../settings-interactions';
 import { z } from 'zod';
 import {
   getFinancialExecutionClaim,
@@ -36,7 +41,14 @@ export interface ExpenseOptionSelectionSnapshot {
   readonly parentCategoryId: string | null;
   readonly options: readonly DisplayedOptionReference[];
 }
+export interface SettingsOptionSelectionSnapshot {
+  readonly revision: string;
+  readonly state: 'SETTINGS_MENU' | 'SETTINGS_SHEET' | 'SETTINGS_MAPPING';
+  readonly substep: string;
+  readonly options: readonly DisplayedOptionReference[];
+}
 export type OptionSelectionSnapshot =
+  | SettingsOptionSelectionSnapshot
   | SpreadsheetOptionSelectionSnapshot
   | ExpenseOptionSelectionSnapshot;
 
@@ -120,6 +132,22 @@ export function projectOptionSelectionSnapshot(
     getFinancialExecutionClaim(conversationState.statePayload) !== null
   )
     return null;
+
+  if (isSettingsInteractionScope(conversationState, 'telegram')) {
+    const presentation = currentSettingsPresentation(conversationState);
+    const state = conversationState.currentState;
+    if (
+      !presentation?.options.length ||
+      (state !== 'SETTINGS_MENU' && state !== 'SETTINGS_SHEET' && state !== 'SETTINGS_MAPPING')
+    )
+      return null;
+    return {
+      revision: conversationState.revision,
+      state,
+      substep: settingsSubstep(conversationState)!,
+      options: presentation.options,
+    };
+  }
 
   if (conversationState.currentState === 'EXPENSE_CORRECTING') {
     const choice = parseExpenseCategoryChoice(conversationState.statePayload);
@@ -263,6 +291,13 @@ export class ResolveOptionReference {
     if (!reference) return { status: 'not_found' };
 
     const candidates = new Set<number>();
+    if (
+      input.current.state === 'SETTINGS_MAPPING' &&
+      input.current.substep === 'settings-columns'
+    ) {
+      if (reference === 'si') candidates.add(1);
+      if (reference === 'no') candidates.add(2);
+    }
     if (/^\d+$/.test(reference)) {
       const numericPosition = Number(reference);
       if (input.current.options.some((option) => option.position === numericPosition))

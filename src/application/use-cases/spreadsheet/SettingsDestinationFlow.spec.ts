@@ -1,3 +1,8 @@
+import type { SettingsConfigurationActivation } from '../../ports/SettingsConfigurationActivation';
+import { settingsFixture } from './settings-test-fixture';
+import { ValidateConversationSnapshot } from '../../services/semantic-router/ValidateConversationSnapshot';
+import { currentSettingsPresentation } from '../../services/settings-interactions';
+import { DispatchSettingsInteraction } from './DispatchSettingsInteraction';
 import { describe, expect, it, vi } from 'vitest';
 import type { ConversationState, FsmState } from '../../../domain/entities/ConversationState';
 import type { SpreadsheetConfig } from '../../../domain/entities/SpreadsheetConfig';
@@ -74,7 +79,9 @@ function state(
 
 function setup() {
   const transition = vi.fn().mockResolvedValue({ status: 'updated' });
-  const sendMessage = vi.fn().mockResolvedValue(undefined);
+  const sendMessage = vi
+    .fn<SettingsDestinationFlowDeps['messaging']['sendMessage']>()
+    .mockResolvedValue({ status: 'success' });
   const findByUserId = vi.fn().mockResolvedValue(config);
   const findBySpreadsheetId = vi.fn().mockResolvedValue([
     { GasttoField: 'monto', columnIndex: 0, columnHeader: 'Amount' },
@@ -89,7 +96,11 @@ function setup() {
     noHeaderFound: false,
     unmappedFields: [],
   });
-  const activate = vi.fn().mockResolvedValue('activated');
+  const activate = vi.fn<SettingsConfigurationActivation['execute']>().mockResolvedValue({
+    status: 'activated',
+    configurationId: 'new-config',
+    state: state('IDLE', null),
+  });
   const listRecentSpreadsheets = vi.fn().mockResolvedValue([
     { id: 'file-new', name: 'New Expenses' },
     { id: 'file-other', name: 'Other Expenses' },
@@ -125,6 +136,7 @@ function setup() {
     messaging: { sendMessage },
   } as unknown as SettingsDestinationFlowDeps;
   return {
+    deps,
     flow: new SettingsDestinationFlow(deps),
     transition,
     sendMessage,
@@ -158,6 +170,97 @@ describe('parseGoogleSpreadsheetLink', () => {
 });
 
 describe('SettingsDestinationFlow', () => {
+  it.each([
+    { channel: undefined, evidence: {} },
+    { channel: 'telegram', evidence: {} },
+    { channel: 'whatsapp', evidence: { settingsInteractionVersion: 1 } },
+    { channel: 'whatsapp', evidence: { settingsPresentation: null } },
+  ] as const)(
+    'rejects legacy selection without trusted unmarked WhatsApp context: %j',
+    async ({ channel, evidence }) => {
+      const t = setup();
+      const f = settingsFixture({
+        currentState: 'SETTINGS_SHEET',
+        statePayload: { ...payload, origin: 'sheet', ...evidence },
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      const flow = new SettingsDestinationFlow({ ...t.deps, transitionState: f.transition });
+      const before = structuredClone(f.state());
+      await f.run(() => flow.reply(f.state(), '2', 'chat', channel));
+      expect(f.state()).toEqual(before);
+      expect(t.validateSpreadsheetAccess).not.toHaveBeenCalled();
+      expect(t.activate).not.toHaveBeenCalled();
+      expect(t.sendMessage).toHaveBeenCalledWith('chat', expect.stringContaining('/ajustes'));
+    },
+  );
+
+  it.each([undefined, 'telegram', 'whatsapp'] as const)(
+    'marks a new sheet flow when the root already requires controls (%s)',
+    async (channel) => {
+      const t = setup();
+      const f = settingsFixture({
+        currentState: 'SETTINGS_MENU',
+        statePayload: { settingsInteractionVersion: 1 },
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      const flow = new SettingsDestinationFlow({
+        ...t.deps,
+        configRepository: { ...t.deps.configRepository, findByUserId: f.findConfig },
+        transitionState: f.transition,
+      });
+      await f.run(() => flow.startSheet(f.state(), 'chat', channel));
+      expect(f.state().currentState).toBe('SETTINGS_SHEET');
+      expect(f.state().statePayload?.settingsInteractionVersion).toBe(1);
+      expect(t.sendMessage).not.toHaveBeenCalled();
+      const before = structuredClone(f.state());
+      await f.run(() => flow.reply(f.state(), '2', 'chat', 'whatsapp'));
+      expect(f.state()).toEqual(before);
+    },
+  );
+
+  it.each(['queued', 'new'] as const)(
+    'preserves the complete legacy WhatsApp sheet flow for a %s candidate',
+    async (kind) => {
+      const t = setup();
+      const f = settingsFixture({
+        currentState: kind === 'queued' ? 'SETTINGS_SHEET' : 'SETTINGS_MENU',
+        statePayload:
+          kind === 'queued'
+            ? { ...payload, origin: 'sheet', sourceConfigId: 'config', fileId: 'file' }
+            : null,
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      const flow = new SettingsDestinationFlow({
+        ...t.deps,
+        configRepository: { ...t.deps.configRepository, findByUserId: f.findConfig },
+        transitionState: f.transition,
+      });
+      if (kind === 'new') await f.run(() => flow.startSheet(f.state(), 'chat', 'whatsapp'));
+      expect(f.state().statePayload?.origin).toBe('sheet');
+      for (const [reply, nextState, stage] of [
+        ['2', 'SETTINGS_MAPPING', 'same-columns'],
+        ['sí', 'SETTINGS_MAPPING', 'review'],
+        ['confirmar', 'SETTINGS_CATEGORIES', undefined],
+        ['confirmar', 'SETTINGS_CATEGORIES', 'payment_methods'],
+      ] as const) {
+        await f.run(() => flow.reply(f.state(), reply, 'chat', 'whatsapp'));
+        expect(f.state().currentState).toBe(nextState);
+        expect(f.state().statePayload?.step === 'same-columns').toBe(stage === 'same-columns');
+        if (stage === 'payment_methods') expect(f.state().statePayload?.stage).toBe(stage);
+        expect(t.activate).not.toHaveBeenCalled();
+      }
+      expect(t.sendMessage).toHaveBeenCalledWith('chat', expect.stringContaining('sí o no'));
+      expect(t.sendMessage).toHaveBeenCalledWith('chat', expect.stringContaining('confirmar'));
+      expect(t.sendMessage.mock.calls.some(([, text]) => text.includes('/ajustes'))).toBe(false);
+      await f.run(() => flow.reply(f.state(), 'confirmar', 'chat', 'whatsapp'));
+      expect(t.activate).toHaveBeenCalledOnce();
+      expect(t.activate.mock.calls[0]?.[0]).toMatchObject({
+        channel: 'whatsapp',
+        candidate: { sheetName: 'New' },
+      });
+    },
+  );
+
   it('lists recent files in a guarded settings candidate', async () => {
     const t = setup();
     await t.flow.startFile(state('SETTINGS_MENU', { flowId: 'menu' }), 'chat-1');
@@ -341,7 +444,7 @@ describe('SettingsDestinationFlow', () => {
 
   it('lists sheets without mutating the active configuration', async () => {
     const t = setup();
-    await t.flow.startSheet(state('SETTINGS_MENU', { flowId: 'menu' }), 'chat-1');
+    await t.flow.startSheet(state('SETTINGS_MENU', { flowId: 'menu' }), 'chat-1', 'whatsapp');
     const write = t.transition.mock.calls[0]?.[0] as unknown as {
       targetState: string;
       payload: Record<string, unknown>;
@@ -441,7 +544,11 @@ describe('SettingsDestinationFlow', () => {
         requestId: 'request-1',
         requiredScopes: ['https://www.googleapis.com/auth/spreadsheets'],
       });
-      return Promise.resolve('activated');
+      return Promise.resolve({
+        status: 'activated' as const,
+        configurationId: 'new-config',
+        state: state('IDLE', null),
+      });
     });
     await flow.reply(reviewed, 'confirmar', 'chat-1');
     expect(t.activate).toHaveBeenCalledOnce();
@@ -482,7 +589,7 @@ describe('SettingsDestinationFlow', () => {
       fileId: config.fileId,
     });
     expect(t.sendMessage).toHaveBeenCalledWith('chat-1', expect.stringContaining('quedó activa'));
-    t.activate.mockResolvedValue('stale');
+    t.activate.mockResolvedValue({ status: 'stale' });
     t.sendMessage.mockClear();
     await t.flow.reply(
       state('SETTINGS_CATEGORIES', {
@@ -609,4 +716,189 @@ describe('SettingsDestinationFlow', () => {
       );
     },
   );
+});
+
+describe('migrated sheet settings with real guarded state', () => {
+  async function prepared() {
+    const t = setup();
+    const f = settingsFixture();
+    const flow = new SettingsDestinationFlow({
+      ...t.deps,
+      transitionState: f.transition,
+      configRepository: { ...t.deps.configRepository, findByUserId: f.findConfig },
+      snapshotValidator: new ValidateConversationSnapshot(f.repo, (id) =>
+        f.transition.isExecutionCurrent(id),
+      ),
+    });
+    const dispatch = new DispatchSettingsInteraction(f.controls, flow);
+    await f.run(() => f.entry.execute({ ...f.input(), source: { kind: 'semantic' } }));
+    await f.run(() => flow.startSheet(f.state(), 'chat'));
+    await f.run(() => f.controls.execute(f.input()));
+    const present = () => f.run(() => f.controls.execute(f.input()));
+    const select = (userReference: string) =>
+      f.run(() =>
+        dispatch.execute({
+          ...f.input(),
+          rawMessage: userReference,
+          receivedAt: new Date().toISOString(),
+          decision: { action: 'select_option', userReference },
+        }),
+      );
+    const action = (
+      verb: 'c' | 'a' | 'b' | 'x',
+      reference = currentSettingsPresentation(f.state())!.reference,
+    ) =>
+      f.run(() =>
+        flow.handleAction({
+          ...f.input(),
+          reference,
+          action: verb,
+          receivedAt: new Date().toISOString(),
+          sourceMessageId: 'click',
+        }),
+      );
+    return { t, f, flow, dispatch, present, select, action };
+  }
+
+  it('grounds text and button choices, reuses validated columns and keeps every confirmation separate', async () => {
+    const p = await prepared();
+    const { f, t } = p;
+    const rootReference = currentSettingsPresentation(f.state())!.reference;
+    expect(await p.select('esa')).toEqual({ status: 'clarification_required' });
+    expect((await p.select('la segunda')).status).toBe('advanced');
+    expect(f.state().statePayload?.sheetName).toBe('New');
+    expect(currentSettingsPresentation(f.state())).toBeNull();
+    await p.present();
+    expect((await p.select('sí')).status).toBe('advanced');
+    expect(t.infer).not.toHaveBeenCalled();
+    await p.present();
+    const before = structuredClone(f.state());
+    for (const channel of [undefined, 'telegram', 'whatsapp'] as const) {
+      await f.run(() => p.flow.reply(f.state(), 'confirmar', 'chat', channel));
+      expect(f.state()).toEqual(before);
+      expect(t.activate).not.toHaveBeenCalled();
+    }
+    expect(await p.action('c', rootReference)).toEqual({ status: 'stale_context' });
+    expect((await p.action('c')).status).toBe('advanced');
+    await p.present();
+    expect(f.state().statePayload?.categories).toEqual([{ name: 'Food', subcategories: [] }]);
+    const oldCategoryControl = currentSettingsPresentation(f.state())!.reference;
+    expect((await p.action('b')).status).toBe('advanced');
+    expect(f.state().currentState).toBe('SETTINGS_MAPPING');
+    await p.present();
+    expect((await p.action('c')).status).toBe('advanced');
+    await p.present();
+    expect(await p.action('c', oldCategoryControl)).toEqual({ status: 'stale_context' });
+    expect((await p.action('c')).status).toBe('advanced');
+    await p.present();
+    expect(f.state().statePayload?.stage).toBe('payment_methods');
+    expect(t.activate).not.toHaveBeenCalled();
+    expect(f.config.sheetName).toBe('Actual');
+  });
+
+  it('handles new mapping, draft edits and back while superseding old consent', async () => {
+    const p = await prepared();
+    await p.select('2');
+    await p.present();
+    await p.select('no');
+    await p.present();
+    expect(p.t.infer).toHaveBeenCalledOnce();
+    const old = currentSettingsPresentation(p.f.state())!.reference;
+    const result = await p.f.run(() =>
+      p.dispatch.execute({
+        ...p.f.input(),
+        rawMessage: 'monto=2',
+        receivedAt: new Date().toISOString(),
+        decision: { action: 'edit_settings_draft', kind: 'mapping' },
+      }),
+    );
+    expect(result.status).toBe('advanced');
+    expect(currentSettingsPresentation(p.f.state())).toBeNull();
+    await p.present();
+    expect(await p.action('c', old)).toEqual({ status: 'stale_context' });
+    expect((await p.action('b')).status).toBe('advanced');
+    expect(p.f.state().currentState).toBe('SETTINGS_SHEET');
+    expect(p.f.config.sheetName).toBe('Actual');
+  });
+
+  it('preserves stage, deadline and bindings for help and written confirmation requests', async () => {
+    const p = await prepared();
+    const before = structuredClone(p.f.state());
+    for (const decision of [
+      { action: 'request_settings_controls', intent: 'confirm' },
+      { action: 'request_contextual_help', topic: 'change_sheet' },
+    ] as const) {
+      expect(
+        (
+          await p.f.run(() =>
+            p.dispatch.execute({
+              ...p.f.input(),
+              rawMessage: 'pregunta',
+              receivedAt: new Date().toISOString(),
+              decision,
+            }),
+          )
+        ).status,
+      ).toBe('guidance');
+      expect(p.f.state()).toEqual(before);
+    }
+    expect(p.t.activate).not.toHaveBeenCalled();
+  });
+
+  it('records activation before delivery failure and cannot replay it from an old control', async () => {
+    const p = await prepared();
+    await p.select('2');
+    await p.present();
+    await p.select('sí');
+    await p.present();
+    await p.action('c');
+    await p.present();
+    await p.action('c');
+    await p.present();
+    const final = currentSettingsPresentation(p.f.state())!.reference;
+    p.t.activate.mockImplementationOnce((input) => {
+      const state: ConversationState = {
+        ...p.f.state(),
+        currentState: 'IDLE',
+        expiresAt: null,
+        revision: String(Number(p.f.state().revision) + 1),
+        statePayload: {
+          settingsActivationReceipt: {
+            reference: input.authorization!.reference,
+            configurationId: 'new-config',
+            flowId: 'flow',
+            committedAt: new Date().toISOString(),
+          },
+        },
+      };
+      p.f.setState(state);
+      return Promise.resolve({ status: 'activated', configurationId: 'new-config', state });
+    });
+    p.t.sendMessage.mockRejectedValueOnce(new Error('response failed'));
+    await expect(p.action('a')).rejects.toThrow('response failed');
+    expect(p.f.state().currentState).toBe('IDLE');
+    expect(p.f.state().statePayload).toHaveProperty('settingsActivationReceipt');
+    expect(await p.action('a', final)).toEqual({ status: 'stale_context' });
+    expect(p.t.activate).toHaveBeenCalledOnce();
+  });
+
+  it('rejects source changes, stale text and lost execution ownership before selection', async () => {
+    const p = await prepared();
+    const old = structuredClone(p.f.state());
+    const stale = await p.f.run(() =>
+      p.dispatch.execute({
+        ...p.f.input(),
+        rawMessage: '2',
+        receivedAt: '2000-01-01T00:00:00Z',
+        decision: { action: 'select_option', userReference: '2' },
+      }),
+    );
+    expect(stale.status).toBe('stale_context');
+    p.f.config.id = 'other';
+    expect((await p.select('2')).status).toBe('stale_context');
+    expect(p.f.state()).toEqual(old);
+    p.f.loseLease();
+    await expect(p.select('2')).rejects.toThrow();
+    expect(p.t.validateSpreadsheetAccess).not.toHaveBeenCalled();
+  });
 });

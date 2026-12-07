@@ -52,7 +52,10 @@ export class DispatchOptionSelection {
     }
 
     const current = projectOptionSelectionSnapshot(checked.state);
-    if (current === null || current.state === 'EXPENSE_CORRECTING') {
+    if (
+      current === null ||
+      (current.state !== 'ONBOARDING_FILE' && current.state !== 'ONBOARDING_SHEET')
+    ) {
       return { status: 'clarification_required', reason: 'stale_context' };
     }
     const resolution = this.deps.resolver.execute({

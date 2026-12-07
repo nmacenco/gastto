@@ -8,6 +8,7 @@ import {
 // Never throws; always returns a NormalizedPayload so the route layer can
 // respond 200 to Telegram without propagating exceptions.
 
+import { parseSettingsCallback } from '../../../domain/value-objects/settings-callback';
 import type { NormalizedPayload } from '../../../domain/ports/messaging';
 import { parseExpenseReviewCallback } from '../../../domain/value-objects/expense-review-callback';
 
@@ -214,8 +215,11 @@ export function parseTelegramPayload(payload: unknown): NormalizedPayload {
     // never the timestamp of the older message that owns the keyboard.
     const timestamp = new Date();
     const rawCallback = callbackQuery.data as string;
-    const callbackData =
-      rawCallback.startsWith('ec1:') || rawCallback.startsWith('eca')
+    const callbackData = rawCallback.startsWith('st')
+      ? parseSettingsCallback(rawCallback)
+        ? { settings: rawCallback }
+        : { invalid: true as const }
+      : rawCallback.startsWith('ec1:') || rawCallback.startsWith('eca')
         ? parseExpenseChoiceCallback(rawCallback) || parseExpenseCatalogCallback(rawCallback)
           ? { choice: rawCallback }
           : { invalid: true as const }

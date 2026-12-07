@@ -11,7 +11,11 @@ export interface NormalizedPayload {
   readonly chatId: string;
   readonly userId?: string | undefined;
   readonly text?: string | undefined;
-  readonly callbackData?: ExpenseReviewCallbackData | { readonly choice: string } | undefined;
+  readonly callbackData?:
+    | ExpenseReviewCallbackData
+    | { readonly choice: string }
+    | { readonly settings: string }
+    | undefined;
   readonly timestamp: Date;
   readonly channel: 'telegram' | 'whatsapp';
   readonly externalMessageId?: string | undefined;

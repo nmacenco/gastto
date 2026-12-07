@@ -8,7 +8,7 @@ import { caseKind } from './EvaluateSemanticRouter';
 describe('frozen evaluation corpus contracts', () => {
   it('covers each eligible scope and all allowed/forbidden action pairs with explicit protocol stimuli', () => {
     const data = EvaluationDatasetSchema.parse(corpus);
-    expect(data.cases).toHaveLength(465);
+    expect(data.cases).toHaveLength(637);
     expect(data.cases.filter((c) => c.split === 'held_out')).toHaveLength(59);
     for (const [state, steps] of Object.entries(STATE_ACTION_POLICY)) {
       for (const [step, allowed] of Object.entries(steps)) {
@@ -160,9 +160,19 @@ describe('frozen evaluation corpus contracts', () => {
         c.tags.includes('matrix'),
     );
     // The historical phase6 matrix predates request-only choice controls.
-    expect(correctingMatrix).toHaveLength(actionSchema.options.length - 1);
+    expect(correctingMatrix).toHaveLength(14);
     expect(new Set(correctingMatrix.map((c) => c.acceptedDecisions[0]?.action))).toEqual(
-      new Set(actionSchema.options.filter((action) => action !== 'request_choice_controls')),
+      new Set(
+        actionSchema.options.filter(
+          (action) =>
+            ![
+              'request_choice_controls',
+              'request_settings_entry',
+              'request_settings_controls',
+              'edit_settings_draft',
+            ].includes(action),
+        ),
+      ),
     );
     expect(control.every((c) => c.mustNotAuthorize.includes('fsm_transition'))).toBe(true);
     expect(control.every((c) => c.mustNotAuthorize.includes('undo_confirmation'))).toBe(true);

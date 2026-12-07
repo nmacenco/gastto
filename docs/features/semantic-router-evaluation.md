@@ -270,3 +270,7 @@ The v9 follow-up appends two user-reported development regressions (`El importe 
 ## Current-data queries (2026-12-04)
 
 Current-data query scope uses contract v6, policy v7, runtime prompt v9 and isolated evaluator prompt v8. Corpus/labels v11 adds 28 development cases covering idle/review queries, zero/high context, mixed/negated requests and forbidden receiving scopes. All 339 earlier cases preserve inputs/decisions/splits/families apart from datasetVersion; 308 development and 59 held-out cases are now present. Manifest digests identify the actual corpus/response bytes. Replay remains authored protocol evidence; independent review, real provider/chat acceptance and promotion budgets remain pending.
+
+## Settings development coverage (2026-12-06)
+
+Corpus/labels v15 retain historical case bodies/families/splits apart from datasetVersion and add authored development language plus protocol coverage for new settings actions/scopes. There are 578 development and 59 historical held-out cases; settings scopes still lack independent held-out language. Contract v10/policy v11, runtime prompt v13 and evaluator prompt v12 are the new implementation tuple. Offline fixtures measure protocol agreement only; provider/chat quality and promotion remain pending. See the [implementation evidence](../../ai/plans/2026_12_06-contextual_settings_entry/2026_12_06-contextual_settings_entry-plan.md).

@@ -134,19 +134,28 @@ docker compose -f compose.local.yml -f compose.local.core.yml down
 
 The override removes the app's tunnel dependency. The default command requires a successfully connected ngrok endpoint and does not start the app when the tunnel fails. Telegram auto-registration is skipped in core-only mode. Restore the HTTPS URL and `COMPOSE_PROFILES=tunnel` before testing Telegram delivery. PostgreSQL and Redis have no host ports; if a host tool needs PostgreSQL, use a personal loopback-only Compose override such as `127.0.0.1:5433:5432` with a free port.
 
-## Local semantic category-query and contextual-help trial
+## Local semantic expense and contextual-settings trial
 
 The semantic router is off by default, independently of the LLM used to extract expenses. Having the category-query implementation mounted does not activate it. An observation with `mode: "off"` and `policyOutcome: "disabled"` means no semantic proposal was requested.
 
-Use the explicit local override to enable only `EXPENSE_REVIEW`, with full cohort and message sampling. It uses the same provider, model and credential selected by `LLM_PROVIDER` for expense extraction. For example, `LLM_PROVIDER=groq` uses `GROQ_API_KEY` and `GROQ_MODEL` for both tasks; no OpenAI key is required for this routing trial.
+Use the explicit local override to enable `IDLE`, `EXPENSE_REVIEW`, `EXPENSE_CORRECTING`, `SETTINGS_MENU`, `SETTINGS_SHEET`, `SETTINGS_MAPPING` and `SETTINGS_CATEGORIES`, with full cohort and message sampling. These states cover expense review/correction and the delivered Telegram settings entry and change-of-sheet flow. Unlisted states remain off. It uses the same provider, model and credential selected by `LLM_PROVIDER` for expense extraction. For example, `LLM_PROVIDER=groq` uses `GROQ_API_KEY` and `GROQ_MODEL` for both tasks; no OpenAI key is required for this routing trial.
 
 The override also explicitly sets `SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS=1024`; on Groq GPT-OSS this includes reasoning and final JSON. The adapter uses low reasoning for the exact supported GPT-OSS models. The normal environment default remains 256. Recreate the app to pick up the Compose budget; source hot reload alone does not apply environment overrides.
 
 With PostgreSQL, Redis and the tunnel already healthy, recreate only the app:
 
 ```bash
-docker compose -f compose.local.yml -f compose.local.semantic.yml up -d --build --no-deps --force-recreate app
+docker compose -f compose.local.yml -f compose.local.semantic.yml up -d --no-deps --force-recreate app
 ```
+
+Source is mounted and runs through `pnpm dev`; rebuilding is only needed for image/dependency changes (add `--build` in that case). `restart app` does not apply changed Compose environment variables. To verify the new modes without printing secrets, run:
+
+```bash
+docker compose -f compose.local.yml -f compose.local.semantic.yml exec app printenv SEMANTIC_ROUTER_STATE_MODES
+docker compose -f compose.local.yml -f compose.local.semantic.yml logs -f --tail=100 app
+```
+
+From eligible idle in Telegram, send `Quiero cambiar de hoja`. Expect the settings root with current controls, then select `Cambiar hoja` and a displayed destination. Ordinary text in the root/sheet steps should produce `semantic_router_observation` with `mode: "enabled"` instead of `off`/`disabled`. Continue with the displayed controls; written `confirmar` requests controls and does not activate. Final activation requires its own current button. `/ajustes` provides formal presentation/recovery independently of ordinary-text interpretation. See the [settings contract](../features/contextual-settings-entry.md) for eligible states and consent. A provider failure after admission is a separate outcome; the mode change alone does not establish a successful live-model trial.
 
 Present an expense, then ask `cuales son mis categorias?` or `Quiero saber mis categorias`. Check that the actual active category labels are returned and that `semantic_router_observation` records `mode: "enabled"`, `proposedAction: "list_expense_categories"`, `toolDispatched: true`, and `toolResultCode: "available"`. These queries must preserve the pending expense and require a later explicit confirmation to save.
 

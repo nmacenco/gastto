@@ -7,6 +7,9 @@ export type ConversationDecision =
       intent: 'show' | 'back' | 'cancel' | 'add' | 'next' | 'previous' | 'confirm' | 'choose';
     }
   | { action: 'request_review_controls'; intent: 'confirm' | 'cancel' | 'show' }
+  | { action: 'request_settings_entry' }
+  | { action: 'request_settings_controls'; intent: 'show' | 'confirm' | 'cancel' | 'back' }
+  | { action: 'edit_settings_draft'; kind: 'mapping' | 'categories' | 'payment_methods' }
   | { action: 'register_expense' }
   | { action: 'cancel_current_flow' }
   | { action: 'correct_expense' }

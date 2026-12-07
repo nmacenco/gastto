@@ -164,7 +164,7 @@ Deliver an interactive Telegram flow from a combined correction through existing
 - [x] Preserve the original deadline, FIFO/batch progress, cycle count across resolution steps and actual zero/high/final confirmation stages. Define and test exactly-once originating-correction counting for new flows, legacy count compatibility, root-back semantics and failure-after-commit recovery.
 - [x] Add the phase-1 cases from the test contract below, run affected suites plus disposable PostgreSQL/Redis workflow/transaction tests and `pnpm test`, and record exact results/exclusions. Add fixtures proving continuation does not require another correction-model call; fixtures do not establish provider accuracy.
 - [x] Update canonical correction, natural-selection, hierarchy, state, FSM and data-model payload documentation with delivered phase-1 behavior and temporary confirm compatibility. Add the scoped ADR follow-up and affected feature/ADR indexes; update this plan/master with evidence and remaining gates.
-- [x] Run the phase-1 Spanish trial on the actual candidate, or record it as pending when the required chat/operator evidence is unavailable. Separate implementation readiness from manual/provider/release acceptance.
+- [x] Run the phase-1 Spanish trial on the actual candidate. Owner-reported manual acceptance recorded on 2026-12-06; see the acceptance record below. Keep independent provider/release evaluation separate.
 - [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
 - [x] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
 
@@ -181,7 +181,7 @@ Deliver independent Telegram catalog consent for categories and parent-bound chi
 - [x] Implement named question/warning/button copy and bounded stale/delivery/error outcomes. Recover the committed successor after send failure without repeating catalog mutation, replaying selection or authorizing expense save.
 - [x] Add the phase-2 cases below, run affected suites, real PostgreSQL/Redis workflows/transactions, offline development and held-out replays where applicable, and `pnpm test`; record changed versions, actual outcomes and exclusions without inferring model quality from fixtures.
 - [x] Update the scoped ADR, canonical correction/natural-selection/routing/state/hierarchy/FSM/data-model payload contracts and indexes to match delivered behavior. Record the removal of Telegram exact catalog consent, the WhatsApp destination, rollback requirements and the remaining acceptance gates in this plan/master.
-- [x] Run the phase-2 Spanish trial or mark unavailable live evidence pending. Record creation counts separately from expense saves and mark satisfied linked user-story task acceptance only when the corresponding implementation is complete; do not mark master/manual/release gates complete from automated results alone.
+- [x] Run the phase-2 Spanish trial. Owner-reported manual acceptance recorded on 2026-12-06, including independent catalog consent, recovery and no premature/duplicate expense save; see the acceptance record below. Keep independent provider/release evaluation separate.
 - [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
 - [x] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
 
@@ -237,14 +237,14 @@ Documentation validation on 2026-12-05 passed: 71 local file/section links acros
 
 ## Next step
 
-Perform the pending Spanish/operator/provider/release acceptance on the delivered candidate; both implementation phases and their automated checks are complete, without treating fixture replay as live acceptance.
+Review and commit the delivered candidate with both phases and owner-reported manual acceptance complete; independent provider evaluation, budgets and release promotion remain separate pending gates.
 
 
 ## Execution evidence (2026-12-05)
 
 Implementation baseline: branch `feat/contextual-help`, HEAD `40a99c151813f419b3a1d756628e2f6dae3db39d`, plus this working tree. Existing staged master/phase-4/phase-5 documents and graph artifacts/index were preserved. The owner's `full plan no stop` implementation instruction authorizes both slices on this baseline with the listed prerequisite acceptance limitations; no earlier manual/provider/release gate is closed and no rollout is authorized. Apply the phase quality mapping above.
 
-Verify graph generation `2026-12-05T14:56:49Z` reported matching metadata and no recorded gap for the 13 material initial paths; this is best-effort evidence. Exact known source was authoritative. Phase-1 affected unit run: 3 suites, 127 tests passed. Real disposable PostgreSQL transaction run: 32 tests passed, including atomic child/review continuation and forged-successor rejection. Initial DB fixture failures exposed newly enforced preservation/confidence/count checks and were corrected; they are not treated as passing evidence. Final checks and workflow/full-suite results are recorded below when complete. Live Spanish/operator/provider trials are pending; automated controlled providers do not establish provider quality.
+Verify graph generation `2026-12-05T14:56:49Z` reported matching metadata and no recorded gap for the 13 material initial paths; this is best-effort evidence. Exact known source was authoritative. Phase-1 affected unit run: 3 suites, 127 tests passed. Real disposable PostgreSQL transaction run: 32 tests passed, including atomic child/review continuation and forged-successor rejection. Initial DB fixture failures exposed newly enforced preservation/confidence/count checks and were corrected; they are not treated as passing evidence. Final checks and workflow/full-suite results are recorded below when complete. At the 2026-12-05 implementation handoff, Spanish/operator trials were pending; the owner subsequently accepted the proposed manual checks on 2026-12-06 as recorded below. Automated controlled providers do not establish provider quality.
 
 
 ### Delivered scope and remaining acceptance
@@ -274,9 +274,32 @@ Runtime/evaluator tuple: contract v9, policy v10, runtime prompt v12, isolated e
 
 Verification history and limits: the first sandboxed full run could not bind bootstrap sockets; rerunning with local infrastructure access passed. An initial workflow run had 77 passing tests and one five-second timeout under concurrent verification load; later 30-second workflow runs passed. Early DB fixture failures, three test-only lint errors and the old corpus-size assertion were fixed, with their affected checks repeated. Skipped/opt-in global tests are not claimed as passed; the changed commit and expense workflow suites were run explicitly with disposable services. No real external provider was called and no private conversation was exported.
 
-Spanish trials for both phases are **pending**, including live model quality, completion/abandonment, turns, latency/cost, independent labels, shadow budgets and release promotion. The required operator/bot/provider evidence is not available in this execution. Earlier phase 2a zero/high explicit-control migration, query acceptance and phase-4 provider/release gates remain open. Existing zero/high/final amount-stage contracts were preserved and covered by automated regressions, without claiming their separate migration complete. No prerequisite/manual/master release gate is closed by the new fixture or workflow results.
+Spanish functional and operator trials for both phases are **accepted by owner report on 2026-12-06**, as detailed below. Independent model-quality evaluation, measured completion/abandonment, turns, latency/cost, independent labels, shadow budgets and release promotion remain pending. Earlier phase 2a zero/high explicit-control migration, query acceptance and phase-4 provider/release gates remain open. Existing zero/high/final amount-stage contracts were preserved and exercised without claiming their separate migration complete. Manual acceptance here is based on the owner report, not inferred from fixture or workflow results.
 
 Linked backlog audit: E1-US-07 task acceptance checkboxes were already satisfied in the existing task files; no new unchecked task criterion linked to this subplan was available to close. Broader linked-subcategory external writing and master phase-7 acceptance remain deferred. The full-plan implementation instruction does not authorize proceeding into unrelated master phases.
 
 
-Implementation readiness: both phases complete with the checks above. Release acceptance: pending. Source was unchanged after the final source-focused follow-up; subsequent edits only close this evidence record and the master. An optional exported conversation may be saved beside this plan by the owner; no private content was exported automatically.
+Implementation readiness: both phases complete with the checks above. Functional/manual acceptance: accepted by owner report on 2026-12-06. Release acceptance: pending independent evaluation and promotion gates. Source was unchanged after the final source-focused follow-up; subsequent edits only close this evidence record and the master. An optional exported conversation may be saved beside this plan by the owner; no private content was exported automatically.
+
+
+### Owner-reported manual acceptance (2026-12-06)
+
+After receiving the manual checklist in this conversation, the owner reported: "Todas las pruebas fueron bien, marca lo que tengas que marcar en el plan y luego hare commit". This accepts the proposed phase-1/phase-2 functional checks and the accompanying operator-assisted recovery checks. The acceptance evidence is the owner's report; the agent did not independently observe these runs. No per-step transcript, runtime provider/model tuple, write-count report or quantitative evaluation artifact accompanies it.
+
+- [x] Phase 1 manual acceptance: combined correction retains all fields through parent/child resolution, with natural text and current buttons.
+- [x] Phase 2 manual acceptance: separately named parent and child catalog consent, final independent expense confirmation and safe recovery.
+- [x] Master phase 5 manual scenario: unknown parent plus named child resolves or offers the child beneath the chosen existing parent and returns the complete revised expense for confirmation.
+
+| Proposed manual check | Owner-reported result |
+| --- | --- |
+| Combined amount/currency/date/payment/parent/child correction; text and button selection; no save before final confirmation | Passed |
+| Missing child, same name only under another parent, empty child list and unmapped child-column guidance | Passed |
+| Separate parent/child catalog questions; persistent-catalog warning; affirmative, negated, mixed and settings-looking text grants no execution authority | Passed |
+| Return to existing options, root back and cancellation/FIFO; previously added catalog entries remain after cancellation | Passed |
+| Old and duplicate controls; only current final confirmation can save once | Passed |
+| Zero/high amount stages, correction-cycle limit and original expiry | Passed |
+| Operator-assisted model outage, formal/button recovery, failed delivery, changed configuration/parent and transaction rollback without orphan additions or replay | Passed |
+
+This closes the functional/manual acceptance for this two-phase subplan and the corresponding manual task in master phase 5. It does not complete earlier prerequisite migrations, independent held-out/provider evaluation, measured budgets or release promotion, authorize deployment, or start a later master phase. The owner will handle the commit; this documentation update does not stage or publish changes.
+
+Documentation-only acceptance update validation (2026-12-06): 72 local links/anchors across this plan and the master passed, `git diff --check` passed, and the staged index was preserved. Application checks were not rerun because this update changes only the acceptance records.

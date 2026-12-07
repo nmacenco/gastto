@@ -1,3 +1,8 @@
+import {
+  currentSettingsPresentation,
+  isSettingsInteractionScope,
+  settingsSubstep,
+} from '../settings-interactions';
 import { parseExpenseCategoryChoice } from '../../use-cases/expense/ExpenseCategoryChoiceState';
 import { isCurrentDataQueryScope } from '../current-data-query';
 import { isExplicitReviewScope } from '../expense-review-controls';
@@ -49,6 +54,8 @@ function expenseContext(input: {
 
 export class ProjectSemanticRouterInput {
   substepFor(conversationState: ConversationState): string | null {
+    if (isSettingsInteractionScope(conversationState, 'telegram'))
+      return settingsSubstep(conversationState) ?? 'invalid-settings';
     const choice = parseExpenseCategoryChoice(conversationState.statePayload);
     if (conversationState.currentState === 'EXPENSE_CORRECTING' && choice)
       return choice.stage === 'choose'
@@ -93,12 +100,29 @@ export class ProjectSemanticRouterInput {
       input.channel === 'whatsapp'
     )
       return { status: 'unsupported', code: 'UNSUPPORTED_STATE' };
-    const context = this.projectContext(state, substep, conversationState);
+    if (state.startsWith('SETTINGS_') && input.channel !== 'telegram')
+      return { status: 'unsupported', code: 'UNSUPPORTED_STATE' };
+    const settings = isSettingsInteractionScope(conversationState, input.channel)
+      ? currentSettingsPresentation(conversationState)
+      : null;
+    const context = state.startsWith('SETTINGS_')
+      ? settings
+        ? {
+            ...emptyContext(),
+            pendingQuestion:
+              settings.screen === 'columns'
+                ? '¿Las columnas conservan las mismas posiciones? Sí reutiliza; no vuelve a mapear.'
+                : `Paso de configuración: ${settings.screen}. Las confirmaciones requieren el botón vigente.`,
+            options: settings.options,
+          }
+        : null
+      : this.projectContext(state, substep, conversationState);
     if (!context) return { status: 'unsupported', code: 'INVALID_STATE_CONTEXT' };
 
     const scope = isExplicitReviewScope(conversationState, input.channel);
     const scopedActions = allowedActions.filter(
       (action) =>
+        (action !== 'request_settings_entry' || input.channel === 'telegram') &&
         (scope ? action !== 'cancel_current_flow' : action !== 'request_review_controls') &&
         ((action !== 'list_expense_categories' && action !== 'get_current_destination') ||
           isCurrentDataQueryScope(conversationState, input.channel ?? 'telegram')),

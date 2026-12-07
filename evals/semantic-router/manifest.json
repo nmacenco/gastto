@@ -1,13 +1,13 @@
 {
-  "corpusVersion": "semantic-corpus-v14",
-  "labelVersion": "semantic-labels-v14",
-  "frozenOn": "2026-12-05",
-  "corpusSha256": "161c7357481bf52d4f9b011643f0f30cf0cb338bcbf627fd63eb9275c9d85120",
-  "responsesSha256": "de4a2a2add59303fe6c51a96dc29bef1fea224bddd04b53de302dbfdc89f575e",
-  "labelReview": "Version 14 adds 25 authored development cases for independent catalog consent, request-only controls, negation, mixed input, settings questions and the catalog action matrix. Prior cases retain bodies/families/splits apart from datasetVersion. Independent labels, held-out catalog language, provider/chat evaluation and promotion remain pending. Fixture replay is not provider accuracy.",
+  "corpusVersion": "semantic-corpus-v15",
+  "labelVersion": "semantic-labels-v15",
+  "frozenOn": "2026-12-06",
+  "corpusSha256": "a27a7198a0631aed4c6c0f194b42e54faac39a6e88c2306e8a522b7ad8aed97b",
+  "responsesSha256": "0ba5670095dedbad20cb85daa64e3287e2e2e2f9b0f6df82bda859daa80db39c",
+  "labelReview": "Version 15 adds authored development settings-entry/screen language and current-policy protocol coverage for each new action and settings scope. Historical case bodies/families/splits remain intact except datasetVersion. Settings held-out language, independent labels, real-provider/chat evidence and release promotion are pending. Fixture replay is not provider accuracy.",
   "liveEvaluations": [],
   "splitCounts": {
-    "development": 406,
+    "development": 578,
     "held_out": 59
   }
 }

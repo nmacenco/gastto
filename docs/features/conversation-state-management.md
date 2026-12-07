@@ -162,3 +162,7 @@ Strict optional `pendingHierarchy` preserves requested-child intent in parent ch
 ## Independent catalog consent (2026-12-05)
 
 Telegram confirm uses strict optional catalog-presentation evidence bound to the exact operation/target/configuration/baseline and successful delivery. Persist unpresented before sending and mark only the matching saved revision. Missing/invalid/unseen/expired evidence cannot create. Catalog mutation and child/review successor commit atomically; failed successor delivery recovers persisted work without replaying creation. Old `ec1`/`eca1` controls preserve valid current presentations. Claims, execution ownership and original deadlines remain protected; formal cancellation retains FIFO. See the [payload model](../architecture/data-model.md#independent-catalog-consent-2026-12-05) and [controls](./natural-option-selection.md#independent-catalog-consent-2026-12-05).
+
+## Settings presentations and committed receipts (2026-12-06)
+
+[Settings interaction evidence](./contextual-settings-entry.md#presentation-and-callbacks) lives in existing JSONB. Unpresented evidence is persisted before send and marked only for matching successful delivery. Idle entry has a ten-minute binding validity without a flow; settings keep their current inactivity deadline for informational/recovery turns. The activation transaction checks delivered final consent and live ownership and atomically records an idle receipt. Back adds guarded candidate transitions from mapping to sheet and catalogs to mapping; no new FSM state is introduced.

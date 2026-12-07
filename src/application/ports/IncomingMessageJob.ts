@@ -10,6 +10,7 @@ import {
 // must be JSON-serializable.
 
 import { z } from 'zod';
+import { parseSettingsCallback } from '../../domain/value-objects/settings-callback';
 
 const BoundCallbackDataSchema = z
   .object({
@@ -30,6 +31,14 @@ const LegacyCallbackDataSchema = z
 const InvalidCallbackDataSchema = z.object({ invalid: z.literal(true) }).strict();
 
 export const CallbackDataSchema = z.union([
+  z
+    .object({
+      settings: z
+        .string()
+        .max(64)
+        .refine((value) => parseSettingsCallback(value) !== null),
+    })
+    .strict(),
   z
     .object({
       choice: z

@@ -35,7 +35,7 @@ describe('Sha256SemanticRoutingPolicy', () => {
     },
   );
 
-  it('enables both migrated choice substeps while keeping ordinary correction unavailable', () => {
+  it('enables choices and bounded default settings-entry interpretation', () => {
     const policy = new Sha256SemanticRoutingPolicy({
       ...config,
       stateModes: { EXPENSE_CORRECTING: 'enabled' },
@@ -60,10 +60,7 @@ describe('Sha256SemanticRoutingPolicy', () => {
         substep: 'subcategory-choice',
       }),
     ).toBe(true);
-    expect(policy.resolve({ ...input, substep: null })).toMatchObject({
-      mode: 'unavailable',
-      code: 'ENABLED_CAPABILITY_UNAVAILABLE',
-    });
+    expect(policy.resolve({ ...input, substep: null })).toMatchObject({ mode: 'enabled' });
     expect(policy.resolve({ ...input, substep: 'legacy-choice' })).toMatchObject({
       mode: 'unavailable',
       code: 'UNSUPPORTED_CONFIGURATION',

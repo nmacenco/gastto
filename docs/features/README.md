@@ -75,3 +75,5 @@ The [formatting convention](./conversational-message-formatting.md) now document
 Multi-turn correction recovery extends [expense correction](./expense-correction.md), [natural selection](./natural-option-selection.md), [hierarchy](./subcategory-hierarchy.md) and [conversation state](./conversation-state-management.md) with durable requested-child intent and atomic successors.
 
 Independent Telegram catalog controls are documented in [routing](./incoming-message-routing.md), [natural selection](./natural-option-selection.md) and [evaluation](./semantic-router-evaluation.md).
+
+- [Contextual settings entry](./contextual-settings-entry.md): Telegram idle entry, protected expenses, grounded menu/sheet choices, delivered destination consent and trusted-channel WhatsApp compatibility.

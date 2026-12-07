@@ -1,3 +1,4 @@
+import { isSettingsInteractionScope, isSettingsSemanticDecision } from '../settings-interactions';
 import { isExpenseChoiceScope } from '../expense-choice-controls';
 import { isExplicitReviewScope } from '../expense-review-controls';
 import { isCurrentDataQueryScope } from '../current-data-query';
@@ -79,6 +80,21 @@ export type SemanticFallbackReason =
   | 'shadow_only';
 
 export type SemanticRoutingTurnOutcome =
+  | {
+      readonly status: 'settings_action';
+      readonly decision: Extract<
+        ConversationDecision,
+        {
+          action:
+            | 'request_settings_entry'
+            | 'request_settings_controls'
+            | 'edit_settings_draft'
+            | 'select_option'
+            | 'request_contextual_help';
+        }
+      >;
+      readonly expected: ConversationStatePrecondition;
+    }
   | {
       readonly status: 'choice_controls';
       readonly decision: Extract<ConversationDecision, { action: 'request_choice_controls' }>;
@@ -278,7 +294,8 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
           | 'help_action'
           | 'review_controls'
           | 'query_action'
-          | 'choice_controls';
+          | 'choice_controls'
+          | 'settings_action';
       }
     >,
     SemanticRoutingObservation
@@ -314,6 +331,28 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       policyOutcome: 'dispatch_rejected',
       toolDispatched: false,
       toolResultCode: reason,
+    });
+  }
+
+  recordSettingsDispatch(
+    turn: Extract<SemanticRoutingTurnOutcome, { status: 'settings_action' }>,
+    status: string,
+    deliveryOutcome?: 'success' | 'failure',
+  ): void {
+    const observation = this.pendingDispatchObservations.get(turn);
+    if (!observation) return;
+    this.pendingDispatchObservations.delete(turn);
+    this.record({
+      ...observation,
+      toolDispatched: true,
+      toolResultCode: status,
+      ...(deliveryOutcome ? { deliveryOutcome } : {}),
+      policyOutcome:
+        status === 'stale_context'
+          ? 'dispatch_rejected'
+          : status === 'delivery_failed' || status === 'unavailable'
+            ? 'dispatch_failed'
+            : 'allowed_enabled',
     });
   }
 
@@ -464,7 +503,8 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
           | 'help_action'
           | 'review_controls'
           | 'query_action'
-          | 'choice_controls';
+          | 'choice_controls'
+          | 'settings_action';
       }
     >,
     outcome: {
@@ -516,7 +556,11 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       input.deterministicDecision.kind === 'typed_callback'
         ? 'typed_callback'
         : isExplicitReviewScope(input.conversationState, input.channel) ||
-            isExpenseChoiceScope(input.conversationState, input.channel)
+            isExpenseChoiceScope(input.conversationState, input.channel) ||
+            isSettingsInteractionScope(input.conversationState, input.channel) ||
+            (input.channel === 'telegram' &&
+              input.deterministicDecision.kind === 'sensitive_command' &&
+              input.deterministicDecision.command === 'settings')
           ? 'free_text'
           : input.deterministicDecision.kind === 'sensitive_command'
             ? 'sensitive_command'
@@ -767,6 +811,15 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       policyOutcome: 'allowed_enabled',
     };
 
+    if (
+      assessment.decision.action === 'request_settings_entry' ||
+      (isSettingsInteractionScope(input.conversationState, input.channel) &&
+        isSettingsSemanticDecision(assessment.decision))
+    ) {
+      const turn = { status: 'settings_action', decision: assessment.decision, expected } as const;
+      this.pendingDispatchObservations.set(turn, observation);
+      return turn;
+    }
     if (assessment.decision.action === 'request_choice_controls') {
       const turn = { status: 'choice_controls', decision: assessment.decision, expected } as const;
       this.pendingDispatchObservations.set(turn, observation);

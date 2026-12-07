@@ -5,7 +5,7 @@ import type {
   HelpStep,
 } from '../../../domain/value-objects/contextual-help';
 
-export const HELP_CONTENT_VERSION = 'contextual-help-v2';
+export const HELP_CONTENT_VERSION = 'contextual-help-v3';
 export interface HelpCapabilities {
   readonly googleSettings: boolean;
   readonly catalogs: boolean;
@@ -23,10 +23,13 @@ export function helpGuidance(
   const steps: HelpStep[] = [];
   if (topic === 'change_sheet') {
     steps.push(
-      { id: 'open_settings', text: 'Escribí configuración y elegí 4. Cambiar hoja.' },
+      {
+        id: 'open_settings',
+        text: 'Enviá /ajustes, tocá Abrir configuración y elegí 4. Cambiar hoja.',
+      },
       {
         id: 'review_destination',
-        text: 'Elegí el número de la hoja y seguí la revisión de columnas, categorías y medios de pago. La nueva hoja se activa al confirmar al final del proceso.',
+        text: 'Elegí la hoja presentada y revisá columnas, categorías y medios de pago con sus botones. Solo Activar esta hoja aplica el cambio completo.',
       },
     );
   } else {
@@ -60,7 +63,7 @@ export function helpGuidance(
     });
     steps.push({
       id: 'entry',
-      text: 'Para abrir el menú, escribí configuración. Esta consulta no abre ni cambia la configuración.',
+      text: 'Para abrir el menú, enviá /ajustes y tocá Abrir configuración cuando no haya otro proceso activo. Esta consulta no abre ni cambia la configuración.',
     });
   }
   return {

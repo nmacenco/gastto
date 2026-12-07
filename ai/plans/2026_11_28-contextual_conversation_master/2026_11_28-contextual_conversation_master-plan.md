@@ -143,26 +143,30 @@ Owner smoke acceptance (2026-12-05): after the correction-profile fix, the owner
 
 Carry a requested child through resolution of an unknown parent.
 
-See the [multi-turn correction recovery plan](../2026_12_05-multi_turn_correction_recovery/2026_12_05-multi_turn_correction_recovery-plan.md), approved on 2026-12-05 with two implementation phases and their contracts: retain and complete the originating correction through parent/child resolution, then migrate independent Telegram catalog-addition consent to current presented controls. The plan carries forward the accepted corrected-child smoke and the remaining phase 2a/query/manual/provider/release gates. The owner subsequently requested full-plan implementation without stops. Both implementation slices are delivered in the working tree with evidence in the subplan; Spanish/operator/provider/release acceptance remains open and no rollout is authorized.
+See the [multi-turn correction recovery plan](../2026_12_05-multi_turn_correction_recovery/2026_12_05-multi_turn_correction_recovery-plan.md), approved on 2026-12-05 with two implementation phases and their contracts: retain and complete the originating correction through parent/child resolution, then migrate independent Telegram catalog-addition consent to current presented controls. The plan carries forward the accepted corrected-child smoke and the remaining phase 2a/query/manual/provider/release gates. The owner subsequently requested full-plan implementation without stops. Both implementation slices are delivered in the working tree with evidence in the subplan. The owner reported all proposed Spanish functional/operator checks passed on 2026-12-06; independent provider evaluation, budgets and release promotion remain open and no rollout is authorized.
 
 - [x] Extend the persisted correction payload to retain the requested child and other pending edits. Read older payloads safely. Resolve the child within the chosen parent and use the existing separate confirmation for catalog additions.
 - [x] Apply the explicit-action contract to catalog-addition confirmation in this flow and present fresh expense controls after correction. Document temporary compatibility and reject controls from an earlier parent/child resolution.
-- [ ] Request an unknown parent and a named child together. Select an existing parent. Verify that the bot resolves or offers the child under that parent and presents the entire revised expense for confirmation.
+- [x] Request an unknown parent and a named child together. Select an existing parent. Verify that the bot resolves or offers the child under that parent and presents the entire revised expense for confirmation.
 - [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
 - [x] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
 
-Implementation evidence includes deterministic multi-field parent/child continuation, independent delivered catalog consent, 40 disposable PostgreSQL commit cases and 86 real PostgreSQL/Redis expense workflows. The unchecked chat task above remains manual/operator acceptance; fixture replay does not close it. The continuation checkpoint is satisfied by the explicit full-plan instruction.
+Implementation evidence includes deterministic multi-field parent/child continuation, independent delivered catalog consent, 40 disposable PostgreSQL commit cases and 86 real PostgreSQL/Redis expense workflows. The chat task above is accepted by the owner's 2026-12-06 report that all proposed manual checks passed; see the [manual acceptance record](../2026_12_05-multi_turn_correction_recovery/2026_12_05-multi_turn_correction_recovery-plan.md#owner-reported-manual-acceptance-2026-12-06). This is owner-reported evidence without a supplied transcript/runtime tuple or quantitative evaluation. Independent provider/budget/release gates and earlier prerequisite migrations remain open. The continuation checkpoint is satisfied by the explicit full-plan instruction.
 
 ### 6. Entry into settings
 
 Recognize an explicit request to enter or change settings from `IDLE` and respect the active expense. Keep informational help and data queries from phases 2 and 3 separate from requests to act.
 
-- [ ] Route an eligible request from idle to the settings flow. During a pending expense explain the valid next step for its state. Keep one active process and require a fresh settings request after finishing or cancelling.
-- [ ] Provide a typed settings entry where appropriate and migrate the ordinary written `configuración` shortcut under the shared text-routing contract. Apply bound controls to consequential settings confirmations in the scope delivered here; enumerate any formal setup/recovery exceptions.
-- [ ] Distinguish “¿Qué puedo configurar?” and “¿Qué categorías tengo?” from an explicit request such as “Quiero cambiar de hoja”. The questions remain read-only; only an eligible explicit request enters the settings flow. Clarify ambiguous or mixed requests before acting.
+See the [contextual settings entry plan](../2026_12_06-contextual_settings_entry/2026_12_06-contextual_settings_entry-plan.md), approved on 2026-12-06 with two implementation phases and their contracts: contextual idle entry with protected active expenses, then the complete Telegram sheet-change path within the current Google file using grounded choices and current presented confirmation controls. Other settings branches and channels remain explicit phase-7 compatibility scopes. This approval authorizes the plan document only; implementation, manual trials and release acceptance remain pending, and earlier provider/budget/migration gates stay open.
+
+- [x] Route an eligible request from idle to the settings flow. During a pending expense explain the valid next step for its state. Keep one active process and require a fresh settings request after finishing or cancelling.
+- [x] Provide a typed settings entry where appropriate and migrate the ordinary written `configuración` shortcut under the shared text-routing contract. Apply bound controls to consequential settings confirmations in the scope delivered here; enumerate any formal setup/recovery exceptions.
+- [x] Distinguish “¿Qué puedo configurar?” and “¿Qué categorías tengo?” from an explicit request such as “Quiero cambiar de hoja”. The questions remain read-only; only an eligible explicit request enters the settings flow. Clarify ambiguous or mixed requests before acting.
 - [ ] Say “Quiero cambiar de hoja” during review. Verify that the draft remains available. Cancel it, verify that settings do not open automatically, then repeat the request from idle and select the destination through settings.
-- [ ] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
-- [ ] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
+- [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
+- [x] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
+
+Implementation update (2026-12-06): both slices were delivered under the owner's explicit full-plan instruction. The linked subplan records current presented entry/menu/sheet controls, preserved expense/FIFO state, independent transactional destination consent and committed-result recovery. Final lint/typecheck passed through installed Node executables, the complete suite passed 3,431 tests with 118 skipped, and all 16 changed PostgreSQL activation cases passed explicitly; the subplan records exact commands, source and limits. Actual Spanish/operator trials, independent provider evaluation/budgets and promotion remain pending. The implementation instruction satisfies the continuation checkpoint and does not authorize master phase 7 or rollout.
 
 ### 7. Expansion through onboarding and settings
 
@@ -177,7 +181,7 @@ Extend coverage one interaction at a time using friction observed during the ear
 
 ## Next step
 
-Complete the pending Spanish/operator/provider/release acceptance in the [phase 5 evidence](../2026_12_05-multi_turn_correction_recovery/2026_12_05-multi_turn_correction_recovery-plan.md); later master phases require separate implementation authorization and prior acceptance gates remain open.
+Run the Spanish/operator trials of [phase 6](../2026_12_06-contextual_settings_entry/2026_12_06-contextual_settings_entry-plan.md); independent provider/budget/release gates remain open and phase 7 requires its own plan and implementation instruction.
 
 
 ## Phase 1 validation observations (2026-11-28)

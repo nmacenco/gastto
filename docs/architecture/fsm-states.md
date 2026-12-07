@@ -234,3 +234,7 @@ Parent resolution commits either `EXPENSE_CORRECTING` with a fresh child `choose
 ## Independent catalog consent (2026-12-05)
 
 Telegram confirm projects synthetic `catalog-confirmation`. Only request-only `show | confirm | choose | back | cancel` controls and clarification/out-of-scope are eligible. `eca1:c` commits one catalog target plus its child/review successor; `r` returns to a fresh choose, `b` restores root review and `x` delegates guarded cancellation/FIFO. All require current successful presentation; text cannot execute those actions. Exact `/opciones` and `/cancelar` and typed callbacks remain model-independent. WhatsApp lexical compatibility remains master phase 7. See [catalog controls](../features/natural-option-selection.md#independent-catalog-consent-2026-12-05).
+
+## Contextual settings scopes (2026-12-06)
+
+Eligible Telegram idle `request_settings_entry` enters `SETTINGS_MENU`; active processes receive current-stage guidance without retaining a request. Root and sheet-origin candidates project synthetic `settings-root`, `settings-sheet`, `settings-columns`, `settings-mapping`, `settings-categories` or `settings-payment`. The current delivered control owns each continuation/activation. Back permits `SETTINGS_MAPPING -> SETTINGS_SHEET` and `SETTINGS_CATEGORIES -> SETTINGS_MAPPING`; claims, versioned destinations and FIFO remain protected. See [settings](../features/contextual-settings-entry.md).

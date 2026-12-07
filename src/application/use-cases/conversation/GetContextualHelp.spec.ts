@@ -76,14 +76,15 @@ describe('GetContextualHelp', () => {
         code: 'available',
         guidance: {
           topic: 'change_sheet',
-          contentVersion: 'contextual-help-v2',
+          contentVersion: 'contextual-help-v3',
           restriction: review ? 'finish_or_cancel_expense' : 'none',
         },
       });
       const copy = contextualHelpCopies.render(result);
       expect(copy).toContain('configuración');
       expect(copy).toContain('4. Cambiar hoja');
-      expect(copy).toContain('confirmar al final');
+      expect(copy).toContain('Activar esta hoja');
+      expect(copy).toContain('/ajustes');
       expect(h.state).toEqual(before);
       expect(copy.includes('Primero confirmá o cancelá')).toBe(review);
       expect(h.users.findByMessagingIdentity).toHaveBeenCalledWith('telegram', 'help-chat');
@@ -140,7 +141,7 @@ describe('GetContextualHelp', () => {
       const before = structuredClone(h.state);
       const result = await h.operation.execute(h.input);
       expect(result).toMatchObject({ code: 'setup_required', nextStep: 'reauthorize_google' });
-      expect(contextualHelpCopies.render(result)).toContain('configuración y elegí 2');
+      expect(contextualHelpCopies.render(result)).toContain('elegí 2');
       expect(contextualHelpCopies.render(result)).not.toContain('Escribí empezar');
       expect(h.state).toEqual(before);
     },

@@ -19,7 +19,7 @@ export const contextualHelpCopies = {
         ? result.nextStep === 'continue_oauth'
           ? 'Falta completar la conexión de Google. Escribí continuar para iniciar la autorización.'
           : result.nextStep === 'reauthorize_google'
-            ? 'Falta renovar la conexión de Google de tu planilla. Escribí configuración y elegí 2. Volver a autorizar Google.'
+            ? 'Falta renovar la conexión de Google de tu planilla. Enviá /ajustes, tocá Abrir configuración y elegí 2. Volver a autorizar Google.'
             : 'Falta completar la configuración inicial. Escribí empezar para continuar con la planilla, la hoja y sus categorías.'
         : '';
     return composeMessage({

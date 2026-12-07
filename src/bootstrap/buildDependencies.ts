@@ -385,7 +385,9 @@ function buildGoogleOAuthFeature(
   );
   const mappingCorrectionStateRepository = new RedisMappingCorrectionStateRepository(infra.redis);
   // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
-  const settingsActivation = new DrizzleSettingsConfigurationActivation(infra.db);
+  const settingsActivation = new DrizzleSettingsConfigurationActivation(infra.db, (userId) =>
+    core.transitionState.isExecutionCurrent(userId),
+  );
   const detectPaymentMethods = new DetectPaymentMethods({
     tokenService: core.oauthAccessTokenService,
     spreadsheetPortFactory: sheetsAdapterFactory,
@@ -402,6 +404,9 @@ function buildGoogleOAuthFeature(
     categoryHierarchyReaderFactory,
     tokenService: core.oauthAccessTokenService,
     activation: settingsActivation,
+    snapshotValidator: new ValidateConversationSnapshot(core.conversationRepo, (userId) =>
+      core.transitionState.isExecutionCurrent(userId),
+    ),
     transitionState: core.transitionState,
     messaging: messagingPort,
     detectPaymentMethods,
