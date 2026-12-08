@@ -47,7 +47,7 @@ import type {
 } from '../../ports/SettingsConfigurationActivation';
 import type { TransitionConversationState } from '../conversation/TransitionConversationState';
 import type { MessagingOutputPort } from '../../ports/output/messaging.port';
-import type { DetectPaymentMethods } from './DetectPaymentMethods';
+import type { DetectPaymentMethods, PaymentMethodProposal } from './DetectPaymentMethods';
 import {
   PaymentMethodCatalog,
   normalizePaymentMethodName,
@@ -57,6 +57,19 @@ import type { CandidateOAuthTokenService } from '../../services/CandidateOAuthTo
 
 type Mapping = SettingsDestinationCandidate['mappings'][number];
 type Category = SettingsDestinationCandidate['categories'][number];
+export type SettingsPaymentReadFailure = {
+  readonly status: 'payment_read_failed';
+  readonly text: string;
+};
+export type SettingsDraftEditRejection = {
+  readonly status: 'edit_rejected';
+  readonly reason: 'unsupported_request';
+  readonly text: string;
+};
+const paymentReadFailure = (): SettingsPaymentReadFailure => ({
+  status: 'payment_read_failed',
+  text: 'No pude leer los medios de pago de la hoja propuesta. La revisión de categorías y tu destino actual siguen sin cambios.\n\nPulsá Continuar revisión para reintentar. /ajustes recupera los controles; /cancelar permite salir.',
+});
 type Payload = Record<string, unknown> & {
   flowId: string;
   sourceConfigId: string;
@@ -360,15 +373,8 @@ export class SettingsDestinationFlow {
     }
   }
 
-  private paymentPrompt(
-    state: ConversationState,
-    names: string[],
-    mapped: boolean,
-    channel?: 'telegram' | 'whatsapp',
-  ): string {
-    return isMigratedSettingsCandidate(state, channel)
-      ? `Medios de pago propuestos: ${names.join(', ') || '(sin medios de pago)'}. Usá el control vigente para activar la hoja. /ajustes recupera los controles; /cancelar permite salir.`
-      : paymentSetupCopies.settingsReview(names, mapped);
+  private paymentPrompt(names: string[], mapped: boolean): string {
+    return paymentSetupCopies.settingsReview(names, mapped);
   }
 
   private async typedState(input: {
@@ -640,7 +646,11 @@ export class SettingsDestinationFlow {
     rawMessage: string;
     channel?: 'telegram' | 'whatsapp';
     receivedAt?: string;
-  }): Promise<{ status: 'advanced' | 'stale_context' | 'unavailable' } | SettingsMappingRejection> {
+  }): Promise<
+    | { status: 'advanced' | 'stale_context' | 'unavailable' }
+    | SettingsMappingRejection
+    | SettingsDraftEditRejection
+  > {
     const checked = await this.typedState(input);
     if (!checked) return { status: 'stale_context' };
     const screen = settingsScreen(checked.state);
@@ -682,15 +692,16 @@ export class SettingsDestinationFlow {
     } else if (
       (screen === 'categories' && input.kind === 'categories') ||
       (screen === 'payment' && input.kind === 'payment_methods')
-    )
-      await this.reviewCategories(
+    ) {
+      const rejection = await this.reviewCategories(
         checked.state,
         checked.payload,
         input.rawMessage,
         input.externalId,
         input.channel,
       );
-    else return { status: 'stale_context' };
+      if (rejection) return rejection;
+    } else return { status: 'stale_context' };
     return {
       status:
         this.deps.transitionState.currentState(input.userId)?.revision !== checked.state.revision
@@ -708,9 +719,12 @@ export class SettingsDestinationFlow {
     receivedAt: string;
     sourceMessageId: string;
     channel?: 'telegram' | 'whatsapp';
-  }): Promise<{
-    status: 'advanced' | 'activated' | 'cancelled' | 'stale_context' | 'unavailable';
-  }> {
+  }): Promise<
+    | {
+        status: 'advanced' | 'activated' | 'cancelled' | 'stale_context' | 'unavailable';
+      }
+    | SettingsPaymentReadFailure
+  > {
     const checked = await this.typedState(input);
     if (!checked || !checked.presentation.actions.includes(input.action))
       return { status: 'stale_context' };
@@ -738,6 +752,7 @@ export class SettingsDestinationFlow {
         input.channel,
       );
       if (result === 'activated') return { status: 'activated' };
+      if (result?.status === 'payment_read_failed') return result;
     } else if (input.action === 'b') {
       if (screen === 'file-search')
         await this.move(state, 'SETTINGS_FILE', this.fileListPayload(payload), input.channel);
@@ -1127,7 +1142,7 @@ export class SettingsDestinationFlow {
     reply: string,
     externalId: string,
     channel?: 'telegram' | 'whatsapp',
-  ): Promise<void> {
+  ): Promise<SettingsDraftEditRejection | undefined> {
     if (
       !payload.categories ||
       !payload.sheetName ||
@@ -1165,15 +1180,16 @@ export class SettingsDestinationFlow {
           if (!item) throw new DomainValidationError('Medio de pago no encontrado');
           methods.rename(item.id, rename[2]!);
         } else {
+          if (isMigratedSettingsCandidate(state, channel))
+            return {
+              status: 'edit_rejected',
+              reason: 'unsupported_request',
+              text: 'Para editar los medios de pago, escribí agregar Efectivo, renombrar Visa a Tarjeta o quitar Efectivo. La propuesta sigue pendiente.',
+            };
           await this.send(
             state,
             externalId,
-            this.paymentPrompt(
-              state,
-              payload.paymentMethods ?? [],
-              payload.paymentColumnMapped === true,
-              channel,
-            ),
+            this.paymentPrompt(payload.paymentMethods ?? [], payload.paymentColumnMapped === true),
             channel,
           );
           return;
@@ -1189,18 +1205,25 @@ export class SettingsDestinationFlow {
           },
           channel,
         );
-        await this.send(
-          state,
-          externalId,
-          this.paymentPrompt(state, paymentMethods, payload.paymentColumnMapped === true, channel),
-          channel,
-        );
+        if (!isMigratedSettingsCandidate(state, channel))
+          await this.send(
+            state,
+            externalId,
+            this.paymentPrompt(paymentMethods, payload.paymentColumnMapped === true),
+            channel,
+          );
       } catch (error) {
         if (!(error instanceof DomainValidationError)) throw error;
+        if (isMigratedSettingsCandidate(state, channel))
+          return {
+            status: 'edit_rejected',
+            reason: 'unsupported_request',
+            text: `${error.message}. La propuesta sigue pendiente. Revisá los nombres y usá agregar Nombre, renombrar Nombre a Otro o quitar Nombre.`,
+          };
         await this.send(
           state,
           externalId,
-          `${error.message}\n${this.paymentPrompt(state, payload.paymentMethods ?? [], payload.paymentColumnMapped === true, channel)}`,
+          `${error.message}\n${this.paymentPrompt(payload.paymentMethods ?? [], payload.paymentColumnMapped === true)}`,
           channel,
         );
       }
@@ -1241,7 +1264,7 @@ export class SettingsDestinationFlow {
     externalId: string,
     authorization?: { reference: string; receivedAt: string; sourceMessageId: string },
     channel?: 'telegram' | 'whatsapp',
-  ): Promise<'activated' | undefined> {
+  ): Promise<'activated' | SettingsPaymentReadFailure | undefined> {
     if (
       !payload.categories ||
       !payload.sheetName ||
@@ -1252,17 +1275,21 @@ export class SettingsDestinationFlow {
     )
       return;
     if (payload.stage !== 'payment_methods') {
+      const migrated = isMigratedSettingsCandidate(state, channel);
       if (!this.deps.detectPaymentMethods) {
+        if (migrated) return paymentReadFailure();
         await this.send(state, externalId, settingsCopies.paymentDetectionUnavailable(), channel);
         return;
       }
+      let proposal: PaymentMethodProposal;
       try {
         await this.guard(state, channel, externalId);
-        const guardedToken = isMigratedSettingsCandidate(state, channel)
-          ? await this.token(state.userId)
-          : undefined;
+        const guardedToken =
+          migrated && payload.mappings.some((item) => item.field === 'medio_pago')
+            ? await this.token(state.userId)
+            : undefined;
         await this.guard(state, channel, externalId);
-        const proposal = await this.deps.detectPaymentMethods.execute({
+        proposal = await this.deps.detectPaymentMethods.execute({
           userId: state.userId,
           ...(guardedToken ? { accessToken: guardedToken } : {}),
           provider: 'google',
@@ -1277,27 +1304,30 @@ export class SettingsDestinationFlow {
             : {}),
         });
         await this.guard(state, channel, externalId);
-        await this.move(
-          state,
-          'SETTINGS_CATEGORIES',
-          {
-            ...payload,
-            stage: 'payment_methods',
-            paymentMethods: proposal.names,
-            paymentColumnMapped: proposal.columnMapped,
-          },
-          channel,
-        );
+      } catch {
+        await this.guard(state, channel, externalId);
+        if (migrated) return paymentReadFailure();
+        await this.send(state, externalId, paymentSetupCopies.readFailure(), channel);
+        return;
+      }
+      await this.move(
+        state,
+        'SETTINGS_CATEGORIES',
+        {
+          ...payload,
+          stage: 'payment_methods',
+          paymentMethods: proposal.names,
+          paymentColumnMapped: proposal.columnMapped,
+        },
+        channel,
+      );
+      if (!migrated)
         await this.send(
           state,
           externalId,
-          this.paymentPrompt(state, proposal.names, proposal.columnMapped, channel),
+          this.paymentPrompt(proposal.names, proposal.columnMapped),
           channel,
         );
-      } catch {
-        await this.guard(state, channel, externalId);
-        await this.send(state, externalId, paymentSetupCopies.readFailure(), channel);
-      }
       return;
     }
     if (payload.accountChangeRequestId) {

@@ -18,6 +18,31 @@ function abbreviateHeader(header: string, limit: number): string {
   return `${header.slice(0, end)}…`;
 }
 
+function describePaymentReview(body: string, instructions: string): SettingsScreenDescription {
+  const messages: string[] = [];
+  let start = 0;
+  while (body.length - start > SETTINGS_ACTION_TEXT_LIMIT) {
+    let end = body.lastIndexOf('\n', start + SETTINGS_ACTION_TEXT_LIMIT - 1) + 1;
+    if (end <= start || !body.slice(start, end).trim()) end = start + SETTINGS_ACTION_TEXT_LIMIT;
+    // A long category/subcategory line may need splitting inside the line.
+    const last = body.charCodeAt(end - 1);
+    if (last >= 0xd800 && last <= 0xdbff) end--;
+    messages.push(body.slice(start, end));
+    start = end;
+  }
+  const tail = body.slice(start);
+  if (tail.length + 2 + instructions.length <= SETTINGS_ACTION_TEXT_LIMIT)
+    messages.push(`${tail}\n\n${instructions}`);
+  else messages.push(tail, instructions);
+  const text = messages.pop()!;
+  return {
+    text,
+    ...(messages.length ? { precedingTexts: messages } : {}),
+    options: [],
+    actions: ['a', 'b', 'x'],
+  };
+}
+
 const name = z.string().trim().min(1).max(200);
 const fileName = z.string().trim().min(1);
 const candidateDisplay = z.object({
@@ -40,6 +65,7 @@ const candidateDisplay = z.object({
     .optional(),
   categories: z.array(z.object({ name, subcategories: z.array(name) })).optional(),
   paymentMethods: z.array(name).optional(),
+  paymentColumnMapped: z.boolean().optional(),
 });
 
 export function describeSettingsCandidate(
@@ -148,11 +174,16 @@ export function describeSettingsCandidate(
       options: [],
       actions: ['c', 'b', 'x'],
     };
-  if (screen === 'payment')
-    return {
-      text: `${base}\nHoja propuesta: ${payload.sheetName ?? ''}\n\nColumnas:\n${mappings}\n\nCategorías:\n${categories}\n\nMedios de pago:\n${payload.paymentMethods?.join('\n') || '(sin medios de pago)'}\n\nPara modificar los medios de pago, escribí uno de estos comandos:\n\n• Agregar: agregar Efectivo\n• Cambiar un nombre: renombrar Visa a Tarjeta\n• Quitar: quitar Efectivo\n\nCuando termines, pulsá ${file ? 'Activar esta planilla' : 'Activar esta hoja'} para aplicar toda la configuración revisada y usarla en los próximos gastos.\n\nLos gastos anteriores conservan su archivo y hoja originales.`,
-      options: [],
-      actions: ['a', 'b', 'x'],
-    };
+  if (screen === 'payment') {
+    // Older drafts may lack detection metadata; mappings own where future values are written.
+    const paymentColumn = payload.mappings?.find((mapping) => mapping.field === 'medio_pago');
+    const readiness = paymentColumn
+      ? `Medio de pago asociado a la columna ${paymentColumn.columnIndex + 1} (${paymentColumn.columnHeader}).${payload.paymentMethods?.length ? '' : '\nNo se encontraron medios de pago en esa columna. Podés agregarlos manualmente.'}`
+      : 'Sin columna asociada a medio de pago. Los medios que agregues se guardarán solo en Gastto.\n\nPara asociarla, pulsá Volver para revisar categorías y Volver otra vez para revisar columnas. Después tendrás que revisar nuevamente categorías y medios de pago.';
+    return describePaymentReview(
+      `${base}\nHoja propuesta: ${payload.sheetName ?? ''}\n\nColumnas:\n${mappings}\n\nCategorías:\n${categories}\n\n${readiness}\n\nMedios de pago:\n${payload.paymentMethods?.join('\n') || '(sin medios de pago)'}`,
+      `Para modificar los medios de pago, escribí uno de estos comandos:\n\n• Agregar: agregar Efectivo\n• Cambiar un nombre: renombrar Visa a Tarjeta\n• Quitar: quitar Efectivo\n\nCuando termines, pulsá ${file ? 'Activar esta planilla' : 'Activar esta hoja'} para aplicar toda la configuración revisada y usarla en los próximos gastos.\n\nLos gastos anteriores conservan su archivo y hoja originales.`,
+    );
+  }
   return null;
 }

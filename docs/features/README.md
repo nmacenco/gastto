@@ -19,7 +19,7 @@ Use [`TEMPLATE.md`](./TEMPLATE.md) to create new feature documentation.
 - [`telegram-access-approval.md`](./telegram-access-approval.md): First-contact welcome, explicit invalid-email and persistence-failure feedback, Telegram email requests and request-ID lookup, database and Gmail diagnostic logs, manual CLI approval and resend with deletion-fenced notices, guarded cancellation and continuation during OAuth admission, and safe account replacement.
 
 - [`chat-spreadsheet-settings.md`](./chat-spreadsheet-settings.md): Chat settings menu, setup-completion guidance for option 5, safe file and sheet changes, category and payment drafts with listed editing examples, and guarded cancellation and expiry.
-- [`payment-methods.md`](./payment-methods.md): Configuration-scoped payment catalogs, settings drafts, detection during setup, exact onboarding confirmation, mapping-loss recovery and category acceptance checks before atomic activation, expense review resolution, and legacy compatibility.
+- [`payment-methods.md`](./payment-methods.md): Configuration-scoped payment catalogs, settings drafts, destination column readiness and complete delivery-bounded review recovery, detection during setup, exact onboarding confirmation, mapping-loss recovery and category acceptance checks before atomic activation, expense review resolution, and legacy compatibility.
 
 - [`semantic-router-evaluation.md`](./semantic-router-evaluation.md): Standalone proposal evaluator plus checksum-pinned, fail-closed release reports, aggregate-safe rollout evidence, guarded enabled dispatch, explicit provenance for candidate-observed development regressions, and migration-free rollback boundaries.
 
@@ -76,6 +76,6 @@ Multi-turn correction recovery extends [expense correction](./expense-correction
 
 Independent Telegram catalog controls are documented in [routing](./incoming-message-routing.md), [natural selection](./natural-option-selection.md) and [evaluation](./semantic-router-evaluation.md).
 
-- [Contextual settings entry](./contextual-settings-entry.md): Telegram idle entry, protected expenses, grounded file/search/link/sheet choices, validated contextual column assignments and delivery-bounded reviews, additive category/subcategory review, legacy draft recovery, delivered destination consent and trusted-channel WhatsApp compatibility.
+- [Contextual settings entry](./contextual-settings-entry.md): Telegram idle entry, protected expenses, grounded file/search/link/sheet choices, validated contextual column assignments and delivery-bounded reviews, payment-column readiness and presentation recovery, additive category/subcategory review, legacy draft recovery, delivered destination consent and trusted-channel WhatsApp compatibility.
 
 Contextual column remapping development evidence and its runtime tuple are documented in [semantic router evaluation](./semantic-router-evaluation.md).

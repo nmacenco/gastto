@@ -31,6 +31,8 @@ export interface SettingsMenuOption {
   readonly label: string;
 }
 export interface SettingsScreenDescription {
+  /** Full review fragments delivered before the final text and its controls. */
+  readonly precedingTexts?: readonly string[];
   readonly text: string;
   readonly options: SettingsMenuOption[];
   readonly actions: SettingsPresentation['actions'];
@@ -233,19 +235,22 @@ export class RequestSettingsControls {
         buttons.push([
           { text: labels[action], callbackData: `st1:${action}:${presentation.reference}` },
         ]);
-    await this.deps.transition.assertExecutionIsCurrent(input.userId);
-    let delivery;
-    try {
-      delivery = await this.deps.presenter.present({
-        externalId: input.externalId,
-        text: description.text,
-        buttons,
-      });
-    } catch {
-      return { status: 'delivery_failed' };
+    const texts = [...(description.precedingTexts ?? []), description.text];
+    for (const [index, text] of texts.entries()) {
+      await this.deps.transition.assertExecutionIsCurrent(input.userId);
+      let delivery;
+      try {
+        delivery = await this.deps.presenter.present({
+          externalId: input.externalId,
+          text,
+          buttons: index === texts.length - 1 ? buttons : [],
+        });
+      } catch {
+        return { status: 'delivery_failed' };
+      }
+      await this.deps.transition.assertExecutionIsCurrent(input.userId);
+      if (delivery.status !== 'success') return { status: 'delivery_failed' };
     }
-    await this.deps.transition.assertExecutionIsCurrent(input.userId);
-    if (delivery.status !== 'success') return { status: 'delivery_failed' };
     const latestConfig = await this.deps.configurations.findByUserId(input.userId);
     await this.deps.transition.assertExecutionIsCurrent(input.userId);
     if (settingsSourceHash(latestConfig) !== settingsSourceHash(config))

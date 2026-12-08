@@ -880,6 +880,8 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         decision = { action: 'edit_settings_mapping', field: 'medio_pago', columnReference: '1' };
       else if (input.substep === 'settings-mapping' && input.rawMessage === 'medio_pago=2')
         decision = { action: 'edit_settings_mapping', field: 'medio_pago', columnReference: '2' };
+      else if (input.substep === 'settings-payment' && input.rawMessage === 'agregar Efectivo')
+        decision = { action: 'edit_settings_draft', kind: 'payment_methods' };
       else if (
         input.substep === 'settings-mapping' &&
         ['fecha en "Pago"', 'Medio de pago en la columna "Pago"'].includes(input.rawMessage)
@@ -988,7 +990,28 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       await settingsClick(h, 'c', 99908, undefined, old);
       expect(await h.stateRepo.findByUserId(h.userId)).toEqual(edited);
       await settingsClick(h, 'c', 99909);
+      const categories = await h.stateRepo.findByUserId(h.userId);
+      wired.readPayments.mockRejectedValueOnce(new Error('private payment provider details'));
+      const beforeReadFailure = h.messages.length;
+      await settingsClick(h, 'c', 99914);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(categories);
+      const failureReplies = h.messages
+        .slice(beforeReadFailure)
+        .filter((text) => !text.includes('procesando'));
+      expect(failureReplies).toHaveLength(1);
+      expect(failureReplies[0]).toContain('Continuar revisión');
+      expect(failureReplies[0]).not.toContain('private payment provider details');
+      expect(failureReplies[0]).not.toContain('Escribí confirmar');
+      if (origin === 'sheet') wired.readPayments.mockResolvedValue([]);
+      const beforePaymentReview = h.messages.length;
       await settingsClick(h, 'c', 99910);
+      const paymentReplies = h.messages
+        .slice(beforePaymentReview)
+        .filter((text) => !text.includes('procesando'));
+      expect(paymentReplies).toHaveLength(1);
+      expect(paymentReplies[0]).toContain('columna 1 (Pago)');
+      if (origin === 'sheet')
+        expect(paymentReplies[0]).toContain('No se encontraron medios de pago');
       expect(wired.readPayments).toHaveBeenCalledWith(
         origin === 'file' ? 'new-file' : original!.fileId,
         0,
@@ -998,11 +1021,46 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       expect((await h.deps.spreadsheetConfigRepository.findByUserId(h.userId))?.id).toBe(
         original!.id,
       );
+      const beforeCatalogEdit = (await h.stateRepo.findByUserId(h.userId))!;
+      const beforeEditReplies = h.messages.length;
+      await deliverWebhookAndProcess(h, 'agregar Efectivo', 99915, true);
+      const catalogEdited = (await h.stateRepo.findByUserId(h.userId))!;
+      expect(catalogEdited.statePayload?.mappings).toEqual(
+        beforeCatalogEdit.statePayload?.mappings,
+      );
+      expect(catalogEdited.statePayload?.paymentMethods).toEqual(
+        origin === 'file' ? ['Visa', 'Efectivo'] : ['Efectivo'],
+      );
+      expect(
+        h.messages.slice(beforeEditReplies).filter((text) => !text.includes('procesando')),
+      ).toHaveLength(1);
+      expect(wired.readPayments).toHaveBeenCalledTimes(2);
+      await settingsClick(
+        h,
+        'a',
+        99916,
+        undefined,
+        currentSettingsPresentation(beforeCatalogEdit)!.reference,
+      );
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(catalogEdited);
+      expect((await h.deps.spreadsheetConfigRepository.findByUserId(h.userId))?.id).toBe(
+        original!.id,
+      );
       await settingsClick(h, 'a', 99911);
       const active = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
       expect(
         await new DrizzleColumnMappingRepository(db).findBySpreadsheetId(active!.id),
       ).toContainEqual(expect.objectContaining({ GasttoField: 'medio_pago', columnIndex: 0 }));
+      const methods = await db
+        .select()
+        .from(schema.userPaymentMethods)
+        .where(eq(schema.userPaymentMethods.spreadsheetId, active!.id));
+      expect(
+        methods
+          .filter((method) => method.isActive)
+          .map((method) => method.displayName)
+          .sort(),
+      ).toEqual(origin === 'file' ? ['Efectivo', 'Visa'] : ['Efectivo']);
       const records = await db
         .select()
         .from(schema.expenseRecords)
@@ -1132,6 +1190,80 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       expect(h.appendRow).not.toHaveBeenCalled();
       expect(h.deleteRow).not.toHaveBeenCalled();
       expect(settings.token).toHaveBeenCalled();
+    },
+  );
+
+  it.each(['file', 'sheet'] as const)(
+    'recovers a local-only payment review without replaying catalog edits (%s)',
+    async (origin) => {
+      const h = await buildHarness();
+      const wired = wireSettings(h, true);
+      const original = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+      await deliverWebhookAndProcess(
+        h,
+        origin === 'file' ? 'Quiero cambiar de archivo' : 'Quiero cambiar de hoja',
+        99701,
+      );
+      await deliverWebhookAndProcess(h, origin === 'file' ? '3' : '4', 99702, true);
+      if (origin === 'file') await deliverWebhookAndProcess(h, 'Viaje', 99703, true);
+      await settingsClick(h, 'o', 99704, 2);
+      if (origin === 'sheet') await settingsClick(h, 'o', 99705, 2);
+      await settingsClick(h, 'c', 99706);
+      const beforeReview = h.messages.length;
+      await settingsClick(h, 'c', 99707);
+      const reviews = h.messages.slice(beforeReview).filter((text) => !text.includes('procesando'));
+      expect(reviews).toHaveLength(1);
+      expect(reviews[0]).toContain('solo en Gastto');
+      expect(reviews[0]).toContain('Volver otra vez');
+      expect(wired.readPayments).not.toHaveBeenCalled();
+      const previousFinal = (await h.stateRepo.findByUserId(h.userId))!;
+      wired.presenter.present.mockResolvedValueOnce({
+        status: 'failure',
+        errorCode: 'test_delivery_failure',
+      });
+      await deliverWebhookAndProcess(h, 'agregar Efectivo', 99708, true);
+      const updated = (await h.stateRepo.findByUserId(h.userId))!;
+      expect(updated.statePayload?.paymentMethods).toEqual(['Efectivo']);
+      expect(updated.statePayload?.mappings).toEqual(previousFinal.statePayload?.mappings);
+      expect(currentSettingsPresentation(updated)).toBeNull();
+      expect((await h.deps.spreadsheetConfigRepository.findByUserId(h.userId))?.id).toBe(
+        original!.id,
+      );
+      await settingsClick(
+        h,
+        'a',
+        99709,
+        undefined,
+        currentSettingsPresentation(previousFinal)!.reference,
+      );
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(updated);
+      await deliverWebhookAndProcess(h, '/ajustes', 99710, true);
+      const recovered = (await h.stateRepo.findByUserId(h.userId))!;
+      expect(recovered.expiresAt).toEqual(updated.expiresAt);
+      expect(recovered.statePayload?.paymentMethods).toEqual(['Efectivo']);
+      expect(recovered.statePayload?.mappings).toEqual(updated.statePayload?.mappings);
+      const currentFinal = currentSettingsPresentation(recovered)!.reference;
+      expect(currentSettingsPresentation(recovered)?.actions).toContain('a');
+      await settingsClick(h, 'a', 99711);
+      const active = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+      expect(active!.id).not.toBe(original!.id);
+      const methods = await db
+        .select()
+        .from(schema.userPaymentMethods)
+        .where(eq(schema.userPaymentMethods.spreadsheetId, active!.id));
+      expect(
+        methods.filter((method) => method.isActive).map((method) => method.displayName),
+      ).toEqual(['Efectivo']);
+      expect(
+        await new DrizzleColumnMappingRepository(db).findBySpreadsheetId(active!.id),
+      ).not.toContainEqual(expect.objectContaining({ GasttoField: 'medio_pago' }));
+      await settingsClick(h, 'a', 99712, undefined, currentFinal);
+      expect((await h.deps.spreadsheetConfigRepository.findByUserId(h.userId))?.id).toBe(
+        active!.id,
+      );
+      expect(wired.readPayments).not.toHaveBeenCalled();
+      expect(h.appendRow).not.toHaveBeenCalled();
+      expect(h.deleteRow).not.toHaveBeenCalled();
     },
   );
 

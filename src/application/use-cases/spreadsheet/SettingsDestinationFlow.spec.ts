@@ -1,5 +1,6 @@
 import type { SettingsConfigurationActivation } from '../../ports/SettingsConfigurationActivation';
 import { settingsFixture } from './settings-test-fixture';
+import { DetectPaymentMethods } from './DetectPaymentMethods';
 import { ProjectSemanticRouterInput } from '../../services/semantic-router/ProjectSemanticRouterInput';
 import { ValidateConversationSnapshot } from '../../services/semantic-router/ValidateConversationSnapshot';
 import { currentSettingsPresentation } from '../../services/settings-interactions';
@@ -1002,7 +1003,7 @@ describe('migrated sheet settings with real guarded state', () => {
   });
 });
 
-function fileFixture() {
+function fileFixture(detector?: DetectPaymentMethods) {
   const ports = setup();
   const f = settingsFixture({
     currentState: 'SETTINGS_MENU',
@@ -1014,6 +1015,7 @@ function fileFixture() {
   );
   const flow = new SettingsDestinationFlow({
     ...ports.deps,
+    ...(detector ? { detectPaymentMethods: detector } : {}),
     transitionState: f.transition,
     configRepository: { ...ports.deps.configRepository, findByUserId: f.findConfig },
     snapshotValidator: new ValidateConversationSnapshot(f.repo, (id) =>
@@ -1846,6 +1848,301 @@ describe('trusted file entry handoff', () => {
       ).rejects.toThrow();
       expect(t.listRecentSpreadsheets).not.toHaveBeenCalled();
       expect(t.f.state().currentState).toBe('SETTINGS_MENU');
+    },
+  );
+});
+
+async function paymentReviewFixture(
+  origin: 'file' | 'sheet',
+  mapped: boolean,
+  values: string[] = [],
+) {
+  const getUniqueValues = vi.fn(() => Promise.resolve(values));
+  const ports = setup();
+  const detector = new DetectPaymentMethods({
+    tokenService: ports.deps.tokenService,
+    spreadsheetPortFactory: {
+      create: () => ({ getUniqueValues }),
+    } as unknown as SettingsDestinationFlowDeps['spreadsheetPortFactory'],
+  });
+  const t = fileFixture(detector);
+  t.f.setState({
+    ...t.f.state(),
+    currentState: 'SETTINGS_CATEGORIES',
+    statePayload: {
+      flowId: 'flow',
+      sourceConfigId: 'config',
+      origin,
+      fileId: origin === 'file' ? 'candidate-file' : 'file',
+      fileName: 'Gastos',
+      sheetName: 'Nueva',
+      proposalId: 'proposal',
+      headerRowIndex: 1,
+      accessVerifiedAt: new Date().toISOString(),
+      preview: [{ index: 1, values: ['Pago', 'Amount', 'Category'] }],
+      mappings: [
+        { field: 'monto', columnIndex: 1, columnHeader: 'Amount' },
+        { field: 'categoria', columnIndex: 2, columnHeader: 'Category' },
+        ...(mapped ? [{ field: 'medio_pago', columnIndex: 0, columnHeader: 'Pago' }] : []),
+      ],
+      categories: [{ name: 'Food', subcategories: [] }],
+    },
+  });
+  await t.presented();
+  return { ...t, getUniqueValues };
+}
+
+describe('destination payment readiness and delivery', () => {
+  it.each([
+    { origin: 'file' as const, mapped: false, values: [] },
+    { origin: 'sheet' as const, mapped: false, values: [] },
+    { origin: 'file' as const, mapped: true, values: [] },
+    { origin: 'sheet' as const, mapped: true, values: [] },
+    { origin: 'file' as const, mapped: true, values: ['Visa'] },
+    { origin: 'sheet' as const, mapped: true, values: ['Visa'] },
+  ])(
+    'presents one payment review with actual column readiness ($origin, $mapped, $values)',
+    async ({ origin, mapped, values }) => {
+      const t = await paymentReviewFixture(origin, mapped, values);
+      const before = structuredClone(t.f.state().statePayload);
+      t.sendMessage.mockClear();
+      expect(await t.action('c')).toEqual({ status: 'advanced' });
+      expect(t.sendMessage).not.toHaveBeenCalled();
+      expect(t.f.state().statePayload).toMatchObject({
+        stage: 'payment_methods',
+        paymentColumnMapped: mapped,
+        paymentMethods: values,
+        mappings: before?.mappings,
+      });
+      if (mapped)
+        expect(t.getUniqueValues).toHaveBeenCalledWith(
+          origin === 'file' ? 'candidate-file' : 'file',
+          0,
+          'Nueva',
+          2,
+        );
+      else expect(t.getUniqueValues).not.toHaveBeenCalled();
+      await t.presented();
+      const text = t.f.presenter.present.mock.calls.at(-1)![0].text;
+      if (!mapped) {
+        expect(text).toContain('solo en Gastto');
+        expect(text).toContain('Volver otra vez');
+        expect(text).toContain('revisar nuevamente');
+      } else {
+        expect(text).toContain('columna 1 (Pago)');
+        expect(text).not.toContain('solo en Gastto');
+        expect(text).toContain(values.length ? 'Visa' : 'No se encontraron medios de pago');
+      }
+      expect(text).toContain(origin === 'file' ? 'Activar esta planilla' : 'Activar esta hoja');
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['file', 'sheet'] as const)(
+    'returns one typed read failure with unchanged candidate and live controls (%s)',
+    async (origin) => {
+      const t = await paymentReviewFixture(origin, true);
+      const before = structuredClone(t.f.state());
+      t.getUniqueValues.mockRejectedValueOnce(new Error('private provider details'));
+      t.sendMessage.mockClear();
+      const result = await t.action('c');
+      expect(result.status).toBe('payment_read_failed');
+      if (result.status !== 'payment_read_failed') throw new Error('Expected payment read failure');
+      expect(result.text).toContain('Continuar revisión');
+      expect(JSON.stringify(result)).not.toContain('private provider details');
+      expect(JSON.stringify(result)).not.toContain('Escribí confirmar');
+      expect(t.f.state()).toEqual(before);
+      expect(t.sendMessage).not.toHaveBeenCalled();
+      expect(t.activate).not.toHaveBeenCalled();
+      expect(await t.action('c')).toEqual({ status: 'advanced' });
+    },
+  );
+});
+
+describe('destination payment recovery and catalog edits', () => {
+  const editPayment = (t: Awaited<ReturnType<typeof paymentReviewFixture>>, rawMessage: string) =>
+    t.f.run(() =>
+      new DispatchSettingsInteraction(t.f.controls, t.flow).execute({
+        ...t.f.input(),
+        rawMessage,
+        receivedAt: new Date().toISOString(),
+        decision: { action: 'edit_settings_draft', kind: 'payment_methods' },
+      }),
+    );
+
+  it.each(['file', 'sheet'] as const)(
+    'edits only the catalog, with one delivered review and unchanged mappings (%s)',
+    async (origin) => {
+      const t = await paymentReviewFixture(origin, true, ['Visa']);
+      await t.action('c');
+      await t.presented();
+      const mappings = structuredClone(t.f.state().statePayload?.mappings);
+      t.sendMessage.mockClear();
+      for (const [command, expected] of [
+        ['agregar Efectivo', ['Visa', 'Efectivo']],
+        ['renombrar Visa a Tarjeta', ['Tarjeta', 'Efectivo']],
+        ['quitar Efectivo', ['Tarjeta']],
+      ] as const) {
+        const old = currentSettingsPresentation(t.f.state())!.reference;
+        expect(await editPayment(t, command)).toEqual({ status: 'advanced' });
+        expect(t.f.state().statePayload?.paymentMethods).toEqual(expected);
+        expect(t.f.state().statePayload?.mappings).toEqual(mappings);
+        expect(currentSettingsPresentation(t.f.state())).toBeNull();
+        expect(
+          await t.f.run(() =>
+            t.flow.handleAction({
+              ...t.f.input(),
+              action: 'a',
+              reference: old,
+              receivedAt: new Date().toISOString(),
+              sourceMessageId: 'old',
+            }),
+          ),
+        ).toEqual({ status: 'stale_context' });
+        const calls = t.f.presenter.present.mock.calls.length;
+        await t.presented();
+        expect(t.f.presenter.present.mock.calls.length).toBe(calls + 1);
+      }
+      const before = structuredClone(t.f.state());
+      for (const command of ['quitar Inexistente', 'sin comando']) {
+        expect(await editPayment(t, command)).toMatchObject({ status: 'edit_rejected' });
+        expect(t.f.state()).toEqual(before);
+      }
+      expect(t.sendMessage).not.toHaveBeenCalled();
+      expect(t.getUniqueValues).toHaveBeenCalledOnce();
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { mapped: true, metadata: undefined },
+    { mapped: true, metadata: false },
+    { mapped: false, metadata: undefined },
+    { mapped: false, metadata: true },
+  ])(
+    'derives readiness from mappings for old or contradictory metadata ($mapped, $metadata)',
+    async ({ mapped, metadata }) => {
+      const t = await paymentReviewFixture('sheet', mapped);
+      await t.action('c');
+      const payload = { ...t.f.state().statePayload };
+      if (metadata === undefined) delete payload.paymentColumnMapped;
+      else payload.paymentColumnMapped = metadata;
+      t.f.setState({ ...t.f.state(), statePayload: payload });
+      const deadline = t.f.state().expiresAt;
+      await t.presented();
+      const text = t.f.presenter.present.mock.calls.at(-1)![0].text;
+      expect(text.includes('columna 1 (Pago)')).toBe(mapped);
+      expect(text.includes('solo en Gastto')).toBe(!mapped);
+      expect(t.f.state().expiresAt).toEqual(deadline);
+      expect(t.f.state().statePayload?.mappings).toEqual(payload.mappings);
+    },
+  );
+
+  it.each(['file', 'sheet'] as const)(
+    'requires downstream reviews after returning to add a payment column (%s)',
+    async (origin) => {
+      const t = await paymentReviewFixture(origin, false);
+      await t.action('c');
+      await t.presented();
+      const final = currentSettingsPresentation(t.f.state())!.reference;
+      await t.action('b');
+      await t.presented();
+      expect(currentSettingsPresentation(t.f.state())?.screen).toBe('categories');
+      await t.action('b');
+      await t.presented();
+      expect(currentSettingsPresentation(t.f.state())?.screen).toBe('mapping');
+      expect(t.f.state().statePayload).not.toHaveProperty('paymentMethods');
+      const result = await t.f.run(() =>
+        new DispatchSettingsInteraction(t.f.controls, t.flow).execute({
+          ...t.f.input(),
+          rawMessage: 'medio de pago columna 1',
+          receivedAt: new Date().toISOString(),
+          decision: { action: 'edit_settings_mapping', field: 'medio_pago', columnReference: '1' },
+        }),
+      );
+      expect(result).toEqual({ status: 'advanced' });
+      for (const key of ['categories', 'stage', 'paymentMethods', 'paymentColumnMapped'])
+        expect(t.f.state().statePayload).not.toHaveProperty(key);
+      await t.presented();
+      expect(
+        await t.f.run(() =>
+          t.flow.handleAction({
+            ...t.f.input(),
+            action: 'a',
+            reference: final,
+            receivedAt: new Date().toISOString(),
+            sourceMessageId: 'old-final',
+          }),
+        ),
+      ).toEqual({ status: 'stale_context' });
+      await t.action('c');
+      await t.presented();
+      expect(currentSettingsPresentation(t.f.state())?.screen).toBe('categories');
+      expect(t.getUniqueValues).not.toHaveBeenCalled();
+      await t.action('c');
+      await t.presented();
+      expect(currentSettingsPresentation(t.f.state())?.screen).toBe('payment');
+      expect(t.getUniqueValues).toHaveBeenCalledWith(
+        origin === 'file' ? 'candidate-file' : 'file',
+        0,
+        'Nueva',
+        2,
+      );
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['detection', 'catalog'] as const)(
+    'recovers after failed send/mark following %s without replay or renewed expiry',
+    async (operation) => {
+      for (const failure of ['send', 'mark'] as const) {
+        const t = await paymentReviewFixture('file', true, ['Visa']);
+        await t.action('c');
+        if (operation === 'catalog') {
+          await t.presented();
+          await editPayment(t, 'agregar Efectivo');
+        }
+        const before = structuredClone(t.f.state());
+        if (failure === 'send')
+          t.f.presenter.present.mockResolvedValueOnce({
+            status: 'failure',
+            errorCode: 'test_failure',
+          });
+        else t.f.failMark();
+        if (failure === 'send') expect(await t.presented()).toEqual({ status: 'delivery_failed' });
+        else await expect(t.presented()).rejects.toThrow();
+        expect(currentSettingsPresentation(t.f.state())).toBeNull();
+        expect(t.f.state().statePayload?.mappings).toEqual(before.statePayload?.mappings);
+        expect(t.f.state().statePayload?.paymentMethods).toEqual(
+          before.statePayload?.paymentMethods,
+        );
+        t.f.failMark(false);
+        expect(await t.presented()).toEqual({ status: 'presented' });
+        expect(currentSettingsPresentation(t.f.state())?.actions).toEqual(['a', 'b', 'x']);
+        expect(t.f.state().expiresAt).toEqual(before.expiresAt);
+        expect(t.f.state().statePayload?.paymentMethods).toEqual(
+          operation === 'catalog' ? ['Visa', 'Efectivo'] : ['Visa'],
+        );
+        expect(t.getUniqueValues).toHaveBeenCalledOnce();
+        expect(t.activate).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it.each(['lease', 'source'] as const)(
+    'rejects payment-read completion after losing %s ownership',
+    async (failure) => {
+      const t = await paymentReviewFixture('file', true);
+      const before = structuredClone(t.f.state());
+      t.getUniqueValues.mockImplementationOnce(() => {
+        if (failure === 'lease') t.f.loseLease();
+        else t.f.config.sheetName = 'Changed';
+        return Promise.resolve(['Visa']);
+      });
+      await expect(t.action('c')).rejects.toThrow();
+      expect(t.f.state()).toEqual(before);
+      expect(t.activate).not.toHaveBeenCalled();
+      expect(t.sendMessage).not.toHaveBeenCalled();
     },
   );
 });

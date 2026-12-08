@@ -6,6 +6,53 @@ import { settingsFixture } from './settings-test-fixture';
 import { projectSettingsMapping } from '../../services/settings-mapping-context';
 
 describe('settings entry and controls', () => {
+  it.each(['file', 'sheet'] as const)(
+    'delivers a complete 29-category payment review within the transport budget and recovers its controls (%s)',
+    async (origin) => {
+      const t = largePaymentReviewFixture(origin);
+      const { categories, mappings, expiresAt } = t;
+      const active = structuredClone(t.config);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        t.presenter.present.mockClear();
+        expect(await t.run(() => t.controls.execute(t.input()))).toEqual({ status: 'presented' });
+        const messages = t.presenter.present.mock.calls.map(([input]) => input);
+        expect(messages.length).toBeGreaterThan(1);
+        const fullText = messages.map((message) => message.text).join('');
+        for (const category of categories) expect(fullText).toContain(category.name);
+        expect(fullText).toContain('solo en Gastto');
+        expect(fullText).toContain('Efectivo');
+        for (const message of messages) expect(message.text.length).toBeLessThanOrEqual(4096);
+        for (const message of messages.slice(0, -1)) expect(message.buttons).toEqual([]);
+        const final = messages.at(-1)!;
+        expect(final.text).toContain(
+          origin === 'file' ? 'Activar esta planilla' : 'Activar esta hoja',
+        );
+        expect(final.text).toContain('Los gastos anteriores');
+        expect(final.buttons.map((row) => row[0]?.text)).toEqual([
+          origin === 'file' ? 'Activar esta planilla' : 'Activar esta hoja',
+          'Volver',
+          'Cancelar',
+        ]);
+        const current = currentSettingsPresentation(t.state())!;
+        expect(current.actions).toEqual(['a', 'b', 'x']);
+        expect(
+          await t.run(() =>
+            t.controls.validAction({
+              ...t.input(),
+              reference: current.reference,
+              receivedAt: new Date().toISOString(),
+            }),
+          ),
+        ).not.toBeNull();
+        expect(t.state().statePayload?.categories).toEqual(categories);
+        expect(t.state().statePayload?.mappings).toEqual(mappings);
+        expect(t.state().statePayload?.paymentMethods).toEqual(['Efectivo']);
+        expect(t.state().expiresAt).toEqual(expiresAt);
+        expect(t.config).toEqual(active);
+      }
+    },
+  );
+
   it.each([
     { origin: 'sheet' as const, count: 40, unicode: false },
     { origin: 'file' as const, count: 40, unicode: false },
@@ -252,4 +299,154 @@ describe('settings entry and controls', () => {
     ).toBe('stale_context');
     expect(t.state()).toEqual(before);
   });
+});
+
+function largePaymentReviewFixture(origin: 'file' | 'sheet' = 'sheet') {
+  const categories = Array.from({ length: 29 }, (_, i) => ({
+    name: `Categoría ${i + 1} `.padEnd(120, 'A'),
+    subcategories: [],
+  }));
+  const mappings = [
+    { field: 'monto', columnIndex: 1, columnHeader: 'Importe' },
+    { field: 'categoria', columnIndex: 2, columnHeader: 'Categoría' },
+  ];
+  const expiresAt = new Date(Date.now() + 60_000);
+  const t = settingsFixture({
+    currentState: 'SETTINGS_CATEGORIES',
+    expiresAt,
+    statePayload: {
+      flowId: 'flow',
+      sourceConfigId: 'config',
+      origin,
+      fileId: origin === 'file' ? 'candidate-file' : 'file',
+      fileName: 'Gastos',
+      sheetName: 'Nueva',
+      proposalId: 'proposal',
+      headerRowIndex: 1,
+      accessVerifiedAt: new Date().toISOString(),
+      preview: [{ index: 1, values: ['Pago', 'Importe', 'Categoría'] }],
+      stage: 'payment_methods',
+      categories,
+      mappings,
+      paymentMethods: ['Efectivo'],
+      paymentColumnMapped: false,
+    },
+  });
+  t.presenter.present.mockImplementation((input) =>
+    Promise.resolve(
+      input.text.length <= 4096
+        ? { status: 'success' }
+        : { status: 'failure', errorCode: 'message_too_long' },
+    ),
+  );
+  return { ...t, categories, mappings, expiresAt };
+}
+
+describe('long payment review delivery', () => {
+  it('preserves long Unicode hierarchies and payment catalogs with controls only after the complete review', async () => {
+    const t = largePaymentReviewFixture('file');
+    const categories = [
+      {
+        name: 'Viajes',
+        subcategories: Array.from({ length: 50 }, (_, i) => `${i}: ${'😀'.repeat(90)}`),
+      },
+    ];
+    const paymentMethods = Array.from({ length: 30 }, (_, i) => `Tarjeta ${i}: ${'💳'.repeat(90)}`);
+    const mappings = [...t.mappings, { field: 'medio_pago', columnIndex: 0, columnHeader: 'Pago' }];
+    t.setState({
+      ...t.state(),
+      statePayload: {
+        ...t.state().statePayload,
+        categories,
+        paymentMethods,
+        mappings,
+        paymentColumnMapped: true,
+      },
+    });
+    t.presenter.present.mockImplementation((input) => {
+      expect(currentSettingsPresentation(t.state())).toBeNull();
+      return Promise.resolve(
+        input.text.length <= 4096
+          ? { status: 'success' }
+          : { status: 'failure', errorCode: 'message_too_long' },
+      );
+    });
+    expect(await t.run(() => t.controls.execute(t.input()))).toEqual({ status: 'presented' });
+    const messages = t.presenter.present.mock.calls.map(([input]) => input);
+    const fullText = messages.map((message) => message.text).join('');
+    expect(messages.length).toBeGreaterThan(3);
+    for (const name of [...categories[0]!.subcategories, ...paymentMethods])
+      expect(fullText).toContain(name);
+    expect(fullText).toContain('columna 1 (Pago)');
+    for (const message of messages) {
+      expect(message.text.length).toBeLessThanOrEqual(4096);
+      expect(message.text.trim().length).toBeGreaterThan(0);
+      expect(message.text).not.toMatch(
+        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u,
+      );
+    }
+    for (const message of messages.slice(0, -1)) expect(message.buttons).toEqual([]);
+    expect(messages.at(-1)!.buttons).toHaveLength(3);
+    expect(currentSettingsPresentation(t.state())?.actions).toEqual(['a', 'b', 'x']);
+    expect(t.state().statePayload).toMatchObject({ categories, paymentMethods, mappings });
+    expect(t.state().expiresAt).toEqual(t.expiresAt);
+  });
+
+  it.each(['first_return', 'last_throw', 'mark'] as const)(
+    'recovers the full payment review after %s without granting partial authority or renewing expiry',
+    async (failure) => {
+      const t = largePaymentReviewFixture('file');
+      if (failure === 'first_return')
+        t.presenter.present.mockResolvedValueOnce({ status: 'failure', errorCode: 'test_failure' });
+      if (failure === 'last_throw') {
+        t.presenter.present.mockResolvedValueOnce({ status: 'success' });
+        t.presenter.present.mockRejectedValueOnce(new Error('delivery unavailable'));
+      }
+      if (failure === 'mark') t.failMark();
+      if (failure === 'mark')
+        await expect(t.run(() => t.controls.execute(t.input()))).rejects.toThrow();
+      else
+        expect(await t.run(() => t.controls.execute(t.input()))).toEqual({
+          status: 'delivery_failed',
+        });
+      expect(currentSettingsPresentation(t.state())).toBeNull();
+      if (failure === 'first_return') {
+        expect(t.presenter.present).toHaveBeenCalledOnce();
+        expect(t.presenter.present.mock.calls[0]![0].buttons).toEqual([]);
+      }
+      const failed = t.state().statePayload?.settingsPresentation;
+      t.failMark(false);
+      t.presenter.present.mockClear();
+      expect(await t.run(() => t.controls.execute(t.input()))).toEqual({ status: 'presented' });
+      const fullText = t.presenter.present.mock.calls.map(([input]) => input.text).join('');
+      for (const category of t.categories) expect(fullText).toContain(category.name);
+      expect(currentSettingsPresentation(t.state())?.actions).toEqual(['a', 'b', 'x']);
+      expect(t.state().statePayload?.settingsPresentation).not.toEqual(failed);
+      expect(t.state().statePayload?.categories).toEqual(t.categories);
+      expect(t.state().statePayload?.paymentMethods).toEqual(['Efectivo']);
+      expect(t.state().expiresAt).toEqual(t.expiresAt);
+      expect(t.config.sheetName).toBe('Actual');
+    },
+  );
+
+  it.each(['success', 'failure'] as const)(
+    'stops before the control message after losing execution ownership during a preceding fragment (%s)',
+    async (delivery) => {
+      const t = largePaymentReviewFixture();
+      t.presenter.present.mockImplementationOnce(() => {
+        t.loseLease();
+        return Promise.resolve(
+          delivery === 'success'
+            ? { status: 'success' }
+            : { status: 'failure', errorCode: 'test_failure' },
+        );
+      });
+      await expect(t.run(() => t.controls.execute(t.input()))).rejects.toThrow();
+      expect(t.presenter.present).toHaveBeenCalledOnce();
+      expect(t.presenter.present.mock.calls[0]![0].buttons).toEqual([]);
+      expect(currentSettingsPresentation(t.state())).toBeNull();
+      expect(t.state().statePayload?.categories).toEqual(t.categories);
+      expect(t.state().expiresAt).toEqual(t.expiresAt);
+    },
+  );
 });

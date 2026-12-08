@@ -781,9 +781,11 @@ export async function processMessageJob(
                       sourceMessageId: data.externalMessageId,
                       channel,
                     })
-                  : { status: 'stale_context' };
+                  : { status: 'stale_context' as const };
             recordSettingsAction(callback.verb, result.status);
             if (result.status === 'advanced') await presentSettingsAfterAction();
+            else if (result.status === 'payment_read_failed')
+              await messaging.sendMessage(externalId, result.text);
             else if (result.status !== 'activated')
               await messaging.sendMessage(externalId, settingsControlCopies.recovery);
           } else await messaging.sendMessage(externalId, settingsControlCopies.stale);
@@ -1259,7 +1261,11 @@ export async function processMessageJob(
                     messaging,
                     result.position,
                   );
-              } else if (result?.status === 'guidance' || result?.status === 'edit_rejected')
+              } else if (
+                result?.status === 'guidance' ||
+                result?.status === 'edit_rejected' ||
+                result?.status === 'payment_read_failed'
+              )
                 await messaging.sendMessage(externalId, result.text);
               else if (result?.status === 'advanced') await presentSettingsAfterAction();
               else

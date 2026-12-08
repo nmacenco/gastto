@@ -12,10 +12,16 @@ import {
   projectOptionSelectionSnapshot,
 } from '../../services/semantic-router/ResolveOptionReference';
 import type { RequestSettingsControls, SettingsControlsInput } from './RequestSettingsControls';
-import type { SettingsDestinationFlow } from './SettingsDestinationFlow';
+import type {
+  SettingsDestinationFlow,
+  SettingsDraftEditRejection,
+  SettingsPaymentReadFailure,
+} from './SettingsDestinationFlow';
 
 export type SettingsInteractionOutcome =
   | SettingsMappingRejection
+  | SettingsDraftEditRejection
+  | SettingsPaymentReadFailure
   | {
       readonly status: 'menu_selection';
       readonly position: number;

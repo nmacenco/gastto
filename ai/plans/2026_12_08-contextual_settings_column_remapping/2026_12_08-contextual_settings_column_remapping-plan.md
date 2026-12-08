@@ -95,7 +95,7 @@ The existing onboarding parser recognizes natural field/column references, but t
 - [x] Document the settings-only semantic proposal extension and collision decision in a focused ADR using the repository template. Synchronize contextual settings, mapping review, feature/ADR indexes and evaluation documentation; do not rewrite historical compatibility prose as already migrated.
 - [x] Run focused tests plus the existing settings/worker/router suites. Record exact commands, checkout, passes, skips and unavailable integration prerequisites. Manual Telegram/provider acceptance remains separate; do not use the running user's stack or credentials for automated tests.
 - [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
-- [ ] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
+- [x] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase. (The user reviewed phase 1, requested the review corrections and explicitly authorized phase 2.)
 
 ### Phase 2: Payment-column readiness and coherent recovery
 
@@ -129,21 +129,22 @@ The existing onboarding parser recognizes natural field/column references, but t
 
 #### To-do
 
-- [ ] Reproduce missing-column, mapped-empty, populated and provider-failure presentations using the real `DetectPaymentMethods` with provider ports stubbed. Preserve its existing mapped/unmapped distinction rather than adding an unnecessary new detection API.
-- [ ] Make mapping-derived readiness available to the reviewed screen, handle valid older drafts and test contradictory metadata safely. Include `/ajustes` recovery without renewing the deadline or resetting a valid candidate.
-- [ ] Introduce typed payment-read failure outcomes and a single reviewed error response. Test that provider failure leaves the stage, mappings, categories, controls and active configuration unchanged and never exposes provider error bodies.
-- [ ] Remove migrated preliminary payment messages after detection and catalog edits; ensure the current presenter delivers the full screen and persists/marks the matching controls. Keep the compatibility branch explicit.
-- [ ] Add stage-aware readiness wording and navigation using existing buttons. Test that returning to mapping and changing it invalidates downstream payment evidence and requires the documented category/payment reviews again.
-- [ ] Extend `DetectPaymentMethods.spec.ts`, settings flow/control tests and worker tests for all readiness states, exactly-once application response after acknowledgment, catalog-only additions, read failure, failed send/mark, stale controls and lost execution ownership.
-- [ ] Extend the disposable workflow cases from phase 1 through real payment detection and final activation. Verify the new column read, preserved mapping after manual additions, zero premature writes and unchanged historical destinations.
-- [ ] Update contextual settings, payment methods and their feature index. Add authored development evaluation cases if new recovery language changes interpretation; preserve held-out material and provenance.
-- [ ] Record focused and broader relevant test results with actual scope and skips. Prepare manual acceptance for both Telegram change flows: omit payment initially, add it contextually using the reported wording, review categories, detect/edit payments, reject an old control and activate with the final current button. Include a mapped-empty case and an intentionally unmapped local-catalog case. Keep live-provider, independent-label, budget and release acceptance pending until separately evidenced.
-- [ ] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
+- [x] Reproduce missing-column, mapped-empty, populated and provider-failure presentations using the real `DetectPaymentMethods` with provider ports stubbed. Preserve its existing mapped/unmapped distinction rather than adding an unnecessary new detection API.
+- [x] Make mapping-derived readiness available to the reviewed screen, handle valid older drafts and test contradictory metadata safely. Include `/ajustes` recovery without renewing the deadline or resetting a valid candidate.
+- [x] Introduce typed payment-read failure outcomes and a single reviewed error response. Test that provider failure leaves the stage, mappings, categories, controls and active configuration unchanged and never exposes provider error bodies.
+- [x] Remove migrated preliminary payment messages after detection and catalog edits; ensure the current presenter delivers the full screen and persists/marks the matching controls. Keep the compatibility branch explicit.
+- [x] Add stage-aware readiness wording and navigation using existing buttons. Test that returning to mapping and changing it invalidates downstream payment evidence and requires the documented category/payment reviews again.
+- [x] Extend `DetectPaymentMethods.spec.ts`, settings flow/control tests and worker tests for all readiness states, exactly-once application response after acknowledgment, catalog-only additions, read failure, failed send/mark, stale controls and lost execution ownership.
+- [x] Extend the disposable workflow cases from phase 1 through real payment detection and final activation. Verify the new column read, preserved mapping after manual additions, zero premature writes and unchanged historical destinations.
+- [x] Update contextual settings, payment methods and their feature index. Add authored development evaluation cases if new recovery language changes interpretation; preserve held-out material and provenance.
+- [x] Record focused and broader relevant test results with actual scope and skips. Prepare manual acceptance for both Telegram change flows: omit payment initially, add it contextually using the reported wording, review categories, detect/edit payments, reject an old control and activate with the final current button. Include a mapped-empty case and an intentionally unmapped local-catalog case. Keep live-provider, independent-label, budget and release acceptance pending until separately evidenced.
+- [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
 - [ ] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
+
 
 ## Phase 1 execution evidence
 
-Phase 1 implementation and automated verification are complete on the baseline above plus the current unstaged worktree. The review/continuation checkpoint is pending; phase 2 has not started. See [the execution record](./execution-evidence.json) for exact commands, source hashes, outcomes and exclusions.
+At the original phase 1 delivery, implementation and automated verification were complete on the baseline above plus that worktree, with continuation pending. The user subsequently reviewed phase 1, requested the corrections below and authorized phase 2. See [the execution record](./execution-evidence.json) for exact commands, source hashes, outcomes and exclusions.
 
 - The original file/sheet contextual-request regressions failed before implementation and now pass through guarded dispatch and real disposable PostgreSQL/Redis workflows.
 - The final relevant application/router/provider-transport/worker/evaluation batch passed 1,217 tests in 53 files. The isolated settings integration selection passed eight cases; its other 89 cases were excluded by the name filter. A final-code rerun of the two new cases passed, with 95 cases filtered out. These overlapping runs are not additive coverage.
@@ -163,8 +164,30 @@ All three reported P2 findings were reproduced and corrected in the phase 1 impl
 
 Before the fixes, the focused regression selection had five failures, one pass and fifty-four filtered cases. After the fixes, the relevant batch passed 1,278 tests in 54 files. Both expanded PostgreSQL/Redis workflow cases passed, with 95 cases filtered out; providers remained controlled. Full source lint, typecheck, changed-TypeScript formatting, local documentation links and diff whitespace checks passed. These checks do not establish live Telegram/provider acceptance. Exact commands and source fingerprints are appended under `review1` in the execution record, preserving the original phase 1 evidence.
 
-The user's pre-existing staged candidate was preserved byte-for-byte; review corrections remain unstaged. No commit, publication, local-stack change or phase 2 work was performed.
+At review 1 delivery, the user's pre-existing staged candidate was preserved byte-for-byte and the review corrections were left unstaged. No commit, publication, local-stack change or phase 2 work was performed in that correction turn.
+
+## Phase 2 execution evidence
+
+The user explicitly authorized this phase after review 1. Payment readiness and coherent recovery are implemented for migrated Telegram file/sheet candidates. The final review checkpoint and live/manual acceptance remain pending; there is no further implementation phase in this plan. See `phase2Execution` in [the execution record](./execution-evidence.json).
+
+- Before implementation, eight regression cases failed: six readiness/single-presentation cases and two typed-read-failure cases. The final broad application/router/worker/provider-transport/evaluation batch passed 1,299 tests in 54 files. After lint-driven test-only corrections, the affected flow suite passed all 127 cases again; these are overlapping checks.
+- The final disposable PostgreSQL/Redis selection passed ten settings workflows, with 89 unrelated cases filtered out. It includes both expanded contextual-mapping workflows and two new local-only catalog/presentation-recovery workflows. These exercise the real webhook, queue, worker, application guards and activation transaction with controlled interpretation/provider boundaries. They verify exactly one review/retry explanation, mapped-empty/populated/local-only behavior, catalog persistence, unchanged mappings, zero premature activation, old-control rejection, expiry-preserving `/ajustes` recovery, duplicate activation protection and historical destination preservation.
+- Flow tests additionally cover mapping-derived readiness for missing/contradictory metadata, add/rename/remove and invalid catalog commands, back through categories to mapping, required downstream reviews, failed send/mark, and source/lease loss during detection. The existing worker unit suite was rerun; new worker orchestration assertions live in the real PostgreSQL/Redis workflows instead of mock-only branch tests.
+- Source lint, typecheck, formatting, documentation links and staged-candidate integrity are recorded in the execution record. The package-manager launcher still cannot write its lockfile; installed ESLint/TypeScript executables provide the equivalent checks without changing configuration or lockfiles. Initial lint findings in the new test code were corrected and rechecked.
+- Canonical feature documents and their index describe the implemented behavior. No router schema, prompt, version tuple or evaluation labels changed: this phase changes application outcomes/presentation and uses the existing buttons, recovery commands and payment edit grammar.
+- At phase 2 delivery, the user's entire pre-existing staged candidate was preserved and phase 2 edits were left unstaged; no commit, publication, database migration or local-stack recreation was performed. WhatsApp/account replacement keep their compatibility presentation branches.
+- [Manual acceptance](./manual-acceptance.md) is prepared for both origins, including the reported wording, mapped-empty and intentionally unmapped destinations, navigation, catalog edits, stale/text controls, explicit activation, cancellation and historical expenses. Live Telegram/provider quality, independent labels, cost/latency budgets and release/promotion remain pending.
+
+## Phase 2 review correction: oversized payment reviews
+
+The reported CAP-01 / EFFECT-02 defect was reproduced before editing production code: valid payment-review candidates with 29 long category names returned `delivery_failed` for both file and sheet changes. The two regression cases failed with 26 other cases filtered out.
+
+Payment descriptions now split the complete review into fragments within the 4,096 UTF-16-unit transport budget, preferring line boundaries and retaining every category/subcategory, mapping and payment name. Long lines preserve surrogate pairs. The final message keeps editing/activation instructions and the historical-destination notice together with the activation/back/cancel controls. Small reviews retain their existing single-message text. This is one complete review, without a duplicate preliminary payment prompt.
+
+`SettingsScreenDescription.precedingTexts` is optional application presentation data, not persisted authority or router context. `RequestSettingsControls` delivers fragments in order and checks actual execution ownership before/after each send. Only the final fragment carries buttons; the existing source/snapshot checks and guarded marking still run after all fragments succeed. Partial sending, final sending and failed marking grant no current authority. `/ajustes` recovers the full unchanged candidate without replaying edits/detection or renewing expiry.
+
+The relevant settings/worker/projection batch passed 826 tests in 24 files. After strengthening the regression fixture's candidate metadata, all 34 control tests passed again. Tests cover both origins, 29 categories, long Unicode hierarchy lines and payment catalogs, final-only buttons, transport failure/exception, failed marking, recovery and lease loss after either delivery success or failure. Exact checks and disposable workflow results are appended under `phase2Review1` in [the execution record](./execution-evidence.json), preserving earlier evidence. The user's pre-existing index is preserved; these corrections are left unstaged, with no commit or local-stack change. Manual Telegram/provider acceptance remains pending.
 
 ## Next step
 
-Phase 1 is ready for re-review; continue with phase 2 only after the continuation choice.
+Review phase 2 and run the pending [manual Telegram acceptance](./manual-acceptance.md) before considering publication or rollout.

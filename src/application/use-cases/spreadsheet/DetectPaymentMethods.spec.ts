@@ -41,6 +41,20 @@ describe('DetectPaymentMethods', () => {
       columnMapped: false,
     });
     expect(t.getValidAccessToken).not.toHaveBeenCalled();
+    expect(t.getUniqueValues).not.toHaveBeenCalled();
+  });
+
+  it('uses the newly reviewed first column and supplied token below the header', async () => {
+    const t = setup(['Efectivo']);
+    await expect(
+      t.detector.execute({
+        ...base,
+        accessToken: 'owned-token',
+        mappings: [{ field: 'medio_pago', columnIndex: 0 }],
+      }),
+    ).resolves.toEqual({ names: ['Efectivo'], columnMapped: true });
+    expect(t.getUniqueValues).toHaveBeenCalledWith('file-1', 0, 'Gastos', 4);
+    expect(t.getValidAccessToken).not.toHaveBeenCalled();
   });
 
   it('keeps a mapped but empty payment column as an empty proposal', async () => {

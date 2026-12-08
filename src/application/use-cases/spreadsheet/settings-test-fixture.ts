@@ -124,8 +124,8 @@ export function settingsFixture(initial: Partial<ConversationState> = {}) {
     loseLease: () => {
       owned = false;
     },
-    failMark: () => {
-      failMark = true;
+    failMark: (value = true) => {
+      failMark = value;
     },
     run: <T>(fn: () => Promise<T>) =>
       transition.runWithState(state, fn, () => Promise.resolve(owned)),

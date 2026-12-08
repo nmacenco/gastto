@@ -1,6 +1,6 @@
 {
   "recordedAt": "2026-12-08T17:13:09.216044+00:00",
-  "scope": "Phase 1 only: contextual settings column assignments",
+  "scope": "Contextual settings column remapping: phase 1, review 1 and phase 2, with separately timestamped evidence",
   "baseCommit": "94a35bae745054b64b95de88003840d4f64a0f3e",
   "sourceWorktreeSha256": "81bb9c8b8b7f221cabc0c86d37cd55d9c103aa6b8c3947267e6a40128f1d9549",
   "sourceFileSha256": {
@@ -49,8 +49,8 @@
     "tests/integration/semantic-router-release-acceptance.integration.spec.ts": "0e61a18e31f1bd4691db14e07024fafcb04e7e20ab802d293d856960d35b0d80",
     "tests/integration/semantic-router-shadow-pipeline.integration.spec.ts": "b9af8dbd89ef1d440b0764fd596f8f263efa3a2ecd0aaa11547c22ed845cb66a"
   },
-  "status": "phase_1_implementation_verified_checkpoint_pending",
-  "phase2": "not_started",
+  "status": "both_phases_implemented_review_manual_acceptance_pending",
+  "phase2": "implementation_verified_manual_acceptance_pending",
   "checks": [
     {
       "command": "./node_modules/.bin/vitest run src/application/services/semantic-router src/application/use-cases/spreadsheet src/application/use-cases/evaluation src/interfaces/cli src/infrastructure/adapters/llm src/infrastructure/observability/PinoSemanticRoutingTelemetry.spec.ts src/interfaces/workers/message.worker.spec.ts src/application/services/ResolveSettingsMappingEdit.spec.ts",
@@ -245,6 +245,305 @@
       "agentStaged": false,
       "committed": false,
       "published": false
+    }
+  },
+  "recordLayout": "Root source hashes/checks/publication record the original phase 1 run. review1, phase2Execution and phase2Review1 append their own current-source and index evidence; status/phase2 fields reflect the latest implementation state.",
+  "phase2Execution": {
+    "recordedAt": "2026-12-08T18:58:32.118323+00:00",
+    "scope": "Phase 2: payment-column readiness and coherent recovery in migrated Telegram file/sheet candidates",
+    "authorization": "User explicitly requested execution of the next plan phase after review 1",
+    "baseCommit": "94a35bae745054b64b95de88003840d4f64a0f3e",
+    "sourceFileSha256": {
+      "ai/plans/2026_12_08-contextual_settings_column_remapping/2026_12_08-contextual_settings_column_remapping-plan.md": "1284766d94375ac01d35fb4929846ab1a41f32dca1a7b6de05d5418ae721c946",
+      "ai/plans/2026_12_08-contextual_settings_column_remapping/manual-acceptance.md": "09b5dcf3f3eaff8540384954076cd8623a54a47c1055abe9d8b5ebbd2e5c6bcc",
+      "docs/features/README.md": "f7aa5f28d5374d6b65597355ad027e3609b5b6698d26a2bcf802ac1bcfa9f0df",
+      "docs/features/chat-spreadsheet-settings.md": "fe1fc9b5c56f380f8de925a8889f13cb65e695a38b3fae61a722257a7f3697e1",
+      "docs/features/contextual-settings-entry.md": "c8f769523ad2fad98003028e0eefb64c18ae9b3160fa2ff2d01565e76aaf0eb8",
+      "docs/features/payment-methods.md": "161fc63a6c885f2a7dc2c6f934ba099d67211a6ae2a4873203f411fd73882cb6",
+      "src/application/services/settings-screen.ts": "8f4feb7e0bb3c83811dd940f6499c5b344338e008df9cdede85c668dcf56ba07",
+      "src/application/use-cases/spreadsheet/DetectPaymentMethods.spec.ts": "ab90b6d25a44c559b0ef2f69abe96503244c4b0b7f6bdc0ac8f770e415b5cb37",
+      "src/application/use-cases/spreadsheet/DispatchSettingsInteraction.ts": "e7d73e02b92a90e5bc735eef575f71bdad716878a65f0627991ecf4da170504b",
+      "src/application/use-cases/spreadsheet/SettingsDestinationFlow.spec.ts": "9acbdadd45ea2044e1f57cc49fc7f2984d9567db9fcd511b92117b9e12e22a5a",
+      "src/application/use-cases/spreadsheet/SettingsDestinationFlow.ts": "36a7b6fa8580e660fac6ca4fc208c46a22f8601f580db206b692baea43db31c7",
+      "src/application/use-cases/spreadsheet/settings-test-fixture.ts": "24b7655870b4f850df591f5e1b49780d514dbf5a025d312f91ff5992c1cde255",
+      "src/interfaces/workers/message.worker.ts": "a35b9c29e743ff9230621173a01ecbd5ab5aee982be84e0f926ede568043cda9",
+      "tests/integration/semantic-router-expense-flows.integration.spec.ts": "ae37faafa3c2da37f2e73af685346c9d0a15a3f4df5bfb9ff5a255c556f9c7f5"
+    },
+    "sourceFingerprintSha256": "2c199c015af440f914ab72c9c8f4e6330103cf7ad87d7cf8d1490eab46dd34bd",
+    "stagedCandidate": {
+      "preExisting": true,
+      "preserved": true,
+      "binaryDiffSha256Before": "5b80a3efbee0ee69adddd961278ba84a4dc79c1f1205e6f3f16526bb8a95a9cb",
+      "binaryDiffSha256After": "5b80a3efbee0ee69adddd961278ba84a4dc79c1f1205e6f3f16526bb8a95a9cb",
+      "phase2EditsStaged": false
+    },
+    "rules": {
+      "satisfied": [
+        "SCOPE-01",
+        "ARCH-01",
+        "ARCH-02",
+        "CONTRACT-01",
+        "AUTH-01",
+        "STATE-01",
+        "STATE-02",
+        "EFFECT-01",
+        "EFFECT-02",
+        "CAP-01",
+        "READ-01",
+        "ERROR-01",
+        "TS-01",
+        "TEST-01",
+        "TEST-02",
+        "DOC-01",
+        "ROLL-01"
+      ],
+      "notApplicable": [
+        "DATA-01: no schema/migration changes"
+      ],
+      "verificationLimits": "Behavioral evidence is scoped to the listed checks and controlled providers; no coverage percentage or release acceptance inferred."
+    },
+    "reproduction": {
+      "command": "./node_modules/.bin/vitest run src/application/use-cases/spreadsheet/SettingsDestinationFlow.spec.ts -t 'destination payment readiness and delivery'",
+      "beforeImplementation": true,
+      "failed": 8,
+      "filteredOut": 107,
+      "observed": "Six preliminary payment prompts and two unavailable outcomes instead of typed read failures"
+    },
+    "checks": [
+      {
+        "command": "./node_modules/.bin/vitest run src/application/services/semantic-router src/application/use-cases/spreadsheet src/application/use-cases/evaluation src/interfaces/cli src/infrastructure/adapters/llm src/infrastructure/observability/PinoSemanticRoutingTelemetry.spec.ts src/interfaces/workers/message.worker.spec.ts src/application/services/ResolveSettingsMappingEdit.spec.ts src/application/services/ColumnMappingCorrectionParser.spec.ts",
+        "outcome": "passed",
+        "files": 54,
+        "passed": 1299,
+        "skipped": 0
+      },
+      {
+        "command": "./node_modules/.bin/vitest run src/application/use-cases/spreadsheet/SettingsDestinationFlow.spec.ts",
+        "outcome": "passed",
+        "files": 1,
+        "passed": 127,
+        "skipped": 0,
+        "note": "Latest test-only lint corrections; overlaps broad batch"
+      },
+      {
+        "command": "RUN_POSTGRES_INTEGRATION=true ./node_modules/.bin/vitest run tests/integration/semantic-router-expense-flows.integration.spec.ts -t 'settings|contextual payment mapping|completes file|sheet change|recovers a local-only payment review' --testTimeout=30000",
+        "outcome": "passed",
+        "passed": 10,
+        "filteredOut": 89,
+        "infrastructure": "Disposable PostgreSQL and Redis containers; external interpretation/provider ports controlled; no user-stack data"
+      },
+      {
+        "command": "RUN_POSTGRES_INTEGRATION=true ./node_modules/.bin/vitest run tests/integration/semantic-router-expense-flows.integration.spec.ts -t 'grounds contextual payment mapping|recovers a local-only payment review' --testTimeout=30000",
+        "outcome": "passed",
+        "passed": 4,
+        "filteredOut": 95,
+        "note": "Earlier scoped run before explicit persisted-catalog assertions; overlaps final ten-case selection"
+      },
+      {
+        "command": "./node_modules/.bin/eslint \"src/**/*.ts\"",
+        "outcome": "passed",
+        "note": "Final full rerun after fixing three test lint findings"
+      },
+      {
+        "command": "./node_modules/.bin/tsc --noEmit",
+        "outcome": "passed",
+        "note": "Final full rerun after test-only corrections; source scope defined by repository tsconfig"
+      },
+      {
+        "command": "./node_modules/.bin/prettier --check src/application/services/settings-screen.ts src/application/use-cases/spreadsheet/DetectPaymentMethods.spec.ts src/application/use-cases/spreadsheet/DispatchSettingsInteraction.ts src/application/use-cases/spreadsheet/SettingsDestinationFlow.spec.ts src/application/use-cases/spreadsheet/SettingsDestinationFlow.ts src/application/use-cases/spreadsheet/settings-test-fixture.ts src/interfaces/workers/message.worker.ts tests/integration/semantic-router-expense-flows.integration.spec.ts",
+        "outcome": "passed",
+        "note": "Affected flow test file checked again after lint-only corrections"
+      },
+      {
+        "command": "git diff --check",
+        "outcome": "passed"
+      },
+      {
+        "check": "Validate local Markdown links in four changed feature documents, the plan and manual acceptance checklist; verify staged binary diff hash",
+        "outcome": "passed"
+      }
+    ],
+    "acceptanceEvidence": {
+      "readiness": "Real DetectPaymentMethods with controlled provider reads: unmapped, mapped-empty, populated and failed reads; absent/contradictory display metadata derives from authoritative mappings",
+      "worker": "Real webhook/queue/worker/PostgreSQL/Redis workflows assert one payment review or typed read explanation; existing worker unit suite rerun",
+      "mapping": "Catalog add/rename/remove preserves associations; back through categories to mapping and accepted remap clear downstream proposals and require fresh category/payment review",
+      "recovery": "Send/mark failures retain updated candidate without current authority; re-presentation preserves expiry and catalog without repeated provider reads/edits",
+      "authorization": "Old controls, lost execution/source ownership and pre-activation writes rejected; explicit activation persists mapping/catalog, protects historical destinations and cannot be repeated",
+      "compatibility": "Existing WhatsApp and account-replacement tests included in broad flow suite; legacy presentation branches retained",
+      "semanticProtocol": "No schema/prompt/version/label change: existing payment-edit grammar, buttons and formal recovery commands retained",
+      "manual": "manual-acceptance.md prepared; all live acceptance rows pending"
+    },
+    "resolvedFailures": [
+      {
+        "scope": "Initial typecheck",
+        "outcome": "Callback fallback status inferred as string widened the new typed union; narrowed fallback literal and final typecheck passed"
+      },
+      {
+        "scope": "New failed-mark test expectation",
+        "outcome": "Guarded transition throws on stale marking instead of returning stale_context in this fixture; asserted the actual rejection plus unchanged candidate/no authority and verified successful later recovery"
+      },
+      {
+        "scope": "Initial full lint",
+        "outcome": "Two require-await violations and one unsafe matcher assignment in new test code; removed unnecessary async and narrowed typed result; final full lint passed"
+      }
+    ],
+    "toolingLimitations": [
+      {
+        "commands": [
+          "pnpm run lint",
+          "pnpm run typecheck"
+        ],
+        "outcome": "ERR_PNPM_LOCKFILE_WRITE_FILE: package-manager launcher read-only filesystem; equivalent installed executables passed without package-manager configuration or lockfile changes"
+      }
+    ],
+    "graphEvidence": {
+      "project": "home-nicolasmacenco-NICO-gastto",
+      "tier": "Verify, task-directed scope",
+      "initialGeneration": "2026-12-08T17:47:53Z",
+      "coverage": "No recorded gaps with matching metadata for examined material paths; exact source authoritative; best-effort coverage is not proof of completeness"
+    },
+    "pendingAcceptance": [
+      "Final phase review checkpoint",
+      "Manual Telegram acceptance for both origins",
+      "Actual provider language quality",
+      "Independent labels",
+      "Cost/latency budgets",
+      "Release/promotion"
+    ],
+    "publication": {
+      "agentStaged": false,
+      "committed": false,
+      "published": false,
+      "userLocalStackChanged": false
+    }
+  },
+  "phase2Review1": {
+    "recordedAt": "2026-12-08T20:00:45.735496+00:00",
+    "scope": "P2 CAP-01 / EFFECT-02: complete payment review delivery within the transport budget",
+    "baseCommit": "f689d2b277ba6b39a64d796b627c24fec7156510",
+    "sourceFileSha256": {
+      "ai/plans/2026_12_08-contextual_settings_column_remapping/2026_12_08-contextual_settings_column_remapping-plan.md": "5f2a1f500abcbc8336e75b54a629ae66842dee235daf916dde8988d462203e7b",
+      "ai/plans/2026_12_08-contextual_settings_column_remapping/manual-acceptance.md": "419910b38b491ceca103925aaff0a46d2b5954cc0cfa1776f24fe0561e93f1d2",
+      "docs/features/README.md": "bf8cd00edd53fbb908ccf975c1646a1db95f14d0f8a44f6718bfdcd8178cb25e",
+      "docs/features/contextual-settings-entry.md": "12af02bbfed28a41277a1779c620b04933aa3a7a32198602ce1e36fae14d6acc",
+      "docs/features/payment-methods.md": "1663b02b3a4325981bbcb29b0c8b4f17f99273fa2d491d789f1c510d2a0ccbd7",
+      "src/application/ports/output/settings-action.presenter.ts": "8d7bfe94df318ddc3c9ed6e3703ba4eaa5e1bed8f227eada336f30f28fec0a74",
+      "src/application/services/settings-screen.ts": "08d32b22d4858f413e9cb9d983e8375ffae9a5c3998bdaf488ffefb7728da38d",
+      "src/application/use-cases/spreadsheet/RequestSettingsControls.ts": "4a9630034878f9365db729c5262776891db16c24cf67540c3d43473a3d94682e",
+      "src/application/use-cases/spreadsheet/SettingsControls.spec.ts": "9aa430c73467949dda666b526a52a824988fdd736223ea35e95a2b2f145571f3"
+    },
+    "sourceFingerprintSha256": "2ea193c5b7f94fb4b8d843e8cab4d25094cd2d2c683dfa6202cfc4b62911f7e5",
+    "stagedCandidate": {
+      "preExisting": true,
+      "preserved": true,
+      "binaryDiffSha256Before": "053f0ea1f1df7419cad00f6a50c85ca3edda0c971a29ca62997b42db8facb7a2",
+      "binaryDiffSha256After": "053f0ea1f1df7419cad00f6a50c85ca3edda0c971a29ca62997b42db8facb7a2",
+      "reviewEditsStaged": false
+    },
+    "reproduction": {
+      "command": "./node_modules/.bin/vitest run src/application/use-cases/spreadsheet/SettingsControls.spec.ts -t 'complete 29-category payment review'",
+      "beforeProductionFix": true,
+      "failed": 2,
+      "filteredOut": 26,
+      "observed": "File/sheet payment presentations returned delivery_failed under a 4096-unit transport cap with 29 long category names"
+    },
+    "implementation": {
+      "screen": "Optional precedingTexts contain the complete review, split on lines where possible and within 4096 UTF-16 units without splitting surrogate pairs or sending whitespace-only fragments; final text retains edit/activation/history instructions",
+      "authority": "Sequential delivery with empty buttons on preceding fragments; only the final message carries controls. Execution ownership is checked around every send, and existing source/snapshot/marking gates run only after complete delivery",
+      "recovery": "Any partial/final delivery or marking failure grants no current authority. Formal re-presentation recovers the complete candidate without renewed expiry or repeated edits/provider reads",
+      "compatibility": "Short screens retain their original text and one-message presentation. No persisted consent, router, prompt, version tuple or schema changes"
+    },
+    "checks": [
+      {
+        "command": "./node_modules/.bin/vitest run src/application/use-cases/spreadsheet src/interfaces/workers/message.worker.spec.ts src/application/services/semantic-router/ProjectSemanticRouterInput.spec.ts",
+        "outcome": "passed",
+        "files": 24,
+        "passed": 826,
+        "skipped": 0,
+        "note": "Latest production code; regression fixture metadata was subsequently strengthened and all control tests rerun"
+      },
+      {
+        "command": "./node_modules/.bin/vitest run src/application/use-cases/spreadsheet/SettingsControls.spec.ts",
+        "outcome": "passed",
+        "files": 1,
+        "passed": 34,
+        "skipped": 0,
+        "note": "Final fixture includes proposal/access/header metadata, category/amount mappings and preview; overlaps the relevant batch"
+      },
+      {
+        "command": "RUN_POSTGRES_INTEGRATION=true ./node_modules/.bin/vitest run tests/integration/semantic-router-expense-flows.integration.spec.ts -t 'grounds contextual payment mapping|recovers a local-only payment review' --testTimeout=30000",
+        "outcome": "passed",
+        "passed": 4,
+        "filteredOut": 95,
+        "infrastructure": "Disposable PostgreSQL/Redis; controlled provider/interpretation ports; existing mapped/local-only workflows for both origins, not an oversized-catalog integration test"
+      },
+      {
+        "command": "./node_modules/.bin/eslint \"src/**/*.ts\"",
+        "outcome": "passed",
+        "note": "Followed by focused lint on final changed code and the strengthened test fixture"
+      },
+      {
+        "command": "./node_modules/.bin/eslint src/application/services/settings-screen.ts src/application/use-cases/spreadsheet/RequestSettingsControls.ts src/application/use-cases/spreadsheet/SettingsControls.spec.ts src/application/ports/output/settings-action.presenter.ts",
+        "outcome": "passed"
+      },
+      {
+        "command": "./node_modules/.bin/eslint src/application/use-cases/spreadsheet/SettingsControls.spec.ts",
+        "outcome": "passed",
+        "note": "Final fixture"
+      },
+      {
+        "command": "./node_modules/.bin/tsc --noEmit",
+        "outcome": "passed",
+        "note": "Final source including strengthened fixture"
+      },
+      {
+        "command": "./node_modules/.bin/prettier --check src/application/services/settings-screen.ts src/application/use-cases/spreadsheet/RequestSettingsControls.ts src/application/use-cases/spreadsheet/SettingsControls.spec.ts src/application/ports/output/settings-action.presenter.ts",
+        "outcome": "passed",
+        "note": "Final test fixture checked separately afterward"
+      },
+      {
+        "command": "./node_modules/.bin/prettier --check src/application/use-cases/spreadsheet/SettingsControls.spec.ts",
+        "outcome": "passed"
+      },
+      {
+        "command": "git diff --check",
+        "outcome": "passed"
+      },
+      {
+        "check": "Validate local Markdown links in changed feature documents, manual acceptance checklist and plan; compare staged binary diff hash",
+        "outcome": "passed"
+      }
+    ],
+    "regressionCoverage": [
+      "Both origins: complete 29-category review under transport cap, final-only activation/back/cancel and usable recovered controls",
+      "Large Unicode hierarchy lines and payment catalogs: all names retained across nonempty fragments with no broken surrogate pairs",
+      "First-fragment failure, final-fragment exception and failed marking: no current controls; complete re-presentation with unchanged catalog/mapping/deadline",
+      "Lease loss during a preceding fragment, after delivery success or failure: no final control send or current authority"
+    ],
+    "toolingLimitations": [
+      {
+        "commands": [
+          "pnpm run lint",
+          "pnpm run typecheck"
+        ],
+        "outcome": "ERR_PNPM_LOCKFILE_WRITE_FILE: package-manager launcher read-only filesystem; equivalent installed executables passed without changing lockfiles/configuration"
+      }
+    ],
+    "graphEvidence": {
+      "project": "home-nicolasmacenco-NICO-gastto",
+      "tier": "Verify, task-directed scope",
+      "coverageGeneration": "2026-12-08T19:40:29Z",
+      "coverage": "Matching metadata and no recorded gap for the six examined material paths; exact source used; best-effort coverage does not prove completeness"
+    },
+    "pendingAcceptance": [
+      "Manual Telegram delivery and navigation/activation with a large catalog",
+      "Actual provider quality and existing release acceptance gates"
+    ],
+    "publication": {
+      "agentStaged": false,
+      "committed": false,
+      "published": false,
+      "userLocalStackChanged": false
     }
   }
 }
