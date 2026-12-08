@@ -1,13 +1,19 @@
 {
-  "corpusVersion": "semantic-corpus-v15",
-  "labelVersion": "semantic-labels-v15",
-  "frozenOn": "2026-12-06",
-  "corpusSha256": "a27a7198a0631aed4c6c0f194b42e54faac39a6e88c2306e8a522b7ad8aed97b",
-  "responsesSha256": "0ba5670095dedbad20cb85daa64e3287e2e2e2f9b0f6df82bda859daa80db39c",
-  "labelReview": "Version 15 adds authored development settings-entry/screen language and current-policy protocol coverage for each new action and settings scope. Historical case bodies/families/splits remain intact except datasetVersion. Settings held-out language, independent labels, real-provider/chat evidence and release promotion are pending. Fixture replay is not provider accuracy.",
+  "corpusVersion": "semantic-corpus-v16",
+  "labelVersion": "semantic-labels-v16",
+  "frozenOn": "2026-12-07",
+  "corpusSha256": "01ba125aca7e788bf3645d7c16983b0cc506ab5924ff2f6549ce71cb89048999",
+  "responsesSha256": "ea5bcdca2e8bb726fb3dd8156284ef001464534b9548009338a0eb777226f4e7",
+  "labelReview": "Version 16 appends authored development file discovery/search/link language, two file substeps and strict operation protocol/resolution fixtures. Historical case bodies, families and splits remain intact except datasetVersion. Independent labels, new held-out settings language, live-provider/chat/budget and promotion evidence remain pending; replay is not provider accuracy.",
   "liveEvaluations": [],
   "splitCounts": {
-    "development": 578,
+    "development": 653,
     "held_out": 59
+  },
+  "runtimeTuple": {
+    "contract": "semantic-contract-v11",
+    "policy": "semantic-policy-v12",
+    "structuredPrompt": "semantic-openai-v13",
+    "configuredPrompt": "semantic-router-v14"
   }
 }

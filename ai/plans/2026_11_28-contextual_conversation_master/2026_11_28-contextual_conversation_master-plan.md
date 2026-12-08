@@ -157,20 +157,27 @@ Implementation evidence includes deterministic multi-field parent/child continua
 
 Recognize an explicit request to enter or change settings from `IDLE` and respect the active expense. Keep informational help and data queries from phases 2 and 3 separate from requests to act.
 
-See the [contextual settings entry plan](../2026_12_06-contextual_settings_entry/2026_12_06-contextual_settings_entry-plan.md), approved on 2026-12-06 with two implementation phases and their contracts: contextual idle entry with protected active expenses, then the complete Telegram sheet-change path within the current Google file using grounded choices and current presented confirmation controls. Other settings branches and channels remain explicit phase-7 compatibility scopes. This approval authorizes the plan document only; implementation, manual trials and release acceptance remain pending, and earlier provider/budget/migration gates stay open.
+See the [contextual settings entry plan](../2026_12_06-contextual_settings_entry/2026_12_06-contextual_settings_entry-plan.md), approved on 2026-12-06 with two implementation phases and their contracts: contextual idle entry with protected active expenses, then the complete Telegram sheet-change path within the current Google file using grounded choices and current presented confirmation controls. Other settings branches and channels remain explicit phase-7 compatibility scopes. The original approval covered planning; the later implementation and bounded local acceptance are recorded below. Earlier provider/budget/migration gates stay open.
 
 - [x] Route an eligible request from idle to the settings flow. During a pending expense explain the valid next step for its state. Keep one active process and require a fresh settings request after finishing or cancelling.
 - [x] Provide a typed settings entry where appropriate and migrate the ordinary written `configuración` shortcut under the shared text-routing contract. Apply bound controls to consequential settings confirmations in the scope delivered here; enumerate any formal setup/recovery exceptions.
 - [x] Distinguish “¿Qué puedo configurar?” and “¿Qué categorías tengo?” from an explicit request such as “Quiero cambiar de hoja”. The questions remain read-only; only an eligible explicit request enters the settings flow. Clarify ambiguous or mixed requests before acting.
 - [ ] Say “Quiero cambiar de hoja” during review. Verify that the draft remains available. Cancel it, verify that settings do not open automatically, then repeat the request from idle and select the destination through settings.
+- [x] Record the owner's acceptance of the corrected local changes after fixing WhatsApp compatibility and local routing admission, without inferring completion of the broader scripted/operator cases.
 - [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
 - [x] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
 
 Implementation update (2026-12-06): both slices were delivered under the owner's explicit full-plan instruction. The linked subplan records current presented entry/menu/sheet controls, preserved expense/FIFO state, independent transactional destination consent and committed-result recovery. Final lint/typecheck passed through installed Node executables, the complete suite passed 3,431 tests with 118 skipped, and all 16 changed PostgreSQL activation cases passed explicitly; the subplan records exact commands, source and limits. Actual Spanish/operator trials, independent provider evaluation/budgets and promotion remain pending. The implementation instruction satisfies the continuation checkpoint and does not authorize master phase 7 or rollout.
 
+Owner local acceptance (2026-12-07): following the WhatsApp scope regression fix and the local Compose override correction, the owner reported that the changes are working. The [bounded acceptance record](../2026_12_06-contextual_settings_entry/2026_12_06-contextual_settings_entry-plan.md#owner-reported-local-acceptance-2026-12-07) accepts the corrected local experience. The off/disabled configuration issue is resolved for that reported trial. No per-case transcript/runtime tuple or operator failure-injection evidence was supplied; the active-expense/FIFO script above, remaining broad manual coverage and independent provider/budget/release gates remain open. The next roadmap item is phase 7 planning; this report does not authorize its implementation or rollout.
+
 ### 7. Expansion through onboarding and settings
 
 Extend coverage one interaction at a time using friction observed during the earlier trials.
+
+Planning handoff (2026-12-07): carry forward phase 6's accepted local changes and its remaining evidence limits. A candidate first slice is the deferred settings file-change path, reusing the completed sheet candidate's grounding, presentation and final-consent contracts. Confirm priority and prerequisites in the derived plan; this recommendation does not approve the scope or close earlier zero/high review-control, undo/retry, provider or release gates.
+
+Approved first subplan (2026-12-07): the owner selected the [contextual settings file-change plan](../2026_12_07-contextual_settings_file_change/2026_12_07-contextual_settings_file_change-plan.md), with one implementation phase covering Telegram recent files, name search and supported links through full candidate review and current presented activation. The approved contracts preserve existing sheet, WhatsApp and replacement-account compatibility. This approves the plan document only; implementation requires a separate instruction. Remaining phase-6 operator/provider evidence and earlier prerequisite/release gates stay open. Other phase-7 interactions remain deferred rather than included implicitly.
 
 - [ ] Choose the next substep from trial evidence. Define its allowed actions, reference data, fallback and confirmation rules in the derived plan. Record the observed result before expanding again.
 - [ ] Migrate remaining undo/retry controls and prioritized onboarding/settings substeps using the phase 2a contracts. Each delivered flow includes its natural-text path, typed controls, failed-delivery/model-outage recovery and removal of temporary written-action bypasses. Preserve existing immediate-undo eligibility and retry limits; a semantic request never authorizes deletion or an append.
@@ -179,9 +186,11 @@ Extend coverage one interaction at a time using friction observed during the ear
 - [ ] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
 - [ ] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
 
+File-change implementation handoff (2026-12-07): the owner invoked the single-phase subplan. The working implementation adds grounded recent/search/link discovery, v2 presented file consent, fresh mapping, atomic version activation/receipts and legacy compatibility. See its execution evidence for passing automated batches, disclosed conditional skips and remaining manual/provider/budget/release gates. This bounded delivery does not complete the other phase-7 migrations or close earlier gates.
+
 ## Next step
 
-Run the Spanish/operator trials of [phase 6](../2026_12_06-contextual_settings_entry/2026_12_06-contextual_settings_entry-plan.md); independent provider/budget/release gates remain open and phase 7 requires its own plan and implementation instruction.
+Review the implementation and pending acceptance of the approved [phase-7 file-change subplan](../2026_12_07-contextual_settings_file_change/2026_12_07-contextual_settings_file_change-plan.md) using its execution evidence; carry forward remaining manual/provider/budget/release gates and plan other deferred substeps separately.
 
 
 ## Phase 1 validation observations (2026-11-28)

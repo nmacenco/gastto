@@ -43,7 +43,7 @@ export interface ExpenseOptionSelectionSnapshot {
 }
 export interface SettingsOptionSelectionSnapshot {
   readonly revision: string;
-  readonly state: 'SETTINGS_MENU' | 'SETTINGS_SHEET' | 'SETTINGS_MAPPING';
+  readonly state: 'SETTINGS_MENU' | 'SETTINGS_FILE' | 'SETTINGS_SHEET' | 'SETTINGS_MAPPING';
   readonly substep: string;
   readonly options: readonly DisplayedOptionReference[];
 }
@@ -138,7 +138,10 @@ export function projectOptionSelectionSnapshot(
     const state = conversationState.currentState;
     if (
       !presentation?.options.length ||
-      (state !== 'SETTINGS_MENU' && state !== 'SETTINGS_SHEET' && state !== 'SETTINGS_MAPPING')
+      (state !== 'SETTINGS_MENU' &&
+        state !== 'SETTINGS_FILE' &&
+        state !== 'SETTINGS_SHEET' &&
+        state !== 'SETTINGS_MAPPING')
     )
       return null;
     return {

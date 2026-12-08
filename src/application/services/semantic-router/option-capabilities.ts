@@ -22,6 +22,7 @@ export function isEnabledOptionSelectionState(state: ConversationState): boolean
       state.currentState === 'ONBOARDING_SHEET' ||
       state.currentState === 'EXPENSE_CORRECTING' ||
       state.currentState === 'SETTINGS_MENU' ||
+      state.currentState === 'SETTINGS_FILE' ||
       state.currentState === 'SETTINGS_SHEET' ||
       state.currentState === 'SETTINGS_MAPPING') &&
     projectOptionSelectionSnapshot(state) !== null

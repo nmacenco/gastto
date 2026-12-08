@@ -43,7 +43,20 @@ const expenseOptionSnapshotSchema = z
         : snapshot.substep === 'subcategory-choice' && snapshot.parentCategoryId !== null),
     'Invalid ordered choice snapshot',
   );
+const settingsOptionSnapshotSchema = z
+  .object({
+    revision: z.string().regex(/^[1-9]\d*$/),
+    state: z.enum(['SETTINGS_MENU', 'SETTINGS_FILE', 'SETTINGS_SHEET', 'SETTINGS_MAPPING']),
+    substep: z.enum(['settings-root', 'settings-file', 'settings-sheet', 'settings-columns']),
+    options: z.array(displayedOptionSchema).min(1).max(20),
+  })
+  .strict()
+  .refine(
+    (snapshot) => snapshot.options.every((option, index) => option.position === index + 1),
+    'Invalid ordered settings snapshot',
+  );
 const optionSnapshotSchema = z.union([
+  settingsOptionSnapshotSchema,
   spreadsheetOptionSnapshotSchema,
   expenseOptionSnapshotSchema,
 ]);

@@ -1,5 +1,6 @@
 import {
-  isMigratedSheetSettingsCandidate,
+  isMigratedSettingsCandidate,
+  fileChangeEvidence,
   currentSettingsPresentation,
   settingsTargetHash,
   settingsSourceHash,
@@ -62,15 +63,19 @@ export class DrizzleSettingsConfigurationActivation implements SettingsConfigura
         )
           throw new StaleSettingsConfiguration();
 
-        const migrated = isMigratedSheetSettingsCandidate(
-          {
-            ...state,
-            currentState: 'SETTINGS_CATEGORIES',
-            statePayload: payload,
-            revision: state.revision.toString(),
-          },
-          input.channel,
-        );
+        const migrated =
+          payload.settingsInteractionVersion !== undefined ||
+          payload.settingsPresentation !== undefined ||
+          payload.settingsFileChange !== undefined ||
+          isMigratedSettingsCandidate(
+            {
+              ...state,
+              currentState: 'SETTINGS_CATEGORIES',
+              statePayload: payload,
+              revision: state.revision.toString(),
+            },
+            input.channel,
+          );
         if (migrated) {
           const presentation = currentSettingsPresentation({
             ...state,
@@ -80,6 +85,12 @@ export class DrizzleSettingsConfigurationActivation implements SettingsConfigura
           });
           const authorization = input.authorization;
           if (
+            !['file', 'sheet'].includes(String(payload.origin)) ||
+            candidate.accountChangeRequestId !== undefined ||
+            (payload.origin === 'file' &&
+              (input.channel !== 'telegram' || !fileChangeEvidence(payload))) ||
+            (payload.origin === 'sheet' && payload.settingsInteractionVersion !== 1) ||
+            candidate.provider !== 'google' ||
             payload.fileName !== candidate.fileName ||
             payload.headerRowIndex !== candidate.headerRowIndex ||
             payload.accessVerifiedAt !== candidate.accessVerifiedAt.toISOString() ||
@@ -115,7 +126,7 @@ export class DrizzleSettingsConfigurationActivation implements SettingsConfigura
           current.id !== candidate.sourceConfigId ||
           current.provider !== candidate.provider ||
           (migrated &&
-            (current.fileId !== candidate.fileId ||
+            ((payload.origin === 'sheet' && current.fileId !== candidate.fileId) ||
               candidate.accountChangeRequestId !== undefined ||
               currentSettingsPresentation({
                 ...state,

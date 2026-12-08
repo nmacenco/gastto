@@ -67,3 +67,5 @@ For new ADRs, use [`docs/templates/adr.md`](../templates/adr.md).
 - [Preserve Correction Hierarchy and Bind Catalog Consent](./2026-12-05-preserve-correction-hierarchy-and-bind-catalog-consent.md): atomic continuation and independent catalog consent.
 
 - [Bind Contextual Settings Entry and Sheet Consent](./2026-12-06-bind-contextual-settings-entry-and-sheet-consent.md): scoped Telegram settings migration, independent final consent and committed-result recovery.
+
+- [Bind contextual file destination consent](./2026-12-07-bind-contextual-file-destination-consent.md): v2 file scope, grounded discovery and independent transactional consent with v1 compatibility.

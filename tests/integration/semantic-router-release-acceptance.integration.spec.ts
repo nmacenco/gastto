@@ -5,9 +5,9 @@ import type { SemanticRolloutObservation } from '../../src/application/use-cases
 const candidate = {
   provider: 'openai' as const,
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v12',
-  contractVersion: 'semantic-contract-v10',
-  policyVersion: 'semantic-policy-v11',
+  promptVersion: 'semantic-openai-v13',
+  contractVersion: 'semantic-contract-v11',
+  policyVersion: 'semantic-policy-v12',
   datasetVersion: 'semantic-corpus-v6',
   labelVersion: 'semantic-labels-v6',
 };

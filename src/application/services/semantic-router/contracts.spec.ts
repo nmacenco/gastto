@@ -231,3 +231,24 @@ it('keeps the destination proposal parameterless and limited to idle/review', ()
       state === 'IDLE' || state === 'EXPENSE_REVIEW',
     );
 });
+
+describe('file discovery trust boundary', () => {
+  it('accepts a bounded reference and rejects identifiers or extra instructions', () => {
+    const decision = { action: 'find_settings_file', kind: 'search', userReference: 'Viaje' };
+    expect(ConversationDecisionSchema.safeParse(decision).success).toBe(true);
+    for (const extra of [
+      { fileId: 'foreign' },
+      { provider: 'google' },
+      { url: 'https://evil.example' },
+      { state: 'IDLE' },
+    ])
+      expect(ConversationDecisionSchema.safeParse({ ...decision, ...extra }).success).toBe(false);
+    expect(
+      ConversationDecisionSchema.safeParse({ ...decision, userReference: 'x'.repeat(2049) })
+        .success,
+    ).toBe(false);
+    expect(ConversationDecisionSchema.safeParse({ ...decision, kind: 'activate' }).success).toBe(
+      false,
+    );
+  });
+});

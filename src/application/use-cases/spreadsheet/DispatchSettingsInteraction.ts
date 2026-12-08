@@ -1,3 +1,4 @@
+import { isGroundedSettingsOption } from '../../services/settings-file-reference';
 // LAYER: Application. One grounded operation per turn; control requests never emulate clicks.
 import type { ConversationState } from '../../../domain/entities/ConversationState';
 import type { SettingsSemanticDecision } from '../../services/settings-interactions';
@@ -19,7 +20,15 @@ export type SettingsInteractionOutcome =
       readonly state: ConversationState;
     }
   | { readonly status: 'guidance'; readonly text: string }
-  | { readonly status: 'advanced' | 'stale_context' | 'unavailable' | 'clarification_required' };
+  | {
+      readonly status:
+        | 'advanced'
+        | 'stale_context'
+        | 'unavailable'
+        | 'clarification_required'
+        | 'not_found'
+        | 'unsupported_type';
+    };
 
 export class DispatchSettingsInteraction {
   constructor(
@@ -50,15 +59,31 @@ export class DispatchSettingsInteraction {
       return {
         status: 'guidance',
         text:
-          presentation.screen === 'mapping'
-            ? 'Para cambiar una columna, escribí campo=número, por ejemplo monto=2. Después revisá la propuesta y usá Continuar revisión. No se modificó tu hoja activa.'
-            : presentation.screen === 'categories'
-              ? 'Editá con categorías: Nombre; Otra > Subcategoría. Revisá la lista y usá el botón vigente. Tu destino activo no cambia todavía.'
-              : presentation.screen === 'payment'
-                ? 'Revisá el archivo, la hoja, las columnas y los catálogos. Podés editar los medios de pago. Solo Activar esta hoja aplica el cambio completo.'
-                : 'Elegí una opción de la lista presentada con su nombre, número o botón. Cambiar hoja usa la opción 4 del menú. El destino anterior sigue activo hasta la confirmación final.',
+          presentation.screen === 'file' || presentation.screen === 'file-search'
+            ? 'Para buscar otra planilla, escribí buscar seguido del nombre, por ejemplo buscar Viaje. También podés enviar un enlace HTTPS de Google Sheets o Drive. Volver y Cancelar usan los botones vigentes. Tu destino actual sigue activo.'
+            : presentation.screen === 'mapping'
+              ? 'Para cambiar una columna, escribí campo=número, por ejemplo monto=2. Después revisá la propuesta y usá Continuar revisión. No se modificó tu hoja activa.'
+              : presentation.screen === 'categories'
+                ? 'Agregá sin borrar las existentes con categorías: Nombre; Otra > Subcategoría. Para varias subcategorías usá Otra > Una, Dos; también se acepta categorias sin tilde. Revisá la lista y usá el botón vigente. Tu destino activo no cambia todavía.'
+                : presentation.screen === 'payment'
+                  ? 'Revisá el archivo, la hoja, las columnas y los catálogos. Podés editar los medios de pago. Solo el botón Activar aplica el cambio completo.'
+                  : 'Elegí una opción de la lista presentada con su nombre, número o botón. Cambiar hoja usa la opción 4 del menú. El destino anterior sigue activo hasta la confirmación final.',
       };
+    if (decision.action === 'find_settings_file')
+      return this.destination
+        ? this.destination.findFile({
+            ...input,
+            presentationReference: presentation.reference,
+            kind: decision.kind,
+            userReference: decision.userReference,
+          })
+        : { status: 'unavailable' };
     if (decision.action === 'select_option') {
+      if (
+        presentation.version === 2 &&
+        !isGroundedSettingsOption(input.rawMessage, decision.userReference)
+      )
+        return { status: 'clarification_required' };
       const snapshot = projectOptionSelectionSnapshot(checked.state);
       if (!snapshot) return { status: 'stale_context' };
       const resolved = new ResolveOptionReference().execute({
@@ -69,6 +94,14 @@ export class DispatchSettingsInteraction {
       if (resolved.status !== 'resolved') return { status: 'clarification_required' };
       if (presentation.screen === 'root')
         return { status: 'menu_selection', position: resolved.position, state: checked.state };
+      if (presentation.screen === 'file')
+        return this.destination
+          ? this.destination.selectDisplayedFile({
+              ...input,
+              presentationReference: presentation.reference,
+              position: resolved.position,
+            })
+          : { status: 'unavailable' };
       return this.destination
         ? this.destination.selectDisplayedSheet({
             ...input,

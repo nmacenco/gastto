@@ -2,7 +2,7 @@ import type { DispatchSettingsInteraction } from '../../application/use-cases/sp
 import {
   currentSettingsPresentation,
   isSettingsInteractionScope,
-  isSheetSettingsCandidate,
+  isSettingsCandidate,
 } from '../../application/services/settings-interactions';
 import type { EnterSpreadsheetSettings } from '../../application/use-cases/spreadsheet/EnterSpreadsheetSettings';
 import type { RequestSettingsControls } from '../../application/use-cases/spreadsheet/RequestSettingsControls';
@@ -754,16 +754,22 @@ export async function processMessageJob(
                 callback.position,
               );
             await presentSettingsAfterAction();
-          } else if (isSheetSettingsCandidate(checked.state) && opts.settingsDestinationFlow) {
+          } else if (isSettingsCandidate(checked.state) && opts.settingsDestinationFlow) {
             const result =
               callback.verb === 'o'
-                ? await opts.settingsDestinationFlow.selectDisplayedSheet({
-                    userId,
-                    externalId,
-                    expected: input.expected,
-                    presentationReference: callback.reference,
-                    position: callback.position,
-                  })
+                ? await (checked.presentation.screen === 'file'
+                    ? opts.settingsDestinationFlow.selectDisplayedFile({
+                        ...input,
+                        presentationReference: callback.reference,
+                        position: callback.position,
+                        receivedAt: data.receivedAt,
+                      })
+                    : opts.settingsDestinationFlow.selectDisplayedSheet({
+                        ...input,
+                        presentationReference: callback.reference,
+                        position: callback.position,
+                        receivedAt: data.receivedAt,
+                      }))
                 : callback.verb === 'c' || callback.verb === 'a' || callback.verb === 'b'
                   ? await opts.settingsDestinationFlow.handleAction({
                       userId,
@@ -773,6 +779,7 @@ export async function processMessageJob(
                       action: callback.verb,
                       receivedAt: data.receivedAt,
                       sourceMessageId: data.externalMessageId,
+                      channel,
                     })
                   : { status: 'stale_context' };
             recordSettingsAction(callback.verb, result.status);
@@ -1121,7 +1128,7 @@ export async function processMessageJob(
           if (
             (!migratedSettings && currentState === 'SETTINGS_MENU') ||
             currentState === 'SETTINGS_OAUTH' ||
-            currentState === 'SETTINGS_FILE' ||
+            (!migratedSettings && currentState === 'SETTINGS_FILE') ||
             (!migratedSettings &&
               ['SETTINGS_SHEET', 'SETTINGS_MAPPING', 'SETTINGS_CATEGORIES'].includes(
                 currentState,
@@ -1258,9 +1265,13 @@ export async function processMessageJob(
               else
                 await messaging.sendMessage(
                   externalId,
-                  result?.status === 'clarification_required'
-                    ? 'No quedó clara la opción. Elegí un nombre o número de la lista presentada, o usá su botón.'
-                    : settingsControlCopies.recovery,
+                  result?.status === 'not_found'
+                    ? 'No pude acceder a una planilla con hojas disponibles. Elegí otra opción presentada o buscá por nombre.'
+                    : result?.status === 'unsupported_type'
+                      ? 'Ese archivo no es una planilla nativa de Google. Elegí otra planilla o convertí el archivo antes de volver a intentarlo.'
+                      : result?.status === 'clarification_required'
+                        ? 'No quedó clara la opción. Elegí un nombre o número de la lista presentada, o usá su botón.'
+                        : settingsControlCopies.recovery,
                 );
               opts.observeSemanticRouting.recordSettingsDispatch?.(
                 semanticTurn,
@@ -2282,7 +2293,7 @@ async function routeByState(
       return;
     }
     if (choice === '3' && opts.settingsDestinationFlow) {
-      await opts.settingsDestinationFlow.startFile(conversationState, externalId);
+      await opts.settingsDestinationFlow.startFile(conversationState, externalId, channel);
       return;
     }
     if (!(selectedSettingsOption === 1))

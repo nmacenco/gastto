@@ -268,6 +268,143 @@ describePostgres('Settings configuration activation (PostgreSQL)', () => {
     };
   }
 
+  async function presentedFile() {
+    const request = await presentedSheet();
+    const [row] = await db
+      .select()
+      .from(schema.conversationStates)
+      .where(eq(schema.conversationStates.userId, userId));
+    const [source] = await db
+      .select()
+      .from(schema.spreadsheetConfigs)
+      .where(eq(schema.spreadsheetConfigs.id, sourceConfigId));
+    const old = row!.statePayload as Record<string, unknown>;
+    const payload = {
+      ...old,
+      origin: 'file',
+      settingsInteractionVersion: 2,
+      fileId: 'new-file',
+      fileName: 'New',
+      settingsFileChange: {
+        version: 2,
+        kind: 'file-change',
+        sourceConfigId,
+        sourceConfigHash: settingsSourceHash(source!),
+      },
+    };
+    const previous = old.settingsPresentation as Record<string, unknown>;
+    await db
+      .update(schema.conversationStates)
+      .set({
+        statePayload: {
+          ...payload,
+          settingsPresentation: {
+            ...previous,
+            version: 2,
+            kind: 'file-change',
+            targetHash: settingsTargetHash(payload),
+          },
+        },
+      })
+      .where(eq(schema.conversationStates.userId, userId));
+    return {
+      ...request,
+      channel: 'telegram' as const,
+      candidate: { ...request.candidate, fileId: 'new-file', fileName: 'New' },
+    };
+  }
+
+  it('activates a different delivered file once, with atomic catalogs and a receipt', async () => {
+    const request = await presentedFile();
+    const owner = new DrizzleSettingsConfigurationActivation(db, () => Promise.resolve(true));
+    const result = await owner.execute(request);
+    expect(result).toMatchObject({
+      status: 'activated',
+      state: {
+        currentState: 'IDLE',
+        statePayload: { settingsActivationReceipt: { reference: request.authorization.reference } },
+      },
+    });
+    expect(await owner.execute(request)).toEqual({ status: 'stale' });
+    const versions = await db.select().from(schema.spreadsheetConfigs);
+    expect(versions).toHaveLength(2);
+    expect(versions.filter((v) => v.isActive)).toHaveLength(1);
+    expect(versions.find((v) => v.isActive)?.fileId).toBe('new-file');
+    expect(versions.find((v) => v.id === sourceConfigId)?.fileId).toBe('old-file');
+    expect(await db.select().from(schema.columnMappings)).toHaveLength(2);
+    expect(await db.select().from(schema.userPaymentMethods)).toHaveLength(1);
+  });
+
+  it.each([
+    'missing_consent',
+    'unseen',
+    'wrong_file',
+    'forged_name',
+    'forged_header',
+    'forged_access',
+    'wrong_version',
+    'wrong_kind',
+    'whatsapp',
+    'no_channel',
+    'source',
+    'revision',
+    'claim',
+    'lease_before_commit',
+  ] as const)('rejects file %s without another version or catalogs', async (kind) => {
+    const request = await presentedFile();
+    const [row] = await db
+      .select()
+      .from(schema.conversationStates)
+      .where(eq(schema.conversationStates.userId, userId));
+    const payload = { ...(row!.statePayload as Record<string, unknown>) };
+    if (kind === 'wrong_file') request.candidate.fileId = 'evil-file';
+    if (kind === 'forged_name') request.candidate.fileName = 'Invented';
+    if (kind === 'forged_header') request.candidate.headerRowIndex = 99;
+    if (kind === 'forged_access') request.candidate.accessVerifiedAt = new Date('2000-01-01');
+    if (kind === 'unseen')
+      payload.settingsPresentation = {
+        ...(payload.settingsPresentation as object),
+        presentedAt: null,
+      };
+    if (kind === 'wrong_version') payload.settingsInteractionVersion = 999;
+    if (kind === 'wrong_kind')
+      payload.settingsFileChange = {
+        ...(payload.settingsFileChange as object),
+        kind: 'sheet-change',
+      };
+    if (kind === 'claim') payload.executionClaim = { kind: 'saving' };
+    if (kind === 'revision') request.expected.revision = '2';
+    if (kind === 'source')
+      await db
+        .update(schema.spreadsheetConfigs)
+        .set({ sheetName: 'Changed' })
+        .where(eq(schema.spreadsheetConfigs.id, sourceConfigId));
+    await db
+      .update(schema.conversationStates)
+      .set({ statePayload: payload })
+      .where(eq(schema.conversationStates.userId, userId));
+    let checks = 0;
+    const owner = new DrizzleSettingsConfigurationActivation(db, () =>
+      Promise.resolve(kind !== 'lease_before_commit' || ++checks < 4),
+    );
+    const { authorization: _authorization, channel: _channel, ...plain } = request;
+    const actual =
+      kind === 'missing_consent'
+        ? { ...plain, channel: 'telegram' as const }
+        : kind === 'no_channel'
+          ? { ...plain, authorization: request.authorization }
+          : kind === 'whatsapp'
+            ? { ...request, channel: 'whatsapp' as const }
+            : request;
+    expect(await owner.execute(actual)).toEqual({ status: 'stale' });
+    expect(await db.select().from(schema.spreadsheetConfigs)).toHaveLength(1);
+    expect(await db.select().from(schema.columnMappings)).toHaveLength(0);
+    expect(await db.select().from(schema.userCategories)).toHaveLength(0);
+    expect((await db.select().from(schema.conversationStates))[0]?.currentState).toBe(
+      'SETTINGS_CATEGORIES',
+    );
+  });
+
   it.each([undefined, 'telegram', 'whatsapp'] as const)(
     'keeps unmarked sheet activation scoped to trusted WhatsApp context (%s)',
     async (channel) => {

@@ -9,6 +9,7 @@ export type ConversationDecision =
   | { action: 'request_review_controls'; intent: 'confirm' | 'cancel' | 'show' }
   | { action: 'request_settings_entry' }
   | { action: 'request_settings_controls'; intent: 'show' | 'confirm' | 'cancel' | 'back' }
+  | { action: 'find_settings_file'; kind: 'search' | 'link'; userReference: string }
   | { action: 'edit_settings_draft'; kind: 'mapping' | 'categories' | 'payment_methods' }
   | { action: 'register_expense' }
   | { action: 'cancel_current_flow' }

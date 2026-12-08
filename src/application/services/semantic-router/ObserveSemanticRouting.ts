@@ -88,6 +88,7 @@ export type SemanticRoutingTurnOutcome =
           action:
             | 'request_settings_entry'
             | 'request_settings_controls'
+            | 'find_settings_file'
             | 'edit_settings_draft'
             | 'select_option'
             | 'request_contextual_help';

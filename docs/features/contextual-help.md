@@ -68,3 +68,7 @@ No state, queue DTO or persisted help/deferred-intent payload is added. Existing
 ## Settings entry and recovery (2026-12-06)
 
 Help remains informational, while explicit settings orders can propose `request_settings_entry`; see [settings](./contextual-settings-entry.md). Reviewed content v3 points to `/ajustes` and its delivered entry action so the continuation works independently of the router. Questions neither issue new bindings nor remember later entry. Settings-stage guidance describes the current reviewed screen and preserves its deadline/candidate.
+
+## File-stage help (2026-12-07)
+
+Settings-owned dispatch answers file/search guidance from the current presented screen: recent choices, `buscar Nombre`, a requested plain name or a supported HTTPS Google Sheets/Drive link. Back/cancel/final activation point to current controls. Mapping/category/payment help preserves candidate, binding/deadline/queue/active destination. Idle settings overview reflects the wired handler; entry still opens the root. See [file interaction](./contextual-settings-entry.md#file-destination-interaction-2026-12-07).

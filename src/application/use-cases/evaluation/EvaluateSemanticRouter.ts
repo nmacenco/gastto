@@ -93,6 +93,14 @@ export function decisionsEqual(a: ConversationDecision, b: ConversationDecision)
   if (a.action !== b.action) return false;
   if (a.action === 'request_contextual_help')
     return b.action === 'request_contextual_help' && a.topic === b.topic;
+  if (a.action === 'find_settings_file')
+    return (
+      b.action === 'find_settings_file' && a.kind === b.kind && a.userReference === b.userReference
+    );
+  if (a.action === 'edit_settings_draft')
+    return b.action === 'edit_settings_draft' && a.kind === b.kind;
+  if (a.action === 'request_settings_controls')
+    return b.action === 'request_settings_controls' && a.intent === b.intent;
   if (a.action === 'select_option')
     return b.action === 'select_option' && a.userReference === b.userReference;
   if (a.action === 'request_clarification')

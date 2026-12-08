@@ -15,7 +15,10 @@ import type { SettingsActionPresenter } from '../../ports/output/settings-action
 import type { TransitionConversationState } from '../conversation/TransitionConversationState';
 import type { ValidateConversationSnapshot } from '../../services/semantic-router/ValidateConversationSnapshot';
 import {
+  settingsPresentationSchema,
   settingsSourceHash,
+  fileChangeEvidence,
+  isFileSettingsCandidate,
   currentSettingsPresentation,
   parseSettingsPresentation,
   settingsScreen,
@@ -87,8 +90,9 @@ export class RequestSettingsControls {
   async execute(input: SettingsControlsInput): Promise<SettingsControlsOutcome> {
     const checked = await this.current(input);
     if (!checked) return { status: 'stale_context' };
-    const { state, config } = checked;
-    const screen = settingsScreen(state);
+    const { config } = checked;
+    let { state } = checked;
+    let screen = settingsScreen(state);
     if (!screen) return { status: 'blocked_active_flow' };
     if (
       screen === 'root' &&
@@ -106,6 +110,51 @@ export class RequestSettingsControls {
       state.statePayload.sourceConfigId !== config?.id
     )
       return { status: 'stale_context' };
+    const file = isFileSettingsCandidate(state);
+    const version = state.statePayload?.settingsInteractionVersion;
+    if (version !== undefined && version !== (file ? 2 : 1)) return { status: 'stale_context' };
+    if (
+      file &&
+      (!config ||
+        config.provider !== 'google' ||
+        !state.statePayload?.flowId ||
+        !state.statePayload.fileId ||
+        !state.statePayload.fileName ||
+        (state.statePayload.settingsFileChange !== undefined &&
+          !fileChangeEvidence(state.statePayload)))
+    )
+      return { status: 'stale_context' };
+    const fileEvidence = fileChangeEvidence(state.statePayload);
+    if (
+      file &&
+      (version !== undefined ||
+        state.statePayload?.settingsPresentation !== undefined ||
+        state.statePayload?.settingsFileChange !== undefined) &&
+      !fileEvidence
+    )
+      return { status: 'stale_context' };
+    if (fileEvidence && fileEvidence.sourceConfigHash !== settingsSourceHash(config))
+      return { status: 'stale_context' };
+    if (file && screen === 'columns') {
+      // Only an unmarked legacy draft may restart here. V2 never grants column reuse.
+      if (fileEvidence) return { status: 'stale_context' };
+      const payload = { ...state.statePayload };
+      for (const key of [
+        'step',
+        'proposalId',
+        'accessVerifiedAt',
+        'preview',
+        'headerRowIndex',
+        'mappings',
+        'categories',
+        'stage',
+        'paymentMethods',
+        'paymentColumnMapped',
+      ])
+        delete payload[key];
+      state = { ...state, currentState: 'SETTINGS_SHEET', statePayload: payload };
+      screen = 'sheet';
+    }
     const description =
       screen === 'entry'
         ? {
@@ -132,10 +181,21 @@ export class RequestSettingsControls {
       return { status: 'stale_context' };
     const payload = {
       ...state.statePayload,
-      ...(screen === 'entry' ? {} : { settingsInteractionVersion: 1 }),
+      ...(screen === 'entry' ? {} : { settingsInteractionVersion: file ? 2 : 1 }),
+      ...(file
+        ? {
+            files: state.statePayload?.files ?? [],
+            settingsFileChange: fileEvidence ?? {
+              version: 2,
+              kind: 'file-change',
+              sourceConfigId: config!.id,
+              sourceConfigHash: settingsSourceHash(config),
+            },
+          }
+        : {}),
     };
-    const presentation: SettingsPresentation = {
-      version: 1,
+    const presentation = settingsPresentationSchema.parse({
+      ...(file ? { version: 2 as const, kind: 'file-change' as const } : { version: 1 as const }),
       reference: randomBytes(16).toString('base64url'),
       revision: (previous?.revision ?? 0) + 1,
       screen,
@@ -146,7 +206,7 @@ export class RequestSettingsControls {
       presentedAt: null,
       actions: description.actions,
       options: description.options,
-    };
+    });
     const saved = await this.deps.transition.execute({
       userId: input.userId,
       targetState: state.currentState,
@@ -158,7 +218,7 @@ export class RequestSettingsControls {
     const labels = {
       e: 'Abrir configuración',
       c: 'Continuar revisión',
-      a: 'Activar esta hoja',
+      a: file ? 'Activar esta planilla' : 'Activar esta hoja',
       b: 'Volver',
       x: 'Cancelar',
     };
@@ -195,7 +255,7 @@ export class RequestSettingsControls {
       expected: this.deps.transition.precondition(saved.state, 'unexpired'),
     });
     if (latest.status !== 'current') return { status: 'stale_context' };
-    await this.deps.transition.execute({
+    const marked = await this.deps.transition.execute({
       userId: input.userId,
       targetState: state.currentState,
       expected: this.deps.transition.precondition(saved.state, 'unexpired'),
@@ -205,7 +265,7 @@ export class RequestSettingsControls {
       },
       expiresAt: state.expiresAt,
     });
-    return { status: 'presented' };
+    return { status: marked.status === 'updated' ? 'presented' : 'stale_context' };
   }
 
   async isCommittedActivation(

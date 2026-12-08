@@ -129,8 +129,8 @@ const REPORTED_RECEIPT =
 const ROUTER_METADATA = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v12',
-  contractVersion: 'semantic-contract-v10' as const,
+  promptVersion: 'semantic-openai-v13',
+  contractVersion: 'semantic-contract-v11' as const,
   latencyMs: 11,
   inputTokens: 18,
   outputTokens: 4,
@@ -532,6 +532,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     );
     const modes: Record<string, SemanticRoutingMode> = {
       SETTINGS_MENU: initialMode,
+      SETTINGS_FILE: initialMode,
       SETTINGS_SHEET: initialMode,
       SETTINGS_MAPPING: initialMode,
       SETTINGS_CATEGORIES: initialMode,
@@ -752,7 +753,23 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     ]);
     const flow = new SettingsDestinationFlow({
       configRepository: h.deps.spreadsheetConfigRepository,
-      cloudStorage: {},
+      cloudStorage: {
+        listRecentSpreadsheets: async () => [
+          { id: 'new-file', name: 'Viaje' },
+          { id: 'other-file', name: 'Casa' },
+        ],
+        searchSpreadsheets: async () => [{ id: 'searched-file', name: 'Viaje encontrado' }],
+        validateFileAccess: async () => ({ kind: 'accessible' }),
+      },
+      authorizeFileInteraction: async ({
+        userId,
+        externalId,
+        channel,
+      }: {
+        userId: string;
+        externalId: string;
+        channel: 'telegram' | 'whatsapp';
+      }) => (await h.deps.userRepo.findByMessagingIdentity(channel, externalId))?.userId === userId,
       mappingRepository: new DrizzleColumnMappingRepository(db),
       spreadsheetPortFactory: { create: () => ({ listSheets }) },
       accessPortFactory: {
@@ -816,6 +833,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         ...(h.deps.startSettingsReauthorization
           ? [{ position: 2, label: 'Volver a autorizar Google' }]
           : []),
+        { position: 3, label: 'Cambiar planilla' },
         { position: 4, label: 'Cambiar hoja' },
       ],
     });
@@ -832,10 +850,24 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     const previous = h.routerDecide.getMockImplementation()!;
     h.routerDecide.mockImplementation((input) => {
       let decision;
-      if (['Quiero cambiar de hoja', 'configuración'].includes(input.rawMessage))
+      if (
+        ['Quiero cambiar de hoja', 'Quiero cambiar de archivo', 'configuración'].includes(
+          input.rawMessage,
+        )
+      )
         decision = { action: 'request_settings_entry' };
+      else if (input.state === 'SETTINGS_FILE' && input.rawMessage.startsWith('buscar '))
+        decision = {
+          action: 'find_settings_file',
+          kind: 'search',
+          userReference: input.rawMessage.slice(7),
+        };
+      else if (input.state === 'SETTINGS_FILE' && input.rawMessage.startsWith('https://'))
+        decision = { action: 'find_settings_file', kind: 'link', userReference: input.rawMessage };
       else if (input.state.startsWith('SETTINGS_'))
-        decision = ['2', '4', 'la segunda', 'sí', 'no'].includes(input.rawMessage)
+        decision = ['1', '2', '3', '4', 'Viaje', 'la segunda', 'sí', 'no'].includes(
+          input.rawMessage,
+        )
           ? { action: 'select_option', userReference: input.rawMessage }
           : { action: 'request_settings_controls', intent: 'confirm' };
       return decision
@@ -900,6 +932,85 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     expect(h.deleteRow).not.toHaveBeenCalled();
   });
 
+  it.each(['recent', 'search', 'link'] as const)(
+    'completes file %s through real webhook/queue/state and commits once after failed notification',
+    async (path) => {
+      const h = await buildHarness();
+      const settings = wireSettings(h);
+      const original = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+      const historical = await h.expenseRepo.create({
+        userId: h.userId,
+        spreadsheetId: original!.id,
+        concepto: 'Historical fixture',
+        monto: 10,
+        moneda: 'EUR',
+        categoria: null,
+        categoryId: null,
+        subcategoryId: null,
+        subcategoria: null,
+        fechaGasto: new Date('2026-01-01'),
+        medioPago: null,
+        sheetName: original!.sheetName,
+        rowIndex: 7,
+        categoriaConfidence: null,
+        rawMessage: 'fixture',
+        isDeleted: false,
+        deletedAt: null,
+      });
+      await deliverWebhookAndProcess(h, 'Quiero cambiar de archivo', 99801);
+      expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('SETTINGS_MENU');
+      await deliverWebhookAndProcess(h, '3', 99802, true);
+      expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('SETTINGS_FILE');
+      if (path === 'search') {
+        await deliverWebhookAndProcess(h, 'buscar Viaje', 99803, true);
+        await deliverWebhookAndProcess(h, '1', 99804, true);
+      } else if (path === 'link')
+        await deliverWebhookAndProcess(
+          h,
+          'https://docs.google.com/spreadsheets/d/link-file/edit',
+          99804,
+          true,
+        );
+      else await deliverWebhookAndProcess(h, 'Viaje', 99804, true);
+      expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('SETTINGS_SHEET');
+      const calls = h.routerDecide.mock.calls.length;
+      h.setMode('off');
+      h.routerDecide.mockRejectedValue(new Error('router unavailable'));
+      await settingsClick(h, 'o', 99805, 2);
+      expect((await h.stateRepo.findByUserId(h.userId))?.statePayload?.step).toBe('review');
+      await settingsClick(h, 'c', 99806);
+      await settingsClick(h, 'c', 99807);
+      expect((await h.deps.spreadsheetConfigRepository.findByUserId(h.userId))?.id).toBe(
+        original?.id,
+      );
+      const ref = currentSettingsPresentation(
+        (await h.stateRepo.findByUserId(h.userId))!,
+      )!.reference;
+      const messaging = h.deps.messagingAdapters.telegram;
+      const send = vi.spyOn(messaging, 'sendMessage');
+      send.mockRejectedValueOnce(new Error('send after commit'));
+      await settingsClick(h, 'a', 99808);
+      const active = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+      expect(active?.fileId).toBe(
+        path === 'search' ? 'searched-file' : path === 'link' ? 'link-file' : 'new-file',
+      );
+      expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('IDLE');
+      await settingsClick(h, 'a', 99809, undefined, ref);
+      const versions = await db
+        .select()
+        .from(schema.spreadsheetConfigs)
+        .where(eq(schema.spreadsheetConfigs.userId, h.userId));
+      expect(versions).toHaveLength(2);
+      expect(versions.filter((v) => v.isActive)).toHaveLength(1);
+      expect(versions.find((v) => v.id === original?.id)?.fileId).toBe(original?.fileId);
+      expect(await h.expenseRepo.findLatestByUserId(h.userId)).toEqual(historical);
+      expect(h.routerDecide).toHaveBeenCalledTimes(calls);
+      expect(h.appendRow).not.toHaveBeenCalled();
+      expect(h.deleteRow).not.toHaveBeenCalled();
+      expect(settings.token).toHaveBeenCalled();
+    },
+  );
+
   it('blocks settings during review, does not retain entry and requires a fresh idle request', async () => {
     const h = await buildHarness();
     wireSettings(h);
@@ -950,6 +1061,56 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     expect(h.routerDecide).not.toHaveBeenCalled();
     await deliverWebhookAndProcess(h, '/cancelar', 99206);
     expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('IDLE');
+  });
+
+  it('stops file selection after actual Redis ownership loss and preserves the presented candidate', async () => {
+    const h = await buildHarness();
+    const settings = wireSettings(h);
+    await deliverWebhookAndProcess(h, 'Quiero cambiar de archivo', 99701);
+    await settingsClick(h, 'o', 99702, 3);
+    const before = await h.stateRepo.findByUserId(h.userId);
+    settings.token.mockImplementationOnce(async () => {
+      await redis.set('process-message:lock:' + h.userId, 'file-successor', 'PX', 60000);
+      return { accessToken: 'settings-test-token' };
+    });
+    await settingsClick(h, 'o', 99703, 1);
+    expect(settings.listSheets).not.toHaveBeenCalled();
+    expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+    expect(await redis.get('process-message:lock:' + h.userId)).toBe('file-successor');
+  });
+
+  it('recovers old Telegram file payload before interpreting queued legacy text', async () => {
+    const h = await buildHarness();
+    const settings = wireSettings(h);
+    const source = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+    await db
+      .update(schema.conversationStates)
+      .set({
+        currentState: 'SETTINGS_FILE',
+        expiresAt: new Date(Date.now() + 60000),
+        statePayload: {
+          flowId: 'legacy-file',
+          sourceConfigId: source!.id,
+          origin: 'file',
+          fileId: source!.fileId,
+          fileName: source!.fileName,
+          files: [{ id: 'new-file', name: 'Viaje' }],
+        },
+      })
+      .where(eq(schema.conversationStates.userId, h.userId));
+    const calls = h.routerDecide.mock.calls.length;
+    await deliverWebhookAndProcess(h, '1', 99711);
+    const recovered = await h.stateRepo.findByUserId(h.userId);
+    expect(recovered?.currentState).toBe('SETTINGS_FILE');
+    expect(currentSettingsPresentation(recovered!)).toMatchObject({
+      version: 2,
+      kind: 'file-change',
+      screen: 'file',
+    });
+    expect(h.routerDecide).toHaveBeenCalledTimes(calls);
+    expect(settings.listSheets).not.toHaveBeenCalled();
+    await settingsClick(h, 'o', 99712, 1);
+    expect((await h.stateRepo.findByUserId(h.userId))?.currentState).toBe('SETTINGS_SHEET');
   });
 
   it('stops settings provider work after losing actual Redis ownership during token admission', async () => {
@@ -2012,9 +2173,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         policyOutcome: 'allowed_enabled',
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v12',
-        contractVersion: 'semantic-contract-v10',
-        policyVersion: 'semantic-policy-v11',
+        promptVersion: 'semantic-openai-v13',
+        contractVersion: 'semantic-contract-v11',
+        policyVersion: 'semantic-policy-v12',
         latencyMs: 11,
       }),
       expect.objectContaining({ state: 'EXPENSE_REVIEW', policyOutcome: 'deterministic_bypass' }),

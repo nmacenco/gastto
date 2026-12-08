@@ -171,6 +171,58 @@ describe('parseGoogleSpreadsheetLink', () => {
 
 describe('SettingsDestinationFlow', () => {
   it.each([
+    { channel: 'whatsapp' as const, account: {} },
+    { channel: 'telegram' as const, account: { accountChangeRequestId: 'request-1' } },
+  ])(
+    'rejects extra category separators in legacy $channel reviews ($account)',
+    async ({ channel, account }) => {
+      const t = setup();
+      const reviewed = state('SETTINGS_CATEGORIES', {
+        ...payload,
+        ...account,
+        origin: 'file',
+        headerRowIndex: 1,
+        mappings: [{ field: 'categoria', columnIndex: 1, columnHeader: 'Category' }],
+        categories: [{ name: 'Food', subcategories: ['Restaurant'] }],
+      });
+      const before = structuredClone(reviewed);
+      await t.flow.reply(reviewed, 'categorías: Viajes > Vuelos >> Hoteles', 'chat-1', channel);
+      expect(t.transition).not.toHaveBeenCalled();
+      expect(reviewed).toEqual(before);
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { channel: 'whatsapp' as const, account: {} },
+    { channel: 'telegram' as const, account: { accountChangeRequestId: 'request-1' } },
+  ])(
+    'preserves legacy category replacement for $channel ($account)',
+    async ({ channel, account }) => {
+      const t = setup();
+      await t.flow.reply(
+        state('SETTINGS_CATEGORIES', {
+          ...payload,
+          ...account,
+          origin: 'file',
+          headerRowIndex: 1,
+          mappings: [{ field: 'categoria', columnIndex: 1, columnHeader: 'Category' }],
+          categories: [{ name: 'Food', subcategories: ['Restaurant'] }],
+        }),
+        'categorías: viajes',
+        'chat-1',
+        channel,
+      );
+      expect(t.transition).toHaveBeenCalledOnce();
+      expect(t.transition.mock.calls[0]?.[0]).toMatchObject({
+        targetState: 'SETTINGS_CATEGORIES',
+        payload: { categories: [{ name: 'viajes', subcategories: [] }] },
+      });
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
     { channel: undefined, evidence: {} },
     { channel: 'telegram', evidence: {} },
     { channel: 'whatsapp', evidence: { settingsInteractionVersion: 1 } },
@@ -263,7 +315,7 @@ describe('SettingsDestinationFlow', () => {
 
   it('lists recent files in a guarded settings candidate', async () => {
     const t = setup();
-    await t.flow.startFile(state('SETTINGS_MENU', { flowId: 'menu' }), 'chat-1');
+    await t.flow.startFile(state('SETTINGS_MENU', { flowId: 'menu' }), 'chat-1', 'whatsapp');
     expect(t.listRecentSpreadsheets).toHaveBeenCalledWith('token', 'google');
     const write = t.transition.mock.calls[0]?.[0] as unknown as {
       targetState: string;
@@ -312,7 +364,7 @@ describe('SettingsDestinationFlow', () => {
 
   it('requires Drive discovery and Sheets scopes when starting a file change', async () => {
     const t = setup();
-    await t.flow.startFile(state('SETTINGS_MENU', { flowId: 'menu' }), 'chat-1');
+    await t.flow.startFile(state('SETTINGS_MENU', { flowId: 'menu' }), 'chat-1', 'whatsapp');
     expect(t.tokenService.getValidAccessToken).toHaveBeenCalledWith({
       userId: 'user-1',
       provider: 'google',
@@ -325,7 +377,7 @@ describe('SettingsDestinationFlow', () => {
 
   it('searches files and replaces the displayed list under the observed revision', async () => {
     const t = setup();
-    await t.flow.reply(state('SETTINGS_FILE', filePayload), 'buscar viaje', 'chat-1');
+    await t.flow.reply(state('SETTINGS_FILE', filePayload), 'buscar viaje', 'chat-1', 'whatsapp');
     expect(t.searchSpreadsheets).toHaveBeenCalledWith('token', 'google', 'viaje');
     const write = t.transition.mock.calls[0]?.[0] as unknown as {
       targetState: string;
@@ -338,7 +390,7 @@ describe('SettingsDestinationFlow', () => {
 
   it('selects a displayed file and lists its sheets without changing the active configuration', async () => {
     const t = setup();
-    await t.flow.reply(state('SETTINGS_FILE', filePayload), '2', 'chat-1');
+    await t.flow.reply(state('SETTINGS_FILE', filePayload), '2', 'chat-1', 'whatsapp');
     expect(t.validateFileAccess).toHaveBeenCalledWith('file-other', 'token', 'google');
     expect(t.listSheets).toHaveBeenCalledWith('file-other');
     const write = t.transition.mock.calls[0]?.[0] as unknown as {
@@ -361,6 +413,7 @@ describe('SettingsDestinationFlow', () => {
       }),
       '2',
       'chat-1',
+      'whatsapp',
     );
     const write = t.transition.mock.calls[0]?.[0] as unknown as {
       payload: Record<string, unknown>;
@@ -374,7 +427,7 @@ describe('SettingsDestinationFlow', () => {
   it('keeps the file candidate when the selected file has no sheets', async () => {
     const t = setup();
     t.listSheets.mockResolvedValue([]);
-    await t.flow.reply(state('SETTINGS_FILE', filePayload), '1', 'chat-1');
+    await t.flow.reply(state('SETTINGS_FILE', filePayload), '1', 'chat-1', 'whatsapp');
     expect(t.transition).not.toHaveBeenCalled();
     expect(t.sendMessage).toHaveBeenCalledWith('chat-1', expect.stringContaining('no tiene hojas'));
   });
@@ -386,6 +439,7 @@ describe('SettingsDestinationFlow', () => {
       state('SETTINGS_FILE', filePayload),
       'https://docs.google.com/spreadsheets/d/link_7/edit',
       'chat-1',
+      'whatsapp',
     );
     expect(t.validateFileAccess).toHaveBeenCalledWith('link_7', 'token', 'google');
     expect(t.transition).not.toHaveBeenCalled();
@@ -395,9 +449,9 @@ describe('SettingsDestinationFlow', () => {
   it('does not send a sheet list when a stale file selection loses its revision', async () => {
     const t = setup();
     t.transition.mockRejectedValue(new Error('stale'));
-    await expect(t.flow.reply(state('SETTINGS_FILE', filePayload), '1', 'chat-1')).rejects.toThrow(
-      'stale',
-    );
+    await expect(
+      t.flow.reply(state('SETTINGS_FILE', filePayload), '1', 'chat-1', 'whatsapp'),
+    ).rejects.toThrow('stale');
     expect(t.sendMessage).not.toHaveBeenCalled();
     expect(t.activate).not.toHaveBeenCalled();
   });
@@ -413,6 +467,7 @@ describe('SettingsDestinationFlow', () => {
       }),
       'sí',
       'chat-1',
+      'whatsapp',
     );
     expect(t.infer).toHaveBeenCalledOnce();
     expect(t.findBySpreadsheetId).not.toHaveBeenCalled();
@@ -425,6 +480,7 @@ describe('SettingsDestinationFlow', () => {
       state('SETTINGS_SHEET', { ...filePayload, sheets, fileId: 'file-new' }),
       '1',
       'chat-1',
+      'whatsapp',
     );
     expect(t.transition).not.toHaveBeenCalled();
     expect(t.activate).not.toHaveBeenCalled();
@@ -432,7 +488,7 @@ describe('SettingsDestinationFlow', () => {
 
   it('cancels a file candidate with a guarded payload clear', async () => {
     const t = setup();
-    await t.flow.reply(state('SETTINGS_FILE', filePayload), 'cancelar', 'chat-1');
+    await t.flow.reply(state('SETTINGS_FILE', filePayload), 'cancelar', 'chat-1', 'whatsapp');
     expect(t.transition).toHaveBeenCalledWith(
       expect.objectContaining({
         targetState: 'IDLE',
@@ -461,7 +517,7 @@ describe('SettingsDestinationFlow', () => {
   it('rejects a read-only destination while retaining the selection state', async () => {
     const t = setup();
     t.validateSpreadsheetAccess.mockResolvedValue({ kind: 'read-only', preview });
-    await t.flow.reply(state('SETTINGS_SHEET', payload), '2', 'chat-1');
+    await t.flow.reply(state('SETTINGS_SHEET', payload), '2', 'chat-1', 'whatsapp');
     expect(t.transition).not.toHaveBeenCalled();
     expect(t.sendMessage).toHaveBeenCalledWith(
       'chat-1',
@@ -475,6 +531,7 @@ describe('SettingsDestinationFlow', () => {
       state('SETTINGS_MAPPING', { ...payload, step: 'same-columns' }),
       'sí',
       'chat-1',
+      'whatsapp',
     );
     expect(t.findBySpreadsheetId).toHaveBeenCalledWith('config-old');
     expect(t.infer).not.toHaveBeenCalled();
@@ -495,6 +552,7 @@ describe('SettingsDestinationFlow', () => {
       state('SETTINGS_MAPPING', { ...payload, step: 'same-columns' }),
       'sí',
       'chat-1',
+      'whatsapp',
     );
     expect(t.infer).toHaveBeenCalledOnce();
     expect(t.transition).toHaveBeenCalledWith(
@@ -513,6 +571,7 @@ describe('SettingsDestinationFlow', () => {
       }),
       'monto=1',
       'chat-1',
+      'whatsapp',
     );
     const write = t.transition.mock.calls[0]?.[0] as unknown as {
       payload: { mappings: unknown[] };
@@ -568,7 +627,7 @@ describe('SettingsDestinationFlow', () => {
       mappings: [{ field: 'categoria', columnIndex: 1, columnHeader: 'Category' }],
       categories: [{ name: 'Food', subcategories: [] }],
     };
-    await t.flow.reply(state('SETTINGS_CATEGORIES', reviewed), 'confirmar', 'chat-1');
+    await t.flow.reply(state('SETTINGS_CATEGORIES', reviewed), 'confirmar', 'chat-1', 'whatsapp');
     expect(t.activate).not.toHaveBeenCalled();
     expect(t.detectPaymentMethods).toHaveBeenCalledOnce();
     await t.flow.reply(
@@ -580,6 +639,7 @@ describe('SettingsDestinationFlow', () => {
       }),
       'confirmar',
       'chat-1',
+      'whatsapp',
     );
     const activation = t.activate.mock.calls[0]?.[0] as unknown as {
       candidate: { sourceConfigId: string; fileId: string };
@@ -600,6 +660,7 @@ describe('SettingsDestinationFlow', () => {
       }),
       'confirmar',
       'chat-1',
+      'whatsapp',
     );
     expect(t.sendMessage).not.toHaveBeenCalled();
   });
@@ -613,12 +674,12 @@ describe('SettingsDestinationFlow', () => {
       categories: [{ name: 'Food', subcategories: [] }],
     };
     t.detectPaymentMethods.mockRejectedValueOnce(new Error('provider unavailable'));
-    await t.flow.reply(state('SETTINGS_CATEGORIES', reviewed), 'confirmar', 'chat-1');
+    await t.flow.reply(state('SETTINGS_CATEGORIES', reviewed), 'confirmar', 'chat-1', 'whatsapp');
     expect(t.transition).not.toHaveBeenCalled();
     expect(t.activate).not.toHaveBeenCalled();
     expect(t.sendMessage).toHaveBeenCalledWith('chat-1', expect.stringContaining('reintentar'));
 
-    await t.flow.reply(state('SETTINGS_CATEGORIES', reviewed), 'confirmar', 'chat-1');
+    await t.flow.reply(state('SETTINGS_CATEGORIES', reviewed), 'confirmar', 'chat-1', 'whatsapp');
     expect(t.transition).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
@@ -636,13 +697,23 @@ describe('SettingsDestinationFlow', () => {
       paymentMethods: ['Visa'],
       paymentColumnMapped: true,
     };
-    await t.flow.reply(state('SETTINGS_CATEGORIES', paymentReview), 'agregar Efectivo', 'chat-1');
+    await t.flow.reply(
+      state('SETTINGS_CATEGORIES', paymentReview),
+      'agregar Efectivo',
+      'chat-1',
+      'whatsapp',
+    );
     expect(t.transition.mock.calls[1]?.[0]).toMatchObject({
       payload: { paymentMethods: ['Visa', 'Efectivo'] },
     });
     expect(t.activate).not.toHaveBeenCalled();
 
-    await t.flow.reply(state('SETTINGS_CATEGORIES', paymentReview), 'cancelar', 'chat-1');
+    await t.flow.reply(
+      state('SETTINGS_CATEGORIES', paymentReview),
+      'cancelar',
+      'chat-1',
+      'whatsapp',
+    );
     expect(t.transition.mock.calls[2]?.[0]).toMatchObject({ targetState: 'IDLE', payload: null });
     expect(t.activate).not.toHaveBeenCalled();
     expect(config.fileId).toBe('file-old');
@@ -659,7 +730,7 @@ describe('SettingsDestinationFlow', () => {
       mappings: [{ field: 'categoria', columnIndex: 1, columnHeader: 'Category' }],
       categories: [{ name: 'Food', subcategories: [] }],
     };
-    await t.flow.reply(state('SETTINGS_CATEGORIES', reviewed), 'confirmar', 'chat-1');
+    await t.flow.reply(state('SETTINGS_CATEGORIES', reviewed), 'confirmar', 'chat-1', 'whatsapp');
     await t.flow.reply(
       state('SETTINGS_CATEGORIES', {
         ...reviewed,
@@ -669,6 +740,7 @@ describe('SettingsDestinationFlow', () => {
       }),
       'confirmar',
       'chat-1',
+      'whatsapp',
     );
     const call = t.activate.mock.calls[0]?.[0] as unknown as {
       candidate: { sourceConfigId: string; fileId: string; fileName: string };
@@ -687,7 +759,7 @@ describe('SettingsDestinationFlow', () => {
 
   it('cancels only the observed flow and clears its payload', async () => {
     const t = setup();
-    await t.flow.reply(state('SETTINGS_MAPPING', payload), 'cancelar', 'chat-1');
+    await t.flow.reply(state('SETTINGS_MAPPING', payload), 'cancelar', 'chat-1', 'whatsapp');
     expect(t.transition).toHaveBeenCalledWith(
       expect.objectContaining({
         targetState: 'IDLE',
@@ -706,7 +778,7 @@ describe('SettingsDestinationFlow', () => {
     async (rawMessage) => {
       const t = setup();
       t.validateFileAccess.mockResolvedValue({ kind: 'unsupported-type' });
-      await t.flow.reply(state('SETTINGS_FILE', filePayload), rawMessage, 'chat');
+      await t.flow.reply(state('SETTINGS_FILE', filePayload), rawMessage, 'chat', 'whatsapp');
       expect(t.listSheets).not.toHaveBeenCalled();
       expect(t.activate).not.toHaveBeenCalled();
       expect(t.transition).not.toHaveBeenCalled();
@@ -821,6 +893,32 @@ describe('migrated sheet settings with real guarded state', () => {
     expect(p.f.config.sheetName).toBe('Actual');
   });
 
+  it('preserves existing categories when adding one to a sheet candidate', async () => {
+    const p = await prepared();
+    await p.select('2');
+    await p.present();
+    await p.select('sí');
+    await p.present();
+    await p.action('c');
+    await p.present();
+    expect(
+      await p.f.run(() =>
+        p.dispatch.execute({
+          ...p.f.input(),
+          rawMessage: 'categorías: viajes',
+          receivedAt: new Date().toISOString(),
+          decision: { action: 'edit_settings_draft', kind: 'categories' },
+        }),
+      ),
+    ).toEqual({ status: 'advanced' });
+    expect(p.f.state().statePayload?.categories).toEqual([
+      { name: 'Food', subcategories: [] },
+      { name: 'viajes', subcategories: [] },
+    ]);
+    expect(p.f.config.sheetName).toBe('Actual');
+    expect(p.t.activate).not.toHaveBeenCalled();
+  });
+
   it('preserves stage, deadline and bindings for help and written confirmation requests', async () => {
     const p = await prepared();
     const before = structuredClone(p.f.state());
@@ -875,7 +973,7 @@ describe('migrated sheet settings with real guarded state', () => {
       return Promise.resolve({ status: 'activated', configurationId: 'new-config', state });
     });
     p.t.sendMessage.mockRejectedValueOnce(new Error('response failed'));
-    await expect(p.action('a')).rejects.toThrow('response failed');
+    expect(await p.action('a')).toEqual({ status: 'activated' });
     expect(p.f.state().currentState).toBe('IDLE');
     expect(p.f.state().statePayload).toHaveProperty('settingsActivationReceipt');
     expect(await p.action('a', final)).toEqual({ status: 'stale_context' });
@@ -901,4 +999,743 @@ describe('migrated sheet settings with real guarded state', () => {
     await expect(p.select('2')).rejects.toThrow();
     expect(p.t.validateSpreadsheetAccess).not.toHaveBeenCalled();
   });
+});
+
+function fileFixture() {
+  const ports = setup();
+  const f = settingsFixture({
+    currentState: 'SETTINGS_MENU',
+    statePayload: { flowId: 'root', settingsInteractionVersion: 1 },
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+  const authorize = vi.fn((input: { externalId: string; channel: string }) =>
+    Promise.resolve(input.externalId === 'chat' && input.channel === 'telegram'),
+  );
+  const flow = new SettingsDestinationFlow({
+    ...ports.deps,
+    transitionState: f.transition,
+    configRepository: { ...ports.deps.configRepository, findByUserId: f.findConfig },
+    snapshotValidator: new ValidateConversationSnapshot(f.repo, (id) =>
+      f.transition.isExecutionCurrent(id),
+    ),
+    authorizeFileInteraction: authorize,
+  });
+  const presented = async () => f.run(() => f.controls.execute(f.input()));
+  const start = async () => {
+    await f.run(() => flow.startFile(f.state(), 'chat', 'telegram'));
+    await presented();
+  };
+  const input = () => ({
+    ...f.input(),
+    presentationReference: currentSettingsPresentation(f.state())!.reference,
+    receivedAt: new Date().toISOString(),
+  });
+  const choose = async (position: number) =>
+    f.run(() => flow.selectDisplayedFile({ ...input(), position }));
+  const find = async (kind: 'search' | 'link', rawMessage: string, userReference = rawMessage) =>
+    f.run(() => flow.findFile({ ...input(), kind, rawMessage, userReference }));
+  const action = async (action: 'c' | 'a' | 'b' | 'x') =>
+    f.run(() =>
+      flow.handleAction({
+        ...f.input(),
+        action,
+        reference: currentSettingsPresentation(f.state())!.reference,
+        receivedAt: new Date().toISOString(),
+        sourceMessageId: 'click',
+      }),
+    );
+  return { ...ports, f, flow, authorize, start, presented, input, choose, find, action };
+}
+
+describe('presented file destination v2', () => {
+  async function categoryReview(categories?: Array<{ name: string; subcategories: string[] }>) {
+    const t = fileFixture();
+    t.validateSpreadsheetAccess.mockResolvedValue({
+      kind: 'success',
+      preview: {
+        ...preview,
+        rows: [
+          { index: 1, values: ['Amount', 'Category', 'Subcategory'] },
+          { index: 2, values: [5, 'Servicios', 'Electricidad'] },
+        ],
+      },
+    });
+    t.infer.mockResolvedValue({
+      mappings: [
+        { gasttoField: 'monto', columnIndex: 0, columnHeader: 'Amount', confidence: 'alta' },
+        { gasttoField: 'categoria', columnIndex: 1, columnHeader: 'Category', confidence: 'alta' },
+        {
+          gasttoField: 'subcategoria',
+          columnIndex: 2,
+          columnHeader: 'Subcategory',
+          confidence: 'alta',
+        },
+      ],
+      noHeaderFound: false,
+      unmappedFields: [],
+    });
+    vi.spyOn(t.deps.categoryHierarchyReaderFactory, 'create').mockReturnValue({
+      readHierarchy: vi.fn().mockResolvedValue({
+        categories: ['Servicios', 'Vivienda'],
+        pairs: [
+          { category: 'Servicios', subcategory: 'Electricidad' },
+          { category: 'Servicios', subcategory: 'Agua' },
+          { category: 'Vivienda', subcategory: 'Alquiler' },
+        ],
+        orphanSubcategories: [],
+      }),
+    });
+    await t.start();
+    await t.choose(2);
+    await t.presented();
+    await t.f.run(() => t.flow.selectDisplayedSheet({ ...t.input(), position: 2 }));
+    await t.presented();
+    await t.action('c');
+    if (categories)
+      t.f.setState({
+        ...t.f.state(),
+        statePayload: { ...t.f.state().statePayload, categories },
+      });
+    await t.presented();
+    const dispatch = new DispatchSettingsInteraction(t.f.controls, t.flow);
+    const edit = (rawMessage: string) =>
+      t.f.run(() =>
+        dispatch.execute({
+          ...t.f.input(),
+          rawMessage,
+          receivedAt: new Date().toISOString(),
+          decision: { action: 'edit_settings_draft', kind: 'categories' },
+        }),
+      );
+    return { ...t, edit };
+  }
+
+  it('unions initially colliding parents and children while preserving the first names and observed state', async () => {
+    const existing = [
+      { name: 'Café', subcategories: ['Bar'] },
+      { name: 'Cafe', subcategories: ['Grano', 'bar'] },
+      { name: 'CAFÉ', subcategories: ['GRANO', 'Molino'] },
+      { name: 'Vivienda', subcategories: ['Alquiler'] },
+    ];
+    const before = structuredClone(existing);
+    const t = await categoryReview(existing);
+    const observed = t.f.state();
+    const active = structuredClone(t.f.config);
+    expect(await t.edit('categorías: viajes')).toEqual({ status: 'advanced' });
+    expect(t.f.state().statePayload?.categories).toEqual([
+      { name: 'Café', subcategories: ['Bar', 'Grano', 'Molino'] },
+      { name: 'Vivienda', subcategories: ['Alquiler'] },
+      { name: 'viajes', subcategories: [] },
+    ]);
+    expect(observed.statePayload?.categories).toEqual(before);
+    expect(currentSettingsPresentation(t.f.state())).toBeNull();
+    expect((await t.presented()).status).toBe('presented');
+    expect(t.f.config).toEqual(active);
+    expect(t.activate).not.toHaveBeenCalled();
+  });
+
+  it('adds a category without replacing the reviewed hierarchy or accepting old controls', async () => {
+    const t = await categoryReview();
+    const original = [
+      { name: 'Servicios', subcategories: ['Electricidad', 'Agua'] },
+      { name: 'Vivienda', subcategories: ['Alquiler'] },
+    ];
+    expect(t.f.state().statePayload?.categories).toEqual(original);
+    const oldReference = currentSettingsPresentation(t.f.state())!.reference;
+    const active = structuredClone(t.f.config);
+    expect(await t.edit('categorías: viajes')).toEqual({ status: 'advanced' });
+    expect(t.f.state().statePayload?.categories).toEqual([
+      ...original,
+      { name: 'viajes', subcategories: [] },
+    ]);
+    expect(currentSettingsPresentation(t.f.state())).toBeNull();
+    expect((await t.presented()).status).toBe('presented');
+    expect(t.f.presenter.present.mock.calls.at(-1)?.[0].text).toContain(
+      'Servicios > Electricidad, Agua',
+    );
+    expect(
+      await t.f.run(() =>
+        t.flow.handleAction({
+          ...t.f.input(),
+          action: 'c',
+          reference: oldReference,
+          receivedAt: new Date().toISOString(),
+          sourceMessageId: 'old-click',
+        }),
+      ),
+    ).toEqual({ status: 'stale_context' });
+    expect(t.f.config).toEqual(active);
+    expect(t.activate).not.toHaveBeenCalled();
+  });
+
+  it.each(['categorías', 'categorias'])(
+    'merges children and repeated edits without duplicating normalized names (%s)',
+    async (prefix) => {
+      const t = await categoryReview();
+      const original = t.f.state();
+      const command = `${prefix}: SERVICIOS > agua, Gas; Viajes > Tren; viajes > tren`;
+      const expected = [
+        { name: 'Servicios', subcategories: ['Electricidad', 'Agua', 'Gas'] },
+        { name: 'Vivienda', subcategories: ['Alquiler'] },
+        { name: 'Viajes', subcategories: ['Tren'] },
+      ];
+      expect(await t.edit(command)).toEqual({ status: 'advanced' });
+      expect(t.f.state().statePayload?.categories).toEqual(expected);
+      expect(original.statePayload?.categories).toEqual([
+        { name: 'Servicios', subcategories: ['Electricidad', 'Agua'] },
+        { name: 'Vivienda', subcategories: ['Alquiler'] },
+      ]);
+      expect((await t.presented()).status).toBe('presented');
+      expect(await t.edit(command)).toEqual({ status: 'advanced' });
+      expect(t.f.state().statePayload?.categories).toEqual(expected);
+      await t.presented();
+      await t.action('c');
+      expect(t.f.state().statePayload?.stage).toBe('payment_methods');
+      expect(t.f.state().statePayload?.categories).toEqual(expected);
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    'categorías:',
+    'categorias: Servicios > Gas > Otra',
+    'categorias: Viajes > Vuelos >> Hoteles',
+    'categorías: Viajes > Vuelos >',
+    'categorías: Viajes > Vuelos >>> Hoteles',
+    'categorías: viajes; Viajes > Vuelos >> Hoteles',
+    'categorías: Servicios > Gas; Viajes > Vuelos >> Hoteles',
+    'categorías: Servicios > Gas,',
+    `categorías: ${'a'.repeat(201)}`,
+  ])('preserves the complete draft and controls for an invalid edit (%s)', async (command) => {
+    const t = await categoryReview();
+    const before = structuredClone(t.f.state());
+    expect(await t.edit(command)).toEqual({ status: 'unavailable' });
+    expect(t.f.state()).toEqual(before);
+    expect(currentSettingsPresentation(t.f.state())).not.toBeNull();
+    expect(t.activate).not.toHaveBeenCalled();
+  });
+
+  it('uses the displayed identity, preserves discovery and always infers a fresh mapping', async () => {
+    const t = fileFixture();
+    await t.start();
+    expect(currentSettingsPresentation(t.f.state())).toMatchObject({
+      version: 2,
+      kind: 'file-change',
+      screen: 'file',
+    });
+    expect(await t.choose(2)).toEqual({ status: 'advanced' });
+    expect(t.validateFileAccess).toHaveBeenCalledWith('file-other', 'token', 'google');
+    expect(t.f.state().statePayload).toMatchObject({
+      fileId: 'file-other',
+      settingsInteractionVersion: 2,
+      files: filePayload.files,
+    });
+    await t.presented();
+    expect(await t.f.run(() => t.flow.selectDisplayedSheet({ ...t.input(), position: 2 }))).toEqual(
+      { status: 'advanced' },
+    );
+    expect(t.f.state().statePayload).toMatchObject({ sheetName: 'New', step: 'review' });
+    expect(t.infer).toHaveBeenCalledOnce();
+    expect(t.findBySpreadsheetId).not.toHaveBeenCalled();
+    expect(t.activate).not.toHaveBeenCalled();
+    expect(t.f.config.fileId).toBe('file');
+    await t.presented();
+    await t.action('c');
+    await t.presented();
+    await t.action('c');
+    await t.presented();
+    const text = t.f.presenter.present.mock.calls.at(-1)?.[0];
+    expect(text?.text).toContain('https://docs.google.com/spreadsheets/d/file-other/edit');
+    expect(text?.buttons.flat().map((button) => button.text)).toContain('Activar esta planilla');
+  });
+  it('searches through a presented input step and invalidates earlier choices', async () => {
+    const t = fileFixture();
+    await t.start();
+    const old = t.input();
+    expect(await t.find('search', 'buscar')).toEqual({ status: 'advanced' });
+    await t.presented();
+    expect(currentSettingsPresentation(t.f.state())?.options).toEqual([]);
+    expect(await t.find('search', 'Viaje')).toEqual({ status: 'advanced' });
+    expect(t.searchSpreadsheets).toHaveBeenCalledWith('token', 'google', 'Viaje');
+    await t.presented();
+    expect(currentSettingsPresentation(t.f.state())?.options).toEqual([
+      { position: 1, label: 'Searched' },
+    ]);
+    const before = structuredClone(t.f.state());
+    expect(await t.f.run(() => t.flow.selectDisplayedFile({ ...old, position: 1 }))).toEqual({
+      status: 'stale_context',
+    });
+    expect(t.f.state()).toEqual(before);
+  });
+
+  it.each([
+    ['buscar Viaje', 'Inventado'],
+    ['no busques Viaje', 'Viaje'],
+    ['buscar Viaje y confirmá', 'Viaje'],
+    ['buscar A', 'A'],
+    ['buscar ' + 'a'.repeat(201), 'a'.repeat(201)],
+    ['buscar Viaje; activar', 'Viaje; activar'],
+  ])('does not search or mutate for ungrounded/mixed input %s', async (raw, reference) => {
+    const t = fileFixture();
+    await t.start();
+    const before = structuredClone(t.f.state());
+    expect(await t.find('search', raw, reference)).toEqual({ status: 'clarification_required' });
+    expect(t.searchSpreadsheets).not.toHaveBeenCalled();
+    expect(t.f.state()).toEqual(before);
+  });
+
+  it.each([
+    'https://docs.google.com/spreadsheets/d/link_7/edit',
+    'https://drive.google.com/open?id=link_7',
+  ])('validates a literal link and uses an honest label (%s)', async (url) => {
+    const t = fileFixture();
+    await t.start();
+    expect(await t.find('link', url)).toEqual({ status: 'advanced' });
+    expect(t.validateFileAccess).toHaveBeenCalledWith('link_7', 'token', 'google');
+    expect(t.f.state().statePayload).toMatchObject({
+      fileId: 'link_7',
+      fileName: 'Planilla del enlace',
+    });
+  });
+
+  it.each([
+    'https://evil.example/spreadsheets/d/x',
+    'http://docs.google.com/spreadsheets/d/x',
+    'https://docs.google.com/spreadsheets/d/x https://drive.google.com/open?id=y',
+    'https://user@docs.google.com/spreadsheets/d/x',
+  ])('rejects unsupported/multiple URLs %s', async (url) => {
+    const t = fileFixture();
+    await t.start();
+    const before = structuredClone(t.f.state());
+    expect(await t.find('link', url)).toEqual({ status: 'clarification_required' });
+    expect(t.validateFileAccess).not.toHaveBeenCalled();
+    expect(t.f.state()).toEqual(before);
+  });
+
+  it.each(['unsupported-type', 'inaccessible', 'no-sheets', 'read-only'] as const)(
+    'preserves the active target on %s',
+    async (failure) => {
+      const t = fileFixture();
+      await t.start();
+      if (failure === 'no-sheets') t.listSheets.mockResolvedValue([]);
+      else if (failure !== 'read-only') t.validateFileAccess.mockResolvedValue({ kind: failure });
+      if (failure === 'read-only') {
+        await t.choose(1);
+        await t.presented();
+        t.validateSpreadsheetAccess.mockResolvedValue({ kind: 'permission-denied' });
+        await t.f.run(() => t.flow.selectDisplayedSheet({ ...t.input(), position: 1 }));
+        expect(t.f.state().currentState).toBe('SETTINGS_SHEET');
+        expect(t.infer).not.toHaveBeenCalled();
+      } else {
+        const before = structuredClone(t.f.state());
+        expect((await t.choose(1)).status).toBe(
+          failure === 'unsupported-type' ? 'unsupported_type' : 'not_found',
+        );
+        expect(t.f.state()).toEqual(before);
+      }
+      expect(t.f.config.fileId).toBe('file');
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['token', 'validation', 'sheets'] as const)(
+    'rejects actual ownership loss during %s',
+    async (boundary) => {
+      const t = fileFixture();
+      await t.start();
+      const before = structuredClone(t.f.state());
+      if (boundary === 'token')
+        t.tokenService.getValidAccessToken.mockImplementationOnce(() => {
+          t.f.loseLease();
+          return Promise.resolve({ accessToken: 'token' });
+        });
+      if (boundary === 'validation')
+        t.validateFileAccess.mockImplementationOnce(() => {
+          t.f.loseLease();
+          return Promise.resolve({ kind: 'accessible' });
+        });
+      if (boundary === 'sheets')
+        t.listSheets.mockImplementationOnce(() => {
+          t.f.loseLease();
+          return Promise.resolve(sheets);
+        });
+      await t.choose(1).catch(() => undefined);
+      expect(t.f.state()).toEqual(before);
+      expect(t.activate).not.toHaveBeenCalled();
+      if (boundary === 'token') expect(t.validateFileAccess).not.toHaveBeenCalled();
+    },
+  );
+
+  it('goes back with discovery preserved and downstream approvals removed', async () => {
+    const t = fileFixture();
+    await t.start();
+    await t.choose(1);
+    await t.presented();
+    await t.f.run(() => t.flow.selectDisplayedSheet({ ...t.input(), position: 2 }));
+    await t.presented();
+    await t.action('c');
+    await t.presented();
+    await t.action('c');
+    await t.presented();
+    await t.action('b');
+    expect(t.f.state().statePayload).not.toHaveProperty('paymentMethods');
+    await t.presented();
+    await t.action('b');
+    expect(t.f.state().statePayload).not.toHaveProperty('categories');
+    await t.presented();
+    await t.action('b');
+    expect(t.f.state().statePayload).not.toHaveProperty('mappings');
+    await t.presented();
+    await t.action('b');
+    expect(t.f.state().currentState).toBe('SETTINGS_FILE');
+    await t.presented();
+    expect(currentSettingsPresentation(t.f.state())?.options).toHaveLength(2);
+    await t.action('b');
+    expect(t.f.state().currentState).toBe('SETTINGS_MENU');
+    await t.presented();
+    expect(currentSettingsPresentation(t.f.state())?.version).toBe(1);
+  });
+
+  it.each(['whatsapp', 'foreign', 'source', 'unseen'] as const)(
+    'rejects direct %s interaction without downgrade',
+    async (failure) => {
+      const t = fileFixture();
+      await t.start();
+      const original = t.input();
+      if (failure === 'source') t.f.config.sheetName = 'Changed';
+      if (failure === 'unseen')
+        t.f.setState({
+          ...t.f.state(),
+          statePayload: {
+            ...t.f.state().statePayload,
+            settingsPresentation: {
+              ...currentSettingsPresentation(t.f.state())!,
+              presentedAt: null,
+            },
+          },
+        });
+      const before = structuredClone(t.f.state());
+      const input = {
+        ...original,
+        position: 1,
+        ...(failure === 'whatsapp' ? { channel: 'whatsapp' as const } : {}),
+        ...(failure === 'foreign' ? { externalId: 'foreign' } : {}),
+      };
+      expect(await t.f.run(() => t.flow.selectDisplayedFile(input))).toEqual({
+        status: 'stale_context',
+      });
+      expect(t.f.state()).toEqual(before);
+      expect(t.validateFileAccess).not.toHaveBeenCalled();
+      await t.f
+        .run(() => t.flow.reply(t.f.state(), 'confirmar', 'chat', 'whatsapp'))
+        .catch(() => undefined);
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('clarifies duplicate labels and lets controls select their exact positions', async () => {
+    const t = fileFixture();
+    t.listRecentSpreadsheets.mockResolvedValue([
+      { id: 'first', name: 'Viaje' },
+      { id: 'second', name: 'Viaje' },
+    ]);
+    await t.start();
+    const dispatch = new DispatchSettingsInteraction(t.f.controls, t.flow);
+    expect(
+      await t.f.run(() =>
+        dispatch.execute({
+          ...t.f.input(),
+          decision: { action: 'select_option', userReference: 'Viaje' },
+          rawMessage: 'Viaje',
+          receivedAt: new Date().toISOString(),
+        }),
+      ),
+    ).toEqual({ status: 'clarification_required' });
+    await t.choose(2);
+    expect(t.validateFileAccess).toHaveBeenCalledWith('second', 'token', 'google');
+  });
+
+  it('recovers a validated old Telegram file list before accepting a new turn', async () => {
+    const t = fileFixture();
+    t.f.setState({
+      ...t.f.state(),
+      currentState: 'SETTINGS_FILE',
+      statePayload: { ...filePayload, sourceConfigId: 'config' },
+    });
+    await t.presented();
+    expect(currentSettingsPresentation(t.f.state())).toMatchObject({
+      version: 2,
+      kind: 'file-change',
+      screen: 'file',
+    });
+    await t.choose(1);
+    expect(t.f.state().currentState).toBe('SETTINGS_SHEET');
+  });
+
+  it('recovers legacy file column reuse through fresh sheet selection without renewing expiry', async () => {
+    const t = fileFixture();
+    const expiresAt = t.f.state().expiresAt;
+    t.f.setState({
+      ...t.f.state(),
+      currentState: 'SETTINGS_MAPPING',
+      statePayload: {
+        ...filePayload,
+        sourceConfigId: 'config',
+        fileId: 'file-new',
+        fileName: 'New Expenses',
+        sheetName: 'New',
+        sheets,
+        step: 'same-columns',
+        proposalId: 'legacy-proposal',
+        accessVerifiedAt: new Date().toISOString(),
+        preview: preview.rows,
+        headerRowIndex: 1,
+        mappings: [{ field: 'categoria', columnIndex: 1, columnHeader: 'Category' }],
+        categories: [{ name: 'Old', subcategories: [] }],
+        paymentMethods: ['Old card'],
+        paymentColumnMapped: true,
+        stage: 'payment_methods',
+      },
+    });
+    expect(await t.presented()).toEqual({ status: 'presented' });
+    expect(t.f.state()).toMatchObject({
+      currentState: 'SETTINGS_SHEET',
+      expiresAt,
+      statePayload: {
+        flowId: filePayload.flowId,
+        sourceConfigId: 'config',
+        fileId: 'file-new',
+        fileName: 'New Expenses',
+        sheetName: 'New',
+        files: filePayload.files,
+        sheets,
+        settingsInteractionVersion: 2,
+      },
+    });
+    for (const key of [
+      'step',
+      'proposalId',
+      'accessVerifiedAt',
+      'preview',
+      'headerRowIndex',
+      'mappings',
+      'categories',
+      'paymentMethods',
+      'paymentColumnMapped',
+      'stage',
+    ])
+      expect(t.f.state().statePayload).not.toHaveProperty(key);
+    expect(currentSettingsPresentation(t.f.state())).toMatchObject({ version: 2, screen: 'sheet' });
+    expect(t.validateSpreadsheetAccess).not.toHaveBeenCalled();
+    expect(t.infer).not.toHaveBeenCalled();
+    expect(t.activate).not.toHaveBeenCalled();
+    expect(t.f.config.fileId).toBe('file');
+
+    expect(await t.f.run(() => t.flow.selectDisplayedSheet({ ...t.input(), position: 2 }))).toEqual(
+      { status: 'advanced' },
+    );
+    expect(t.validateSpreadsheetAccess).toHaveBeenCalledWith('file-new', 'New');
+    expect(t.infer).toHaveBeenCalledOnce();
+    expect(t.findBySpreadsheetId).not.toHaveBeenCalled();
+    expect(t.f.state().statePayload).toMatchObject({ step: 'review', sheetName: 'New' });
+    await t.presented();
+    expect(currentSettingsPresentation(t.f.state())?.screen).toBe('mapping');
+    expect(t.activate).not.toHaveBeenCalled();
+  });
+
+  it('does not migrate a marked malformed column-reuse draft', async () => {
+    const t = fileFixture();
+    t.f.setState({
+      ...t.f.state(),
+      currentState: 'SETTINGS_MAPPING',
+      statePayload: {
+        ...filePayload,
+        sourceConfigId: 'config',
+        step: 'same-columns',
+        sheets,
+        settingsInteractionVersion: 2,
+      },
+    });
+    const before = structuredClone(t.f.state());
+    expect(await t.presented()).toEqual({ status: 'stale_context' });
+    expect(t.f.state()).toEqual(before);
+    expect(t.f.presenter.present).not.toHaveBeenCalled();
+  });
+
+  it.each(['recent', 'search'] as const)(
+    'presents long %s file names and selects the original file by its bounded label',
+    async (discovery) => {
+      const t = fileFixture();
+      const longName = 'Viaje ' + 'A'.repeat(195);
+      const files = [
+        { id: 'long-file', name: longName },
+        { id: 'short-file', name: 'Casa' },
+      ];
+      t.listRecentSpreadsheets.mockResolvedValue(files);
+      t.searchSpreadsheets.mockResolvedValue(files);
+      await t.start();
+      if (discovery === 'search') {
+        expect(await t.find('search', 'buscar Viaje', 'Viaje')).toEqual({ status: 'advanced' });
+        expect(await t.presented()).toEqual({ status: 'presented' });
+      }
+      const shown = currentSettingsPresentation(t.f.state())!;
+      expect(shown.options).toHaveLength(2);
+      const label = shown.options[0]!.label;
+      expect(label).toHaveLength(200);
+      expect(label).toBe(longName.slice(0, 199) + '…');
+      expect(t.f.state().statePayload?.files).toEqual(files);
+      const dispatch = new DispatchSettingsInteraction(t.f.controls, t.flow);
+      expect(
+        await t.f.run(() =>
+          dispatch.execute({
+            ...t.f.input(),
+            rawMessage: label,
+            receivedAt: new Date().toISOString(),
+            decision: { action: 'select_option', userReference: label },
+          }),
+        ),
+      ).toEqual({ status: 'advanced' });
+      expect(t.validateFileAccess).toHaveBeenCalledWith('long-file', 'token', 'google');
+      expect(t.f.state().statePayload).toMatchObject({ fileId: 'long-file', fileName: longName });
+      expect(await t.presented()).toEqual({ status: 'presented' });
+      expect(currentSettingsPresentation(t.f.state())?.screen).toBe('sheet');
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps colliding abbreviated labels ambiguous and resolves their buttons by position', async () => {
+    const t = fileFixture();
+    const prefix = 'A'.repeat(198) + '😀';
+    const files = [
+      { id: 'first', name: prefix + '1' },
+      { id: 'second', name: prefix + '2' },
+    ];
+    t.listRecentSpreadsheets.mockResolvedValue(files);
+    await t.start();
+    const options = currentSettingsPresentation(t.f.state())!.options;
+    expect(options[0]!.label).toBe('A'.repeat(198) + '…');
+    expect(options[1]!.label).toBe(options[0]!.label);
+    const dispatch = new DispatchSettingsInteraction(t.f.controls, t.flow);
+    expect(
+      await t.f.run(() =>
+        dispatch.execute({
+          ...t.f.input(),
+          rawMessage: options[0]!.label,
+          receivedAt: new Date().toISOString(),
+          decision: { action: 'select_option', userReference: options[0]!.label },
+        }),
+      ),
+    ).toEqual({ status: 'clarification_required' });
+    expect(t.validateFileAccess).not.toHaveBeenCalled();
+    expect(await t.choose(2)).toEqual({ status: 'advanced' });
+    expect(t.validateFileAccess).toHaveBeenCalledWith('second', 'token', 'google');
+    expect(t.f.state().statePayload).toMatchObject({ fileId: 'second', fileName: files[1]!.name });
+  });
+});
+
+describe('file discovery races and presentation recovery', () => {
+  it.each(['source', 'revision', 'lease'] as const)(
+    'rejects a search result after %s changes',
+    async (kind) => {
+      const t = fileFixture();
+      await t.start();
+      const before = structuredClone(t.f.state());
+      t.searchSpreadsheets.mockImplementationOnce(() => {
+        if (kind === 'source') t.f.config.sheetName = 'Changed outside';
+        if (kind === 'revision')
+          t.f.setState({ ...t.f.state(), revision: String(Number(t.f.state().revision) + 1) });
+        if (kind === 'lease') t.f.loseLease();
+        return Promise.resolve([{ id: 'late', name: 'Late result' }]);
+      });
+      const result = await t
+        .find('search', 'buscar Viaje', 'Viaje')
+        .catch(() => ({ status: 'stale_context' }));
+      expect(result.status).toBe('stale_context');
+      expect(t.f.state().statePayload).toEqual(before.statePayload);
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['delivery', 'mark'] as const)(
+    'does not authorize file controls after failed %s',
+    async (kind) => {
+      const t = fileFixture();
+      if (kind === 'delivery') t.f.presenter.present.mockRejectedValueOnce(new Error('delivery'));
+      if (kind === 'mark') t.f.failMark();
+      await t.start().catch(() => undefined);
+      expect(currentSettingsPresentation(t.f.state())).toBeNull();
+      expect(t.validateFileAccess).not.toHaveBeenCalled();
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['no elijas Viaje', 'Viaje'],
+    ['Viaje y activá', 'Viaje'],
+    ['Casa', 'Viaje'],
+    ['esa', 'Viaje'],
+  ])(
+    'does not resolve a model-selected file absent single-purpose text %s',
+    async (rawMessage, userReference) => {
+      const t = fileFixture();
+      await t.start();
+      const before = structuredClone(t.f.state());
+      const dispatch = new DispatchSettingsInteraction(t.f.controls, t.flow);
+      expect(
+        await t.f.run(() =>
+          dispatch.execute({
+            ...t.f.input(),
+            decision: { action: 'select_option', userReference },
+            rawMessage,
+            receivedAt: new Date().toISOString(),
+          }),
+        ),
+      ).toEqual({ status: 'clarification_required' });
+      expect(t.f.state()).toEqual(before);
+      expect(t.validateFileAccess).not.toHaveBeenCalled();
+    },
+  );
+
+  it('preserves empty search results with usable navigation and no hidden option authority', async () => {
+    const t = fileFixture();
+    await t.start();
+    t.searchSpreadsheets.mockResolvedValue([]);
+    expect(await t.find('search', 'buscar Vacaciones', 'Vacaciones')).toEqual({
+      status: 'advanced',
+    });
+    await t.presented();
+    expect(currentSettingsPresentation(t.f.state())).toMatchObject({
+      options: [],
+      actions: ['b', 'x'],
+    });
+    expect((await t.choose(1)).status).toBe('stale_context');
+  });
+
+  it('never repairs partial or unknown file metadata into authority', async () => {
+    const t = fileFixture();
+    await t.start();
+    const payload = { ...t.f.state().statePayload };
+    delete payload.settingsFileChange;
+    t.f.setState({ ...t.f.state(), statePayload: payload });
+    expect(await t.presented()).toEqual({ status: 'stale_context' });
+    expect(currentSettingsPresentation(t.f.state())).toBeNull();
+  });
+});
+
+describe('trusted file entry handoff', () => {
+  it.each(['missing-channel', 'downgrade', 'foreign'] as const)(
+    'rejects %s before provider discovery',
+    async (kind) => {
+      const t = fileFixture();
+      const channel =
+        kind === 'missing-channel' ? undefined : kind === 'downgrade' ? 'whatsapp' : 'telegram';
+      await expect(
+        t.f.run(() =>
+          t.flow.startFile(t.f.state(), kind === 'foreign' ? 'foreign' : 'chat', channel),
+        ),
+      ).rejects.toThrow();
+      expect(t.listRecentSpreadsheets).not.toHaveBeenCalled();
+      expect(t.f.state().currentState).toBe('SETTINGS_MENU');
+    },
+  );
 });

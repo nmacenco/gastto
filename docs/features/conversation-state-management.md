@@ -166,3 +166,7 @@ Telegram confirm uses strict optional catalog-presentation evidence bound to the
 ## Settings presentations and committed receipts (2026-12-06)
 
 [Settings interaction evidence](./contextual-settings-entry.md#presentation-and-callbacks) lives in existing JSONB. Unpresented evidence is persisted before send and marked only for matching successful delivery. Idle entry has a ten-minute binding validity without a flow; settings keep their current inactivity deadline for informational/recovery turns. The activation transaction checks delivered final consent and live ownership and atomically records an idle receipt. Back adds guarded candidate transitions from mapping to sheet and catalogs to mapping; no new FSM state is introduced.
+
+## File candidate evidence (2026-12-07)
+
+Ordinary Telegram file candidates retain strict version-2 file-change evidence, source fingerprint, discovery list/source and delivered presentation in existing JSONB. Selection and material edits remove prior authority. Guarded back supports `SETTINGS_SHEET -> SETTINGS_FILE -> SETTINGS_MENU` and search-input -> file list, clearing downstream review data. Old unmarked payloads recover before another turn; malformed marked payloads fail closed. Transactional activation returns committed idle state plus the bounded receipt. See [file scope](./contextual-settings-entry.md#file-destination-interaction-2026-12-07); no new state/table/migration is introduced.

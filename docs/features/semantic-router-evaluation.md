@@ -2,7 +2,7 @@
 
 ## Catalog-consent evaluation boundary (2026-12-05)
 
-The active tuple is contract v9, policy v10, runtime prompt v12, isolated evaluator prompt v11 and corpus/labels v14. The corpus adds 25 authored catalog language/protocol cases: 406 development and 59 historical held-out cases. Request-only confirm/choose intents are stage-narrowed; catalog creation, decline, cancellation and save are never semantic authority. The held-out split has no independent category-choice, subcategory-choice or catalog-confirmation language. Offline replay verifies fixture contracts and policy only; independent labels, real provider/chat trials, budgets, shadow evidence and rollout acceptance remain pending. Earlier version/count records below are historical.
+The catalog-consent tuple recorded on 2026-12-05 was contract v9, policy v10, runtime prompt v12, isolated evaluator prompt v11 and corpus/labels v14. The active file-change tuple is recorded below. The corpus adds 25 authored catalog language/protocol cases: 406 development and 59 historical held-out cases. Request-only confirm/choose intents are stage-narrowed; catalog creation, decline, cancellation and save are never semantic authority. The held-out split has no independent category-choice, subcategory-choice or catalog-confirmation language. Offline replay verifies fixture contracts and policy only; independent labels, real provider/chat trials, budgets, shadow evidence and rollout acceptance remain pending. Earlier version/count records below are historical.
 
 ## Natural category and child choice boundary (2026-12-05)
 
@@ -274,3 +274,7 @@ Current-data query scope uses contract v6, policy v7, runtime prompt v9 and isol
 ## Settings development coverage (2026-12-06)
 
 Corpus/labels v15 retain historical case bodies/families/splits apart from datasetVersion and add authored development language plus protocol coverage for new settings actions/scopes. There are 578 development and 59 historical held-out cases; settings scopes still lack independent held-out language. Contract v10/policy v11, runtime prompt v13 and evaluator prompt v12 are the new implementation tuple. Offline fixtures measure protocol agreement only; provider/chat quality and promotion remain pending. See the [implementation evidence](../../ai/plans/2026_12_06-contextual_settings_entry/2026_12_06-contextual_settings_entry-plan.md).
+
+## Contextual file evaluation tuple (2026-12-07)
+
+The active tuple is contract v11, policy v12, configured prompt v14, isolated structured prompt v13 and corpus/labels v16. V16 appends 75 authored development file discovery/search/link and protocol/resolution cases: 653 development and 59 historical held-out. Original case bodies/families/splits remain unchanged except datasetVersion. The evaluator compares discovery kind and literal reference and accepts bounded settings option snapshots. Controlled response replay checks contracts/policy; it establishes neither provider accuracy nor live completion, cost/latency budgets or promotion. Independent labels, new held-out settings language and real Spanish/operator trials remain pending.

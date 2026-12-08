@@ -212,7 +212,7 @@ Deliver natural idle entry and a current typed entry action, with state-specific
 - [x] Add entry/use-case, worker, presenter/callback and PostgreSQL/Redis workflow cases: eligible idle; setup/handler/provider unavailable; access blocked; every active stage; two queued reviews; cancellation without deferred entry; new request after true idle; immediate-undo consumption; revision/configuration/expiry races; lease loss during each relevant await; delivery/mark failure; duplicate/foreign/old callbacks; zero router calls for valid clicks; enabled/shadow/off/cohort and provider-outage behavior. Use real policy/context logic and assert no unauthorized financial/configuration writes.
 - [x] Update canonical settings, routing, relevant help/copy, FSM and payload documentation plus indexes. Record the scoped ADR follow-up, phase-1 temporary compatibility, formal commands and stage-specific user copies. Keep future phase-2 behavior labeled as future.
 - [x] Run affected tests, the relevant real disposable PostgreSQL/Redis webhook-to-worker workflows, `pnpm test`, and offline evaluation with controlled responses using the existing evaluator's supported options. Record exact commands, source, versions, outcomes and unavailable/skipped checks. Fixtures are not provider accuracy.
-- [ ] Request the phase-1 Spanish trial below, record the actual result and remaining friction, and separate implementation readiness from pending manual/provider/release evidence.
+- [x] Request the phase-1 Spanish trial below, record the actual result and remaining friction, and separate implementation readiness from pending manual/provider/release evidence. See the bounded [owner acceptance](#owner-reported-local-acceptance-2026-12-07); this records the request/result without claiming every scripted case passed.
 - [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
 - [x] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
 
@@ -232,14 +232,15 @@ Deliver root-menu and sheet-candidate text/button interactions through final exp
 - [x] Verify menu/sheet/confirmation/cancel controls with the router unavailable, and distinguish downstream provider requirements for access/inference/detection. Test enabled/shadow/off/cohort changes in every migrated stage without restoring written consent or changing drafts/deadlines/queues. Verify unknown/stale callbacks preserve newer valid controls and safe structured logs exclude private content.
 - [x] Update settings/routing/help/copy, conversation/FSM/data-model documentation, the scoped ADR and indexes, provider/evaluation contracts and this plan's state/migration inventory to actual delivered behavior. Record deferred phase-7 branches and minimum compatible rollback version; do not claim universal settings coverage.
 - [x] Run affected and disposable DB/Redis/workflow suites, `pnpm test` and versioned offline evaluation. Record exact commands, actual coverage/exclusions, source and runtime/evaluator tuple.
-- [ ] Run and record the phase-2 Spanish/operator trials below; independent held-out/provider/budget/release evidence remains separate.
+- [x] Record the owner's acceptance of the corrected local changes and the Compose admission fix; preserve the limits of that smoke evidence in the [acceptance record](#owner-reported-local-acceptance-2026-12-07).
+- [ ] Complete and record the remaining phase-2 Spanish/operator cases below; independent held-out/provider/budget/release evidence remains separate.
 - [x] Reconcile master phase-6 tasks only against actual delivered and accepted evidence. Audit linked backlog tasks if implementation identifies applicable task files; do not close unrelated acceptance. Record observed friction and the destination for each phase-7 follow-up.
 - [x] Run `pnpm run lint` and `pnpm run typecheck` to verify linting and typechecking. Fix issues if any.
 - [x] Ask the user if they want to review the changes before continuing, or proceed directly with the next phase.
 
 ### Spanish chat and operator acceptance
 
-Use the actual candidate checkout, a known test destination with two accessible sheets, and a known category/payment catalog. Record source and provider/model/contract/policy/prompt tuple. Keep consented transcripts separate from metadata-only proposal/dispatch/delivery observations. All trials below are pending until implementation and execution; planning approval is not trial evidence.
+Use the actual candidate checkout, a known test destination with two accessible sheets, and a known category/payment catalog. Record source and provider/model/contract/policy/prompt tuple. Keep consented transcripts separate from metadata-only proposal/dispatch/delivery observations. The owner has accepted the corrected local changes as recorded below; detailed case coverage remains pending unless expressly evidenced. Planning approval is not trial evidence.
 
 For natural-text trials, the operator must use an approved non-production cohort/sample with `IDLE`, the relevant expense states, `SETTINGS_MENU`, `SETTINGS_SHEET`, `SETTINGS_MAPPING` and `SETTINGS_CATEGORIES` enabled in `SEMANTIC_ROUTER_STATE_MODES`. No flag or private environment change was made by this execution. When a scope is off/shadow, expect its documented control-only continuation; `/ajustes` and current buttons remain the trial path.
 
@@ -261,7 +262,7 @@ Documentation validation on 2026-12-06 passed: 76 local file/section links acros
 
 ## Next step
 
-Run the Spanish/operator trials for both delivered slices and review the candidate; provider evaluation and release promotion remain separate gates.
+Derive a bounded plan for master phase 7, carrying forward the accepted local changes, remaining scripted/operator coverage and independent provider/budget/release gates.
 
 
 ## Execution evidence (2026-12-06)
@@ -334,3 +335,13 @@ The owner's Telegram trial reported `mode: off`, `policyOutcome: disabled` and n
 The local override now additionally enables `IDLE`, `SETTINGS_MENU`, `SETTINGS_SHEET`, `SETTINGS_MAPPING` and `SETTINGS_CATEGORIES`, preserving the existing review/correction scopes, cohort/sample and token budget. The local setup guide documents recreation of only `app`, a single-variable environment check and the Telegram retry. Production defaults, shared credentials and application source are unchanged. The owner must recreate the container to apply these Compose environment changes; the agent did not read the private environment file, start the stack or call providers.
 
 Validation parsed the actual override with PyYAML, then passed its values through the real environment-field schemas and routing policy: seven configured states and nine eligible contexts resolve enabled with a controlled available-provider input; unlisted `SETTINGS_OAUTH` remains off. `node node_modules/vitest/vitest.mjs run src/config/env.spec.ts src/application/services/semantic-router/runtime-policy.spec.ts --maxWorkers=1` passed 76 tests across two suites. Three local setup file links and `git diff --check` passed. The staged-diff SHA-256 remained `3fc1bd2b5182eb05a38d0154f6336c22ee013d70d7010c1f6851db7becf17ec6`. These are configuration/policy checks, not successful live-provider or chat acceptance. The manual trial remains pending its retry.
+
+### Owner-reported local acceptance (2026-12-07)
+
+After the compatibility correction and local Compose admission follow-up, the owner reported that the changes are working and requested this plan update and identification of the next master step. Record the corrected local experience as accepted on that report. The initial off/disabled attempt is historical friction resolved for this local acceptance, rather than a continuing reported blocker. Current checkout at documentation update is HEAD `091bdb3`; no new application checks or provider calls were made for this update.
+
+Evidence is the owner's confirmation in this conversation. No new per-case transcript, provider/model/prompt tuple, timing/cost measurements or operator failure-injection results were supplied. Do not infer completion of every seven-part script, the active-expense/FIFO scenario, both channel trials, outage/rollback injections or independent provider evaluation from that brief confirmation. The broader manual/operator task remains open with these limits, while the implementation and corrected local smoke are accepted.
+
+The next roadmap item is [master phase 7](../2026_11_28-contextual_conversation_master/2026_11_28-contextual_conversation_master-plan.md#7-expansion-through-onboarding-and-settings), which requires a separate bounded plan before implementation. A candidate first slice is changing the spreadsheet file through settings, extending the delivered sheet-change controls; this is a planning recommendation, not an observed new failure or approved scope. Other deferred settings/onboarding/channel paths, remaining undo/retry and earlier prerequisite migrations retain their recorded acceptance and authorization requirements. No phase-7 implementation or rollout is authorized by this acceptance.
+
+This documentation-only update applies `SCOPE-01`, `DOC-01` and evidence provenance under `TEST-02`. Validation passed 79 local file links, the new acceptance/phase-7 anchor targets, required plan sections, mandatory phase-ending tasks and `git diff --check` across this plan and the master. No application checks were rerun. The index remained empty and unchanged; pre-existing graph artifacts were preserved.

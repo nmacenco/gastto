@@ -1,3 +1,4 @@
+import type { SettingsActionPresenter } from '../../ports/output/settings-action.presenter';
 import { vi } from 'vitest';
 import type { ConversationState } from '../../../domain/entities/ConversationState';
 import type { SpreadsheetConfig } from '../../../domain/entities/SpreadsheetConfig';
@@ -66,7 +67,11 @@ export function settingsFixture(initial: Partial<ConversationState> = {}) {
     transition: writeState,
   };
   const transition = new TransitionConversationState(repo);
-  const presenter = { present: vi.fn(() => Promise.resolve({ status: 'success' as const })) };
+  const presenter = {
+    present: vi.fn((_input: Parameters<SettingsActionPresenter['present']>[0]) =>
+      Promise.resolve({ status: 'success' as const }),
+    ),
+  };
   const users = { findByMessagingIdentity: vi.fn(() => Promise.resolve({ userId: 'user' })) };
   // Only the identity property is consumed; a repository boundary supplies its actual domain entity.
   const controls = new RequestSettingsControls({

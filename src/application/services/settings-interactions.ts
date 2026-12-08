@@ -6,12 +6,34 @@ import { z } from 'zod';
 import type { ConversationState } from '../../domain/entities/ConversationState';
 
 export const SETTINGS_INTERACTION_VERSION = 1;
-export const settingsPresentationSchema = z
+
+/** Bound displayed references without changing the file name/ID bound by the target hash. */
+export function settingsFileLabel(fileName: string): string {
+  const name = fileName.trim();
+  if (name.length <= 200) return name;
+  let label = '';
+  for (const character of name) {
+    if (label.length + character.length > 199) break;
+    label += character;
+  }
+  return `${label}…`;
+}
+
+const presentationBase = z
   .object({
-    version: z.literal(1),
     reference: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
     revision: z.number().int().positive().safe(),
-    screen: z.enum(['entry', 'root', 'sheet', 'columns', 'mapping', 'categories', 'payment']),
+    screen: z.enum([
+      'entry',
+      'root',
+      'file',
+      'file-search',
+      'sheet',
+      'columns',
+      'mapping',
+      'categories',
+      'payment',
+    ]),
     sourceConfigId: z.string().min(1).nullable(),
     sourceConfigHash: z
       .string()
@@ -36,6 +58,39 @@ export const settingsPresentationSchema = z
       .max(20),
   })
   .strict();
+export const settingsPresentationSchema = z.discriminatedUnion('version', [
+  presentationBase
+    .extend({
+      version: z.literal(1),
+      screen: z.enum(['entry', 'root', 'sheet', 'columns', 'mapping', 'categories', 'payment']),
+    })
+    .strict(),
+  presentationBase
+    .extend({
+      version: z.literal(2),
+      kind: z.literal('file-change'),
+      screen: z.enum(['file', 'file-search', 'sheet', 'mapping', 'categories', 'payment']),
+    })
+    .strict(),
+]);
+export const fileChangeEvidenceSchema = z
+  .object({
+    version: z.literal(2),
+    kind: z.literal('file-change'),
+    sourceConfigId: z.string().min(1),
+    sourceConfigHash: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+export function fileChangeEvidence(payload: Record<string, unknown> | null) {
+  const parsed = fileChangeEvidenceSchema.safeParse(payload?.settingsFileChange);
+  return payload?.settingsInteractionVersion === 2 &&
+    payload.origin === 'file' &&
+    payload.accountChangeRequestId === undefined &&
+    parsed.success &&
+    parsed.data.sourceConfigId === payload.sourceConfigId
+    ? parsed.data
+    : null;
+}
 export type SettingsPresentation = z.infer<typeof settingsPresentationSchema>;
 
 export function parseSettingsPresentation(
@@ -75,6 +130,31 @@ export function isSheetSettingsCandidate(state: ConversationState): boolean {
   );
 }
 
+export function isFileSettingsCandidate(state: ConversationState): boolean {
+  return (
+    ['SETTINGS_FILE', 'SETTINGS_SHEET', 'SETTINGS_MAPPING', 'SETTINGS_CATEGORIES'].includes(
+      state.currentState,
+    ) &&
+    state.statePayload?.origin === 'file' &&
+    state.statePayload.accountChangeRequestId === undefined
+  );
+}
+export function isSettingsCandidate(state: ConversationState): boolean {
+  return isSheetSettingsCandidate(state) || isFileSettingsCandidate(state);
+}
+export function isMigratedSettingsCandidate(
+  state: ConversationState,
+  channel?: 'telegram' | 'whatsapp',
+): boolean {
+  return (
+    isSettingsCandidate(state) &&
+    (channel !== 'whatsapp' ||
+      state.statePayload?.settingsInteractionVersion !== undefined ||
+      state.statePayload?.settingsPresentation !== undefined ||
+      state.statePayload?.settingsFileChange !== undefined)
+  );
+}
+
 /** Only trusted WhatsApp execution may retain the unmarked legacy grammar. */
 export function isMigratedSheetSettingsCandidate(
   state: ConversationState,
@@ -95,14 +175,20 @@ export function isSettingsInteractionScope(
   return (
     channel === 'telegram' &&
     state !== null &&
-    (isSettingsRoot(state) || isSheetSettingsCandidate(state))
+    (isSettingsRoot(state) || isSettingsCandidate(state))
   );
 }
 
 export function settingsScreen(state: ConversationState): SettingsPresentation['screen'] | null {
   if (state.currentState === 'IDLE' && state.statePayload?.screen === undefined) return 'entry';
   if (isSettingsRoot(state)) return 'root';
-  if (!isSheetSettingsCandidate(state)) return null;
+  if (!isSettingsCandidate(state)) return null;
+  if (state.currentState === 'SETTINGS_FILE')
+    return state.statePayload?.step === 'searching'
+      ? 'file-search'
+      : state.statePayload?.step === undefined
+        ? 'file'
+        : null;
   if (state.currentState === 'SETTINGS_SHEET') return 'sheet';
   if (state.currentState === 'SETTINGS_MAPPING')
     return state.statePayload?.step === 'same-columns'
@@ -129,7 +215,17 @@ export function currentSettingsPresentation(
   now = Date.now(),
 ): SettingsPresentation | null {
   const presentation = parseSettingsPresentation(state.statePayload);
+  const file = isFileSettingsCandidate(state);
+  const evidence = fileChangeEvidence(state.statePayload);
   return presentation &&
+    (file
+      ? presentation.version === 2 &&
+        evidence !== null &&
+        presentation.sourceConfigId === evidence.sourceConfigId &&
+        presentation.sourceConfigHash === evidence.sourceConfigHash
+      : presentation.version === 1 &&
+        (state.statePayload?.settingsInteractionVersion === undefined ||
+          state.statePayload.settingsInteractionVersion === 1)) &&
     presentation.screen === settingsScreen(state) &&
     presentation.presentedAt &&
     Date.parse(presentation.expiresAt) > now &&
@@ -169,6 +265,7 @@ export type SettingsSemanticDecision = Extract<
     action:
       | 'request_settings_entry'
       | 'request_settings_controls'
+      | 'find_settings_file'
       | 'edit_settings_draft'
       | 'select_option'
       | 'request_contextual_help';
@@ -180,6 +277,7 @@ export function isSettingsSemanticDecision(
   return [
     'request_settings_entry',
     'request_settings_controls',
+    'find_settings_file',
     'edit_settings_draft',
     'select_option',
     'request_contextual_help',

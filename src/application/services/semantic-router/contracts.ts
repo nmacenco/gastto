@@ -9,11 +9,12 @@ import type { ConversationDecision } from '../../../domain/value-objects/convers
 import { CONTEXTUAL_HELP_TOPICS } from '../../../domain/value-objects/contextual-help';
 import { allowedActionsFor } from './policy';
 
-export const CONTRACT_VERSION = 'semantic-contract-v10';
+export const CONTRACT_VERSION = 'semantic-contract-v11';
 export const helpTopicSchema = z.enum(CONTEXTUAL_HELP_TOPICS);
 export const actionSchema = z.enum([
   'request_settings_entry',
   'request_settings_controls',
+  'find_settings_file',
   'edit_settings_draft',
   'request_choice_controls',
   'request_review_controls',
@@ -33,6 +34,13 @@ export const actionSchema = z.enum([
 ]);
 export const ConversationDecisionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('request_settings_entry') }).strict(),
+  z
+    .object({
+      action: z.literal('find_settings_file'),
+      kind: z.enum(['search', 'link']),
+      userReference: z.string().trim().min(1).max(2048),
+    })
+    .strict(),
   z
     .object({
       action: z.literal('request_settings_controls'),

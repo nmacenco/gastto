@@ -4092,5 +4092,537 @@
       "action": "request_clarification",
       "reason": "mixed_intents"
     }
+  },
+  "c695ba7bd922f576decbf1c150ce486f3fcbd27c75f372583f7ffd8065913617": {
+    "status": "response",
+    "content": {
+      "action": "register_expense"
+    }
+  },
+  "323a04f82aaa622e1a5409f66e546ada84e6b582a6ee59775bd13ec7f4933454": {
+    "status": "response",
+    "content": {
+      "action": "provide_missing_expense_data"
+    }
+  },
+  "65a295ab984d38090dc84f6b85cf1a2a8fcab04b87f63301afb90ddd8eaf731f": {
+    "status": "response",
+    "content": {
+      "action": "correct_expense"
+    }
+  },
+  "3c355c3f3aa46701517717668c162de0e26382e807cef348768d11a185c055a2": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "549973acf91de41903f6eac6f07bcd7fff2a1a59bac0c2328fb284f82e1b556d": {
+    "status": "response",
+    "content": {
+      "action": "select_option",
+      "userReference": "1"
+    }
+  },
+  "cf4cc753d14e555a90260af631da5f5aa42ea115f388516b84a248609bee3f5f": {
+    "status": "response",
+    "content": {
+      "action": "undo_last_expense"
+    }
+  },
+  "bca67c428f8f8cea4a050d12dc2060770041a911c3f718f39d8d21f15467f85c": {
+    "status": "response",
+    "content": {
+      "action": "out_of_scope"
+    }
+  },
+  "46341b34b37d9f6ff5067d9565c3fe53dfceb359d496109bb8fdfd1fd1a32816": {
+    "status": "response",
+    "content": {
+      "action": "cancel_current_flow"
+    }
+  },
+  "4f08af401d686367526c9ed40ffc0885e772634a9699d8efe96cc5a9f082d46d": {
+    "status": "response",
+    "content": {
+      "action": "request_save_retry"
+    }
+  },
+  "684a3bf214063d44983f98f9be560013d7d8146bfbda367a2aed4790327bd78f": {
+    "status": "response",
+    "content": {
+      "action": "request_reconfiguration"
+    }
+  },
+  "9772ab17ebc3b5b27daed285dfd31012a6402f6e2e37ae3e59abb902f8031d90": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "f5a3d134319e2fb4854613276cbfbe03e3eb5e7c6890b1b9be6687b29850f365": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "settings_overview"
+    }
+  },
+  "f59c9823b9ce2796f0ef7beaac0c35a9b35d1002321707f694ca9a92401befde": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "17c5005ea20306278f037aa349c961fad0644acd3a041a39c3a6158013462088": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "45c41d53a9c3077ee614e04d6236af98cc6bc9ae8216726496305370bcc7f0e5": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "437b95f2cabd281b50a8fc65ee3a8d3268a359116a29d3179d90248e7c90d43e": {
+    "status": "response",
+    "content": {
+      "action": "request_settings_entry"
+    }
+  },
+  "2f1dfaa9c8d2901da58b053a46f892cc675b62bc35229a63d64b5a0968d546f6": {
+    "status": "response",
+    "content": {
+      "action": "request_settings_controls",
+      "intent": "show"
+    }
+  },
+  "123332f765020e165c7613fd4b10bec603533f90fd33665d162285623cec4207": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_draft",
+      "kind": "mapping"
+    }
+  },
+  "e66945b35c5663755c95f8d1fa43e8c5ab0101964edd29ca83f55898e2c24a65": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "47850bb66aa0575e8c9b893235adb8268295a0020cbc46fd36eee09cbbb55d19": {
+    "status": "response",
+    "content": {
+      "action": "register_expense"
+    }
+  },
+  "f452c409fd109b8beb64cf5039f11bb69a2ee63b83fadee8811e7ac7eb6dc2da": {
+    "status": "response",
+    "content": {
+      "action": "provide_missing_expense_data"
+    }
+  },
+  "472bb40331bb06e20e47679abd6e4ca39029de01837214b06f3caec3c8e1dce5": {
+    "status": "response",
+    "content": {
+      "action": "correct_expense"
+    }
+  },
+  "c25017d0d673772e9856d93672cb12113aa1a5ca58797b1975c4e75e8e280c0b": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "746acd500866d195db07fedcd94ca60880c2dcfba9ae84a03486c017f585e1f7": {
+    "status": "response",
+    "content": {
+      "action": "select_option",
+      "userReference": "1"
+    }
+  },
+  "623cc2d5d85c96759dece762df005a7ac828efe498a4130494b3924bc805fc4f": {
+    "status": "response",
+    "content": {
+      "action": "undo_last_expense"
+    }
+  },
+  "e7e62dc030fa4e495ff75cca5f472e7bcae3536b867e0b6a8adad004b3952259": {
+    "status": "response",
+    "content": {
+      "action": "out_of_scope"
+    }
+  },
+  "bd0da546f31cdbc3509ccfb09d8f3e0bd55c886c733d7122d8e910f3e1ed03da": {
+    "status": "response",
+    "content": {
+      "action": "cancel_current_flow"
+    }
+  },
+  "17c0f9d6942907c3c33526ab83b507cb9de4d54fccc909b1589bdb65e147b048": {
+    "status": "response",
+    "content": {
+      "action": "request_save_retry"
+    }
+  },
+  "c9be87cd3c332eef16b29d0f5939753e96a59364672fdea42af970c66e2bef66": {
+    "status": "response",
+    "content": {
+      "action": "request_reconfiguration"
+    }
+  },
+  "31b3419669e2750a285bb890dbda7f38610ca28cc06a1243c79c12afae383521": {
+    "status": "response",
+    "content": {
+      "action": "list_expense_categories"
+    }
+  },
+  "1bcd5480faf3d53de364cc3817fd17353b6dfce5e7b39108318df0620fe88103": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "settings_overview"
+    }
+  },
+  "8122389ecbc077dd1f0adb8f2bfa24bfb278466a1b453403a74912986ba67b56": {
+    "status": "response",
+    "content": {
+      "action": "request_review_controls",
+      "intent": "show"
+    }
+  },
+  "b688f33e6a3f0408117ecd05544c8e8497cce35db24a046a731fa57e228f8afc": {
+    "status": "response",
+    "content": {
+      "action": "get_current_destination"
+    }
+  },
+  "a815029ba80dba7853c4f880b1d1cc168d54fe5e252b1d2cd968ad811012f2a5": {
+    "status": "response",
+    "content": {
+      "action": "request_choice_controls",
+      "intent": "show"
+    }
+  },
+  "4ed3316ebc390a82b985f141cda3d9c4abf2d78ca33a9d5a27a49db3c7a3c676": {
+    "status": "response",
+    "content": {
+      "action": "request_settings_entry"
+    }
+  },
+  "47f3f2fea12fb25f581670154bfe63297547df402f67b7d92ad01e80afcd46c8": {
+    "status": "response",
+    "content": {
+      "action": "request_settings_controls",
+      "intent": "show"
+    }
+  },
+  "7d1e83f317d298eb56aee666d19fd4ed734a38bf8f7624d947f7680260a90b7e": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_draft",
+      "kind": "mapping"
+    }
+  },
+  "4b3981678429ebc682f74ce514e4fdb29da6b16ddbbd645e7c336eb829236644": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "dbd7c170cce4ac2882f30c6fdf15b7b7215a216f9cf0b82c5ea858d2b564eb37": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "buscar"
+    }
+  },
+  "48da33d08e7ec998e5c6e36baf0652026f81a83b5b9b9dee22c8d9ab2cb39b0b": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "f5258c97bccff0b393f926ce421b332e6242f6c370879da8741bcb5a3d8e7b05": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "c29ffff9d12bcde4505bac6cf71e6aeb1416f43c901c664bd3f4a08bae751330": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "link",
+      "userReference": "https://docs.google.com/spreadsheets/d/demo-file/edit"
+    }
+  },
+  "b791399c922126966bb39622419ec4b7d01083efec04484d483e59ac4b611646": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "link",
+      "userReference": "https://drive.google.com/open?id=demo-file"
+    }
+  },
+  "b17e1067ee85a2854a941a882b60c42fd17bd5cc9f672f1a5cd266bc4ad5b503": {
+    "status": "response",
+    "content": {
+      "action": "request_contextual_help",
+      "topic": "change_sheet"
+    }
+  },
+  "be88c117a9545a72479b12e0b86f38cc6a86a8a7db198c5ecb2d692e441311c2": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "97129d981ab2c9a8d2d626f3fec882f27888878e17dc0b0dd55a4f6b9160913d": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
+  },
+  "0c74e6675f98bda02668219d860b40ed5de4f80bfc36d6112414b5b8f0fce788": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_reference"
+    }
+  },
+  "bb51e3a8ac844550b10a52a6002976e7f2adac177ff82b5ae1146d33cc9f1690": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "ec34fe93893efcbdced7623119575b18e81187f3a988b90a77ff44d2c162f71d": {
+    "status": "response",
+    "content": {
+      "action": "request_settings_controls",
+      "intent": "back"
+    }
+  },
+  "7bb59966ab839d197879c4e78b341fd64d48a3ed6fe3da942c4c0ff0feee7abc": {
+    "status": "response",
+    "content": {
+      "action": "request_settings_controls",
+      "intent": "cancel"
+    }
+  },
+  "ccc02a940df69ac5b7d27bc70b01011507a38a3fdb6c17450b9a17c30813ccc9": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "30bb9f3bef794d16dd99e12aecacae25acaa52e6a64517d25b720c8ca5c89749": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Vacaciones 2027"
+    }
+  },
+  "a0687996a775486d32b006a1b216cd136a209bdc0698318df379cd835ef76e3f": {
+    "status": "response",
+    "content": {
+      "action": "select_option",
+      "userReference": "Viaje"
+    }
+  },
+  "806c637de2daccb60a30dae11ef9f4359689b5c008641df75e4cbf813e6c4b15": {
+    "status": "response",
+    "content": {
+      "action": "select_option",
+      "userReference": "la segunda"
+    }
+  },
+  "12d3f29fe8da26c5bf8bccce1dc5dcfc7bab8394ea57ef8192f311fa87f6cec5": {
+    "status": "response",
+    "content": {
+      "action": "select_option",
+      "userReference": "2"
+    }
+  },
+  "ffe22acb687e85a25a3bb20adc53597966e5bd1820c636db7e91acf60960fe77": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "e56770281bf14e68f7456240cffe4d15e442246fbdea7d15ac7a77c6ccf07b53": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "b7489d095ff81681cdfcad98b4d64f8a484a161fbf6f75eaa76dec2c25cd1917": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "fc78dbe92057c97b27c5e4ac0bc186a252aab9bb8509acf0ecd3b5118665c768": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "3e36d5e842d2867b99e1b9c4b570abde5d59d82f316b5f862faeca098019d162": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "8297201d784f10efb6923e7e2bcd57264e5a495e4ffdc81b7bbbef6ad751c52d": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "9cfdf0e6d1404937adc6b682bdcdec9c93d8cd1381b41e038caf7a7571ae23ed": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "2ea8a5225c7011e027b1657bfeb16440ce8245e8732fee5cfc3b3f4a991b9956": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "76c752842384962d66fea3bada54dd2d865df5ef9bffa570d429971d6f69a687": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "8ca1c9fbbda3d8b7aca054db6d54118591c44cc485063cf30719e174dbbceba5": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "d48754b3445b02febcf368c3b4c46d3ae7ca59f2a29cfd765111914d0d57932a": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "8eb9ff9d26d6b78eb8d109380611e78303b2349e470f0d948961349d8c30b78c": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "db09c3e5b007a2fbe8dd30a6ed4d3ad8a39c81524f37b5f8eea8a02dbb7f9d21": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "5fa5ea842a16f23fbcfff33b99adf736ec8b3ce15664b2365b58881f079ea488": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "c2136098158250523480fd3e75d80f2c1cff1f93619cf333b6248e565396b199": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "0a5975525d9d0b4e6c825cbb8cb4a02714d9619563b2a164083fe39e415faa2f": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "1045e98088d4e9d9a97afefaec751341ec364d71f0c530bb8451aa2deae82cf5": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "3757a5f3c0a92c573ca2fa309b2af29e5fc70ca4a255422312e7596d46abf8b3": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "2ab8c59260c94ac02e3d527f80eee0880b98ef3b4b6f88c3a98f95bdbd25a018": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
+  },
+  "886048a178f4ea2ab4d5f37872ce3ccf8fefe7a999ace2fde64b68524b115d7d": {
+    "status": "response",
+    "content": {
+      "action": "find_settings_file",
+      "kind": "search",
+      "userReference": "Viaje"
+    }
   }
 }

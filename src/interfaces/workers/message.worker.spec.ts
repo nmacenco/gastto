@@ -1315,7 +1315,7 @@ describe('processMessageJob', () => {
         buildJob({ ...baseJobData, channel: 'whatsapp', rawMessage: '3' }),
         deps,
       );
-      expect(startFile).toHaveBeenCalledWith(state, '123456789');
+      expect(startFile).toHaveBeenCalledWith(state, '123456789', 'whatsapp');
       expect(mockObserveSemanticRoutingExecute).not.toHaveBeenCalled();
     });
 

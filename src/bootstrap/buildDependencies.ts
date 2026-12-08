@@ -393,6 +393,17 @@ function buildGoogleOAuthFeature(
     spreadsheetPortFactory: sheetsAdapterFactory,
   });
   const settingsDestinationFlow = new SettingsDestinationFlow({
+    logger: infra.rootLogger,
+    authorizeFileInteraction: async ({ userId, externalId, channel }) => {
+      await core.transitionState.assertExecutionIsCurrent(userId);
+      if (await core.accountDeletionRepo.isDeleting(userId)) return false;
+      const user = await core.userRepo.findByMessagingIdentity(channel, externalId);
+      if (user?.userId !== userId || user.status === 'suspended') return false;
+      if (env.ACCESS_APPROVAL_ENABLED && !(await core.accessRequests.findApproved(userId)))
+        return false;
+      await core.transitionState.assertExecutionIsCurrent(userId);
+      return true;
+    },
     configRepository: core.spreadsheetConfigRepo,
     cloudStorage: driveFileDiscovery,
     mappingRepository: core.columnMappingRepo,

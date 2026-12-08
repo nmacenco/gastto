@@ -159,7 +159,7 @@ describe('configured semantic provider transport', () => {
       ).toMatchObject({
         status: 'proposed',
         decision,
-        metadata: { provider, promptVersion: 'semantic-router-v13' },
+        metadata: { provider, promptVersion: 'semantic-router-v14' },
       });
       expect(JSON.stringify(fetch.mock.calls[0]![1]!.body)).toContain('change_sheet');
       fetch.mockResolvedValue(

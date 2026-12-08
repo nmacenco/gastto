@@ -110,9 +110,13 @@ export class ProjectSemanticRouterInput {
         ? {
             ...emptyContext(),
             pendingQuestion:
-              settings.screen === 'columns'
-                ? '¿Las columnas conservan las mismas posiciones? Sí reutiliza; no vuelve a mapear.'
-                : `Paso de configuración: ${settings.screen}. Las confirmaciones requieren el botón vigente.`,
+              settings.screen === 'file-search'
+                ? 'Escribí el nombre literal de la planilla que querés buscar (2 a 200 caracteres), o un enlace HTTPS de Google Sheets/Drive.'
+                : settings.screen === 'file'
+                  ? 'Elegí un archivo presentado, escribí buscar o buscar seguido del nombre, o enviá un enlace HTTPS de Google Sheets/Drive.'
+                  : settings.screen === 'columns'
+                    ? '¿Las columnas conservan las mismas posiciones? Sí reutiliza; no vuelve a mapear.'
+                    : `Paso de configuración: ${settings.screen}. Las confirmaciones requieren el botón vigente.`,
             options: settings.options,
           }
         : null

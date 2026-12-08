@@ -238,3 +238,7 @@ Telegram confirm projects synthetic `catalog-confirmation`. Only request-only `s
 ## Contextual settings scopes (2026-12-06)
 
 Eligible Telegram idle `request_settings_entry` enters `SETTINGS_MENU`; active processes receive current-stage guidance without retaining a request. Root and sheet-origin candidates project synthetic `settings-root`, `settings-sheet`, `settings-columns`, `settings-mapping`, `settings-categories` or `settings-payment`. The current delivered control owns each continuation/activation. Back permits `SETTINGS_MAPPING -> SETTINGS_SHEET` and `SETTINGS_CATEGORIES -> SETTINGS_MAPPING`; claims, versioned destinations and FIFO remain protected. See [settings](../features/contextual-settings-entry.md).
+
+## Contextual file scopes (2026-12-07)
+
+Ordinary Telegram `SETTINGS_FILE` projects `settings-file` or `settings-file-search`. Discovery/selection remains reversible; selecting a sheet starts fresh mapping review without a column-reuse question. V2 file presentations cover file/search/sheet/mapping/categories/payment. Guarded back adds `SETTINGS_SHEET -> SETTINGS_FILE` and `SETTINGS_FILE -> SETTINGS_MENU`; search-input returns to its list. Review back clears downstream data and consent. Root/sheet v1, unmarked WhatsApp and account replacement retain compatibility. See [file interaction](../features/contextual-settings-entry.md#file-destination-interaction-2026-12-07).
