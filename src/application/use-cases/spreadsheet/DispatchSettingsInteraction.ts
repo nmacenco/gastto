@@ -1,4 +1,5 @@
 import { isGroundedSettingsOption } from '../../services/settings-file-reference';
+import type { SettingsMappingRejection } from '../../services/ResolveSettingsMappingEdit';
 // LAYER: Application. One grounded operation per turn; control requests never emulate clicks.
 import type { ConversationState } from '../../../domain/entities/ConversationState';
 import type { SettingsSemanticDecision } from '../../services/settings-interactions';
@@ -14,6 +15,7 @@ import type { RequestSettingsControls, SettingsControlsInput } from './RequestSe
 import type { SettingsDestinationFlow } from './SettingsDestinationFlow';
 
 export type SettingsInteractionOutcome =
+  | SettingsMappingRejection
   | {
       readonly status: 'menu_selection';
       readonly position: number;
@@ -62,7 +64,7 @@ export class DispatchSettingsInteraction {
           presentation.screen === 'file' || presentation.screen === 'file-search'
             ? 'Para buscar otra planilla, escribí buscar seguido del nombre, por ejemplo buscar Viaje. También podés enviar un enlace HTTPS de Google Sheets o Drive. Volver y Cancelar usan los botones vigentes. Tu destino actual sigue activo.'
             : presentation.screen === 'mapping'
-              ? 'Para cambiar una columna, escribí campo=número, por ejemplo monto=2. Después revisá la propuesta y usá Continuar revisión. No se modificó tu hoja activa.'
+              ? 'Podés agregar un campo faltante o corregir una asociación. Por ejemplo: medio de pago columna 1 o medio_pago=1. Elegí una columna libre de la lista y después usá Continuar revisión.'
               : presentation.screen === 'categories'
                 ? 'Agregá sin borrar las existentes con categorías: Nombre; Otra > Subcategoría. Para varias subcategorías usá Otra > Una, Dos; también se acepta categorias sin tilde. Revisá la lista y usá el botón vigente. Tu destino activo no cambia todavía.'
                 : presentation.screen === 'payment'
@@ -110,6 +112,10 @@ export class DispatchSettingsInteraction {
           })
         : { status: 'unavailable' };
     }
+    if (decision.action === 'edit_settings_mapping')
+      return this.destination
+        ? this.destination.editDraft({ ...input, kind: 'mapping', proposal: decision })
+        : { status: 'unavailable' };
     if (decision.action === 'edit_settings_draft')
       return this.destination
         ? this.destination.editDraft({ ...input, kind: decision.kind })

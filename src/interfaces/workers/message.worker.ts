@@ -1259,7 +1259,7 @@ export async function processMessageJob(
                     messaging,
                     result.position,
                   );
-              } else if (result?.status === 'guidance')
+              } else if (result?.status === 'guidance' || result?.status === 'edit_rejected')
                 await messaging.sendMessage(externalId, result.text);
               else if (result?.status === 'advanced') await presentSettingsAfterAction();
               else

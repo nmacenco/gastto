@@ -1,7 +1,14 @@
 // LAYER: Domain
 import type { ContextualHelpRequest } from './contextual-help';
+import type { GasttoField } from '../entities/SpreadsheetConfig';
+export interface SettingsMappingDecision {
+  readonly action: 'edit_settings_mapping';
+  readonly field: GasttoField;
+  readonly columnReference: string;
+}
 export type ConversationDecision =
   | ContextualHelpRequest
+  | SettingsMappingDecision
   | {
       action: 'request_choice_controls';
       intent: 'show' | 'back' | 'cancel' | 'add' | 'next' | 'previous' | 'confirm' | 'choose';

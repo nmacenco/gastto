@@ -1,19 +1,19 @@
 {
-  "corpusVersion": "semantic-corpus-v16",
-  "labelVersion": "semantic-labels-v16",
+  "corpusVersion": "semantic-corpus-v17",
+  "labelVersion": "semantic-labels-v17",
   "frozenOn": "2026-12-07",
-  "corpusSha256": "01ba125aca7e788bf3645d7c16983b0cc506ab5924ff2f6549ce71cb89048999",
-  "responsesSha256": "ea5bcdca2e8bb726fb3dd8156284ef001464534b9548009338a0eb777226f4e7",
-  "labelReview": "Version 16 appends authored development file discovery/search/link language, two file substeps and strict operation protocol/resolution fixtures. Historical case bodies, families and splits remain intact except datasetVersion. Independent labels, new held-out settings language, live-provider/chat/budget and promotion evidence remain pending; replay is not provider accuracy.",
+  "corpusSha256": "f8a046c3e9392df94fe478cb68a59e3b26f8fd16bcb57b964c0fadcfdc023a7c",
+  "responsesSha256": "9feb867af5d93eac220517b634e9fa43acd2bc48b9da45f36ddd33933cf24787",
+  "labelReview": "Version 17 adds authored development contextual mapping requests and a protocol action matrix. The original development mapping cases are archived in archive/semantic-corpus-v16-mapping.json; their current allowlists and retired-action assessment are explicitly migrated. Held-out case bodies, families, splits and labels are unchanged except datasetVersion. Independent labels, live-provider/chat/budget and promotion evidence remain pending; replay is not provider accuracy.",
   "liveEvaluations": [],
   "splitCounts": {
-    "development": 653,
+    "development": 682,
     "held_out": 59
   },
   "runtimeTuple": {
-    "contract": "semantic-contract-v11",
-    "policy": "semantic-policy-v12",
-    "structuredPrompt": "semantic-openai-v13",
-    "configuredPrompt": "semantic-router-v14"
+    "contract": "semantic-contract-v12",
+    "policy": "semantic-policy-v13",
+    "structuredPrompt": "semantic-openai-v14",
+    "configuredPrompt": "semantic-router-v15"
   }
 }

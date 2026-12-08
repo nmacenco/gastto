@@ -267,6 +267,7 @@ export type SettingsSemanticDecision = Extract<
       | 'request_settings_controls'
       | 'find_settings_file'
       | 'edit_settings_draft'
+      | 'edit_settings_mapping'
       | 'select_option'
       | 'request_contextual_help';
   }
@@ -279,6 +280,7 @@ export function isSettingsSemanticDecision(
     'request_settings_controls',
     'find_settings_file',
     'edit_settings_draft',
+    'edit_settings_mapping',
     'select_option',
     'request_contextual_help',
   ].includes(decision.action);

@@ -8,7 +8,7 @@ import { caseKind } from './EvaluateSemanticRouter';
 describe('frozen evaluation corpus contracts', () => {
   it('covers each eligible scope and all allowed/forbidden action pairs with explicit protocol stimuli', () => {
     const data = EvaluationDatasetSchema.parse(corpus);
-    expect(data.cases).toHaveLength(712);
+    expect(data.cases).toHaveLength(741);
     expect(data.cases.filter((c) => c.split === 'held_out')).toHaveLength(59);
     for (const [state, steps] of Object.entries(STATE_ACTION_POLICY)) {
       for (const [step, allowed] of Object.entries(steps)) {
@@ -170,6 +170,7 @@ describe('frozen evaluation corpus contracts', () => {
               'request_settings_entry',
               'request_settings_controls',
               'edit_settings_draft',
+              'edit_settings_mapping',
               'find_settings_file',
             ].includes(action),
         ),

@@ -40,6 +40,11 @@ const FIELD_MATCHERS: FieldMatcher[] = [
 ];
 
 export class RuleBasedColumnMappingCorrectionParser implements ColumnMappingCorrectionParser {
+  /** Recognizes mentioned fields independently of whether a column can be parsed. */
+  recognizeFields(message: string): GasttoField[] {
+    return this.extractFields(this.normalize(message));
+  }
+
   parse(message: string): CorrectionParseResult {
     const normalized = this.normalize(message);
 

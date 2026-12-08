@@ -90,6 +90,7 @@ export type SemanticRoutingTurnOutcome =
             | 'request_settings_controls'
             | 'find_settings_file'
             | 'edit_settings_draft'
+            | 'edit_settings_mapping'
             | 'select_option'
             | 'request_contextual_help';
         }
@@ -539,7 +540,9 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
           ? outcome.reason === 'dispatch_failed'
             ? 'dispatch_failed'
             : 'dispatch_rejected'
-          : ['selection_rejected', 'stale', 'conflict', 'unavailable'].includes(outcome.status)
+          : ['selection_rejected', 'edit_rejected', 'stale', 'conflict', 'unavailable'].includes(
+                outcome.status,
+              )
             ? 'dispatch_rejected'
             : 'allowed_enabled',
     });

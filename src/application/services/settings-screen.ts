@@ -1,12 +1,22 @@
 // LAYER: Application. Reviewed candidate copy; provider previews never enter routing context.
 import { z } from 'zod';
 import type { ConversationState } from '../../domain/entities/ConversationState';
+import { projectSettingsMapping, SETTINGS_FIELD_LABELS } from './settings-mapping-context';
 import {
   isFileSettingsCandidate,
   settingsFileLabel,
   settingsScreen,
 } from './settings-interactions';
 import type { SettingsScreenDescription } from '../use-cases/spreadsheet/RequestSettingsControls';
+import { SETTINGS_ACTION_TEXT_LIMIT } from '../ports/output/settings-action.presenter';
+
+function abbreviateHeader(header: string, limit: number): string {
+  if (header.length <= limit) return header;
+  let end = limit - 1;
+  const last = header.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end--;
+  return `${header.slice(0, end)}…`;
+}
 
 const name = z.string().trim().min(1).max(200);
 const fileName = z.string().trim().min(1);
@@ -35,10 +45,14 @@ const candidateDisplay = z.object({
 export function describeSettingsCandidate(
   state: ConversationState,
 ): SettingsScreenDescription | null {
-  const parsed = candidateDisplay.safeParse(state.statePayload);
+  const screen = settingsScreen(state);
+  const mappingContext = screen === 'mapping' ? projectSettingsMapping(state) : undefined;
+  // An oversized mapped header must still permit back/cancel recovery.
+  const parsed = candidateDisplay.safeParse(
+    mappingContext === null ? { ...state.statePayload, mappings: [] } : state.statePayload,
+  );
   if (!parsed.success) return null;
   const payload = parsed.data;
-  const screen = settingsScreen(state);
   if (screen === 'file' || screen === 'file-search') {
     const options =
       screen === 'file'
@@ -86,12 +100,48 @@ export function describeSettingsCandidate(
   const categories = (payload.categories ?? [])
     .map((c) => `${c.name}${c.subcategories.length ? ` > ${c.subcategories.join(', ')}` : ''}`)
     .join('\n');
-  if (screen === 'mapping')
+  if (screen === 'mapping') {
+    const context = mappingContext;
+    if (!context)
+      return {
+        text: `${base}\nHoja propuesta: ${payload.sheetName ?? ''}\n\nNo pude representar los encabezados de esta hoja para revisar sus columnas. Usá Volver para elegir otra hoja o Cancelar para salir.`,
+        options: [],
+        actions: ['b', 'x'],
+      };
+    const missing = context.fields.filter(
+      (item) => !payload.mappings?.some((mapping) => mapping.field === item.field),
+    );
+    // Keep every column position and field association; shorten only displayed headers.
+    for (const width of [200, 120, 80, 60, 40, 24, 12, 4, 1]) {
+      let abbreviated = false;
+      const displayHeader = (header: string) => {
+        if (header.length > width) abbreviated = true;
+        return abbreviateHeader(header, width);
+      };
+      const available = context.columns
+        .map(
+          (column) => `${column.position}: ${displayHeader(column.header) || '(sin encabezado)'}`,
+        )
+        .join('\n');
+      const displayedMappings = (payload.mappings ?? [])
+        .map(
+          (mapping) =>
+            `${mapping.field}: ${mapping.columnIndex + 1} (${displayHeader(mapping.columnHeader)})`,
+        )
+        .join('\n');
+      const note = abbreviated
+        ? '\n\nLos encabezados largos se muestran abreviados. Elegí la columna por su número o letra.'
+        : '';
+      const text = `${base}\nHoja propuesta: ${payload.sheetName ?? ''}\n\nRevisá las columnas:\n${displayedMappings}\n\nColumnas disponibles:\n${available}${note}\n\nCampos sin asociar: ${missing.map((item) => `${SETTINGS_FIELD_LABELS[item.field]} (${item.field})`).join(', ') || '(ninguno)'}\n\nPodés agregar un campo faltante o corregir una asociación a una columna existente:\n\n• Medio de pago: medio de pago columna 1\n• Comando equivalente: medio_pago=1\n\nElegí una columna libre. Cuando termines, pulsá Continuar revisión.`;
+      if (text.length <= SETTINGS_ACTION_TEXT_LIMIT)
+        return { text, options: [], actions: ['c', 'b', 'x'] };
+    }
     return {
-      text: `${base}\nHoja propuesta: ${payload.sheetName ?? ''}\n\nRevisá las columnas:\n${mappings}\n\nPara corregir: monto=2. Para aceptar esta revisión, usá Continuar revisión.`,
+      text: 'No pude mostrar todas las columnas en este mensaje. Usá Volver para elegir otra hoja o Cancelar para salir.',
       options: [],
-      actions: ['c', 'b', 'x'],
+      actions: ['b', 'x'],
     };
+  }
   if (screen === 'categories')
     return {
       text: `${base}\nHoja propuesta: ${payload.sheetName ?? ''}\n\nRevisá las categorías:\n${categories}\n\nPodés agregar categorías y subcategorías a la lista actual. Las existentes se conservan.\n\nEscribí el comando según lo que quieras agregar:\n\n• Una categoría: categorías: Viajes\n• Una subcategoría: categorías: Viajes > Vuelos\n• Varias subcategorías: categorías: Viajes > Vuelos, Hoteles\n\nCuando termines, pulsá Continuar revisión.`,

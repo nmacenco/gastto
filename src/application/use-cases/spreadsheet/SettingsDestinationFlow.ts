@@ -1,4 +1,10 @@
 import type { Logger } from 'pino';
+import type { SettingsMappingDecision } from '../../../domain/value-objects/conversation-decision';
+import {
+  ResolveSettingsMappingEdit,
+  type SettingsMappingRejection,
+} from '../../services/ResolveSettingsMappingEdit';
+import { projectSettingsMapping } from '../../services/settings-mapping-context';
 import { groundSettingsFileReference } from '../../services/settings-file-reference';
 import {
   settingsSourceHash,
@@ -630,23 +636,50 @@ export class SettingsDestinationFlow {
     externalId: string;
     expected: ConversationStatePrecondition;
     kind: 'mapping' | 'categories' | 'payment_methods';
+    proposal?: SettingsMappingDecision;
     rawMessage: string;
     channel?: 'telegram' | 'whatsapp';
     receivedAt?: string;
-  }): Promise<{ status: 'advanced' | 'stale_context' | 'unavailable' }> {
+  }): Promise<{ status: 'advanced' | 'stale_context' | 'unavailable' } | SettingsMappingRejection> {
     const checked = await this.typedState(input);
     if (!checked) return { status: 'stale_context' };
     const screen = settingsScreen(checked.state);
-    if (screen === 'mapping' && input.kind === 'mapping')
-      await this.reviewMapping(
+    if (screen === 'mapping' && input.kind === 'mapping') {
+      const context = projectSettingsMapping(checked.state);
+      if (
+        !context ||
+        !checked.presentation.actions.includes('c') ||
+        !input.proposal ||
+        !checked.payload.mappings
+      )
+        return {
+          status: 'edit_rejected',
+          reason: 'unsupported_request',
+          text: 'Indicá el campo y una columna de la lista, por ejemplo medio de pago columna 1. La propuesta sigue pendiente.',
+        };
+      const resolved = new ResolveSettingsMappingEdit().execute({
+        rawMessage: input.rawMessage,
+        proposal: input.proposal,
+        columns: context.columns,
+        mappings: checked.payload.mappings,
+      });
+      if (resolved.status === 'edit_rejected') return resolved;
+      await this.move(
         checked.state,
-        checked.payload,
-        input.rawMessage,
-        input.externalId,
-        undefined,
+        'SETTINGS_MAPPING',
+        {
+          ...this.without(checked.payload, [
+            'categories',
+            'stage',
+            'paymentMethods',
+            'paymentColumnMapped',
+          ]),
+          mappings: resolved.mappings,
+          proposalId: randomUUID(),
+        },
         input.channel,
       );
-    else if (
+    } else if (
       (screen === 'categories' && input.kind === 'categories') ||
       (screen === 'payment' && input.kind === 'payment_methods')
     )

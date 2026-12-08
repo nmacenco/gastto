@@ -91,6 +91,12 @@ export interface CaseResult {
 }
 export function decisionsEqual(a: ConversationDecision, b: ConversationDecision): boolean {
   if (a.action !== b.action) return false;
+  if (a.action === 'edit_settings_mapping')
+    return (
+      b.action === 'edit_settings_mapping' &&
+      a.field === b.field &&
+      a.columnReference === b.columnReference
+    );
   if (a.action === 'request_contextual_help')
     return b.action === 'request_contextual_help' && a.topic === b.topic;
   if (a.action === 'find_settings_file')

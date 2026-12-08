@@ -20,6 +20,16 @@ function run(dataset = buildSemanticDataset(), router: SemanticRouterPort = buil
   });
 }
 describe('offline semantic evaluation', () => {
+  it('compares both mapping arguments when scoring a proposal', () => {
+    const decision = {
+      action: 'edit_settings_mapping' as const,
+      field: 'medio_pago' as const,
+      columnReference: '1',
+    };
+    expect(decisionsEqual(decision, { ...decision })).toBe(true);
+    expect(decisionsEqual(decision, { ...decision, field: 'monto' })).toBe(false);
+    expect(decisionsEqual(decision, { ...decision, columnReference: '2' })).toBe(false);
+  });
   it('runs smoke fixtures, separates failures and exposes no message or decision text', async () => {
     const report = await run();
     expect(report.passed).toBe(true);

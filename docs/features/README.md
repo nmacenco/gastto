@@ -76,4 +76,6 @@ Multi-turn correction recovery extends [expense correction](./expense-correction
 
 Independent Telegram catalog controls are documented in [routing](./incoming-message-routing.md), [natural selection](./natural-option-selection.md) and [evaluation](./semantic-router-evaluation.md).
 
-- [Contextual settings entry](./contextual-settings-entry.md): Telegram idle entry, protected expenses, grounded file/search/link/sheet choices with bounded labels, additive category/subcategory review with strict syntax and separate editing examples, legacy draft recovery, delivered destination consent and trusted-channel WhatsApp compatibility.
+- [Contextual settings entry](./contextual-settings-entry.md): Telegram idle entry, protected expenses, grounded file/search/link/sheet choices, validated contextual column assignments and delivery-bounded reviews, additive category/subcategory review, legacy draft recovery, delivered destination consent and trusted-channel WhatsApp compatibility.
+
+Contextual column remapping development evidence and its runtime tuple are documented in [semantic router evaluation](./semantic-router-evaluation.md).

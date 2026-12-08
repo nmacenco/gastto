@@ -4,6 +4,8 @@ One architectural or process decision = one file. Format: `ADR-NNN-kebab-case-ti
 
 ## Index
 
+Accepted on 2026-12-08: [Validate Contextual Settings Column Assignments](./2026-12-08-validate-contextual-settings-column-assignments.md), the settings-only typed assignment proposal, literal column resolution, occupied-column rejection and independent delivered consent.
+
 Accepted on 2026-12-05: [Bound and Validate Groq Expense Correction Output](./2026-12-05-bound-groq-correction-output.md), the correction-specific GPT-OSS request profile, bounded diagnostics and truthful failure recovery after the local child trial.
 
 Accepted on 2026-12-05: [Bind Natural Subcategory Choices to Current Parent Controls](./2026-12-05-bind-natural-subcategory-choices-to-parent-controls.md), extending the delivered-list contract to parent-scoped Telegram children with independent catalog/financial consent and pending live acceptance.

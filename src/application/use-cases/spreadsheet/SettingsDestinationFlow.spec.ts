@@ -1,5 +1,6 @@
 import type { SettingsConfigurationActivation } from '../../ports/SettingsConfigurationActivation';
 import { settingsFixture } from './settings-test-fixture';
+import { ProjectSemanticRouterInput } from '../../services/semantic-router/ProjectSemanticRouterInput';
 import { ValidateConversationSnapshot } from '../../services/semantic-router/ValidateConversationSnapshot';
 import { currentSettingsPresentation } from '../../services/settings-interactions';
 import { DispatchSettingsInteraction } from './DispatchSettingsInteraction';
@@ -879,9 +880,9 @@ describe('migrated sheet settings with real guarded state', () => {
     const result = await p.f.run(() =>
       p.dispatch.execute({
         ...p.f.input(),
-        rawMessage: 'monto=2',
+        rawMessage: 'monto=1',
         receivedAt: new Date().toISOString(),
-        decision: { action: 'edit_settings_draft', kind: 'mapping' },
+        decision: { action: 'edit_settings_mapping', field: 'monto', columnReference: '1' },
       }),
     );
     expect(result.status).toBe('advanced');
@@ -1048,6 +1049,115 @@ function fileFixture() {
 }
 
 describe('presented file destination v2', () => {
+  it.each(['file', 'sheet'] as const)(
+    'adds the missing payment column from the reported contextual request (%s)',
+    async (origin) => {
+      const t = fileFixture();
+      t.validateSpreadsheetAccess.mockResolvedValue({
+        kind: 'success',
+        preview: {
+          ...preview,
+          rows: [
+            { index: 1, values: ['Medio de pago', 'Amount', 'Category'] },
+            { index: 2, values: ['Visa', 5, 'Food'] },
+          ],
+        },
+      });
+      t.infer.mockResolvedValue({
+        mappings: [
+          { gasttoField: 'monto', columnIndex: 1, columnHeader: 'Amount', confidence: 'alta' },
+          {
+            gasttoField: 'categoria',
+            columnIndex: 2,
+            columnHeader: 'Category',
+            confidence: 'alta',
+          },
+        ],
+        noHeaderFound: false,
+        unmappedFields: [],
+      });
+      if (origin === 'file') {
+        await t.start();
+        await t.choose(2);
+      } else {
+        await t.f.run(() => t.flow.startSheet(t.f.state(), 'chat', 'telegram'));
+      }
+      await t.presented();
+      await t.f.run(() => t.flow.selectDisplayedSheet({ ...t.input(), position: 2 }));
+      await t.presented();
+      if (origin === 'sheet') {
+        await t.f.run(() => t.flow.selectDisplayedSheet({ ...t.input(), position: 2 }));
+        await t.presented();
+      }
+      const active = structuredClone(t.f.config);
+      const before = currentSettingsPresentation(t.f.state())!.reference;
+      const projected = new ProjectSemanticRouterInput().execute({
+        rawMessage: 'Medio de pago culumna 1',
+        channel: 'telegram',
+        conversationState: t.f.state(),
+      });
+      expect(projected.status).toBe('supported');
+      if (projected.status !== 'supported') throw new Error('Expected mapping projection');
+      expect(projected.input.allowedActions).toContain('edit_settings_mapping');
+      expect(projected.input.allowedActions).not.toContain('edit_settings_draft');
+      expect(projected.input.context.settingsMapping?.columns[0]).toEqual({
+        position: 1,
+        header: 'Medio de pago',
+      });
+      expect(JSON.stringify(projected.input.context)).not.toContain('Visa');
+      const dispatch = new DispatchSettingsInteraction(t.f.controls, t.flow);
+      expect(
+        await t.f.run(() =>
+          dispatch.execute({
+            ...t.f.input(),
+            rawMessage: 'Medio de pago culumna 1',
+            receivedAt: new Date().toISOString(),
+            decision: {
+              action: 'edit_settings_mapping',
+              field: 'medio_pago',
+              columnReference: '1',
+            },
+          }),
+        ),
+      ).toEqual({ status: 'advanced' });
+      expect(t.f.state().statePayload?.mappings).toEqual([
+        { field: 'monto', columnIndex: 1, columnHeader: 'Amount' },
+        { field: 'categoria', columnIndex: 2, columnHeader: 'Category' },
+        { field: 'medio_pago', columnIndex: 0, columnHeader: 'Medio de pago' },
+      ]);
+      expect(currentSettingsPresentation(t.f.state())).toBeNull();
+      await t.presented();
+      expect(
+        await t.f.run(() =>
+          t.flow.handleAction({
+            ...t.f.input(),
+            action: 'c',
+            reference: before,
+            receivedAt: new Date().toISOString(),
+            sourceMessageId: 'old',
+          }),
+        ),
+      ).toEqual({ status: 'stale_context' });
+      const edited = structuredClone(t.f.state());
+      const edit = () =>
+        dispatch.execute({
+          ...t.f.input(),
+          rawMessage: 'Medio de pago columna 1',
+          receivedAt: new Date().toISOString(),
+          decision: { action: 'edit_settings_mapping', field: 'medio_pago', columnReference: '1' },
+        });
+      t.f.config.id = 'replaced-source';
+      expect(await t.f.run(edit)).toEqual({ status: 'stale_context' });
+      expect(t.f.state()).toEqual(edited);
+      t.f.config.id = active.id;
+      t.f.loseLease();
+      await expect(t.f.run(edit)).rejects.toThrow();
+      expect(t.f.state()).toEqual(edited);
+      expect(t.f.config).toEqual(active);
+      expect(t.activate).not.toHaveBeenCalled();
+    },
+  );
+
   async function categoryReview(categories?: Array<{ name: string; subcategories: string[] }>) {
     const t = fileFixture();
     t.validateSpreadsheetAccess.mockResolvedValue({

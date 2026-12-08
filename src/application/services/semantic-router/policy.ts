@@ -3,7 +3,7 @@ import type { FsmState } from '../../../domain/entities/ConversationState';
 import type { ConversationDecision } from '../../../domain/value-objects/conversation-decision';
 
 type Action = ConversationDecision['action'];
-export const POLICY_VERSION = 'semantic-policy-v12';
+export const POLICY_VERSION = 'semantic-policy-v13';
 const guidance: readonly Action[] = ['request_clarification', 'out_of_scope'];
 const expense: readonly Action[] = [
   'register_expense',
@@ -42,7 +42,7 @@ export const STATE_ACTION_POLICY: Readonly<
   SETTINGS_SHEET: { 'settings-sheet': ['select_option', ...settingsGuidance] },
   SETTINGS_MAPPING: {
     'settings-columns': ['select_option', ...settingsGuidance],
-    'settings-mapping': ['edit_settings_draft', ...settingsGuidance],
+    'settings-mapping': ['edit_settings_mapping', ...settingsGuidance],
   },
   SETTINGS_CATEGORIES: {
     'settings-categories': ['edit_settings_draft', ...settingsGuidance],

@@ -68,7 +68,7 @@ export function settingsFixture(initial: Partial<ConversationState> = {}) {
   };
   const transition = new TransitionConversationState(repo);
   const presenter = {
-    present: vi.fn((_input: Parameters<SettingsActionPresenter['present']>[0]) =>
+    present: vi.fn<SettingsActionPresenter['present']>((_input) =>
       Promise.resolve({ status: 'success' as const }),
     ),
   };

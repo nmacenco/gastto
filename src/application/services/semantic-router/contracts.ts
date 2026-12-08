@@ -8,14 +8,19 @@ import type {
 import type { ConversationDecision } from '../../../domain/value-objects/conversation-decision';
 import { CONTEXTUAL_HELP_TOPICS } from '../../../domain/value-objects/contextual-help';
 import { allowedActionsFor } from './policy';
+import {
+  settingsMappingDecisionSchema,
+  settingsMappingContextSchema,
+} from '../settings-mapping-context';
 
-export const CONTRACT_VERSION = 'semantic-contract-v11';
+export const CONTRACT_VERSION = 'semantic-contract-v12';
 export const helpTopicSchema = z.enum(CONTEXTUAL_HELP_TOPICS);
 export const actionSchema = z.enum([
   'request_settings_entry',
   'request_settings_controls',
   'find_settings_file',
   'edit_settings_draft',
+  'edit_settings_mapping',
   'request_choice_controls',
   'request_review_controls',
   'register_expense',
@@ -33,6 +38,7 @@ export const actionSchema = z.enum([
   'out_of_scope',
 ]);
 export const ConversationDecisionSchema = z.discriminatedUnion('action', [
+  settingsMappingDecisionSchema,
   z.object({ action: z.literal('request_settings_entry') }).strict(),
   z
     .object({
@@ -114,6 +120,7 @@ export const SemanticRouterInputSchema = z
     allowedActions: z.array(actionSchema).min(1).max(10),
     context: z
       .object({
+        settingsMapping: settingsMappingContextSchema.optional(),
         help: z
           .object({ topics: z.array(helpTopicSchema).min(1).max(2) })
           .strict()
@@ -169,6 +176,19 @@ export const SemanticRouterInputSchema = z
       });
     if (JSON.stringify(input).length > 20000)
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Input too large' });
+    if (
+      input.context.settingsMapping &&
+      (input.state !== 'SETTINGS_MAPPING' || input.substep !== 'settings-mapping')
+    )
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Mapping context outside mapping review',
+      });
+    if (input.allowedActions.includes('edit_settings_mapping') && !input.context.settingsMapping)
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Mapping action requires reviewed columns',
+      });
   }) satisfies z.ZodType<SemanticRouterInput>;
 
 export const errorCodeSchema = z.enum([
@@ -221,6 +241,8 @@ export function assessSemanticProposal(
   return {
     status:
       input.allowedActions.includes(parsed.data.decision.action) &&
+      (parsed.data.decision.action !== 'edit_settings_mapping' ||
+        input.context.settingsMapping !== undefined) &&
       (parsed.data.decision.action !== 'request_choice_controls' ||
         (input.substep === 'catalog-confirmation'
           ? ['show', 'confirm', 'choose', 'back', 'cancel'].includes(parsed.data.decision.intent)

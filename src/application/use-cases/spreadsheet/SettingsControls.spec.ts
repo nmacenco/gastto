@@ -3,8 +3,98 @@ import type { FsmState } from '../../../domain/entities/ConversationState';
 import { currentSettingsPresentation } from '../../services/settings-interactions';
 import { parseSettingsCallback } from '../../../domain/value-objects/settings-callback';
 import { settingsFixture } from './settings-test-fixture';
+import { projectSettingsMapping } from '../../services/settings-mapping-context';
 
 describe('settings entry and controls', () => {
+  it.each([
+    { origin: 'sheet' as const, count: 40, unicode: false },
+    { origin: 'file' as const, count: 40, unicode: false },
+    { origin: 'sheet' as const, count: 60, unicode: false },
+    { origin: 'file' as const, count: 60, unicode: true },
+  ])(
+    'delivers every reviewed column and current buttons within the transport budget ($origin, $count, $unicode)',
+    async ({ origin, count, unicode }) => {
+      const headers = Array.from({ length: count }, (_, index) =>
+        unicode
+          ? `Encabezado ${index + 1} ${'😀'.repeat(90)}`
+          : `Encabezado ${index + 1} `.padEnd(count === 40 ? 100 : 200, 'A'),
+      );
+      const preview = [{ index: 1, values: headers }];
+      const mappings = [
+        { field: 'fecha', columnIndex: 1, columnHeader: headers[1]! },
+        { field: 'categoria', columnIndex: 2, columnHeader: headers[2]! },
+        { field: 'monto', columnIndex: 4, columnHeader: headers[4]! },
+      ];
+      const expiresAt = new Date(Date.now() + 60_000);
+      const t = settingsFixture({
+        currentState: 'SETTINGS_MAPPING',
+        expiresAt,
+        statePayload: {
+          flowId: 'flow',
+          sourceConfigId: 'config',
+          origin,
+          step: 'review',
+          fileId: origin === 'file' ? 'candidate-file' : 'file',
+          fileName: 'Gastos',
+          sheetName: 'Nueva',
+          headerRowIndex: 1,
+          preview,
+          mappings,
+        },
+      });
+      t.presenter.present.mockImplementation((input) =>
+        Promise.resolve(
+          input.text.length <= 4096
+            ? { status: 'success' }
+            : { status: 'failure', errorCode: 'message_too_long' },
+        ),
+      );
+      expect(await t.run(() => t.controls.execute(t.input()))).toEqual({ status: 'presented' });
+      const presentation = currentSettingsPresentation(t.state());
+      expect(presentation?.actions).toEqual(['c', 'b', 'x']);
+      const text = t.presenter.present.mock.calls.at(-1)?.[0].text ?? '';
+      expect(text.length).toBeLessThanOrEqual(4096);
+      for (let position = 1; position <= headers.length; position++)
+        expect(text).toMatch(new RegExp(`^${position}: `, 'm'));
+      expect(text).toContain('abreviados');
+      expect(text).not.toMatch(
+        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u,
+      );
+      expect(t.state().statePayload?.preview).toEqual(preview);
+      expect(t.state().statePayload?.mappings).toEqual(mappings);
+      expect(projectSettingsMapping(t.state())?.columns.map((column) => column.header)).toEqual(
+        headers,
+      );
+      expect(t.state().expiresAt).toEqual(expiresAt);
+    },
+  );
+
+  it('presents only back/cancel for oversized mapping headers without dropping candidate data or renewing expiry', async () => {
+    const header = 'A'.repeat(201);
+    const mappings = [{ field: 'monto', columnIndex: 0, columnHeader: header }];
+    const expiresAt = new Date(Date.now() + 60_000);
+    const t = settingsFixture({
+      currentState: 'SETTINGS_MAPPING',
+      expiresAt,
+      statePayload: {
+        flowId: 'flow',
+        sourceConfigId: 'config',
+        origin: 'sheet',
+        step: 'review',
+        fileId: 'file',
+        fileName: 'Gastos',
+        sheetName: 'Nueva',
+        headerRowIndex: 1,
+        preview: [{ index: 1, values: [header] }],
+        mappings,
+      },
+    });
+    expect(await t.run(() => t.controls.execute(t.input()))).toEqual({ status: 'presented' });
+    expect(currentSettingsPresentation(t.state())?.actions).toEqual(['b', 'x']);
+    expect(t.state().statePayload?.mappings).toEqual(mappings);
+    expect(t.state().expiresAt).toEqual(expiresAt);
+  });
+
   it('opens one owned menu from an explicit semantic request without changing the destination', async () => {
     const t = settingsFixture();
     const result = await t.run(() =>

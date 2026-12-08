@@ -23,6 +23,7 @@ import { parseExpenseSaveRetryPayload } from '../../../domain/value-objects/expe
 import { parseExpenseUndoPayload } from '../../../domain/value-objects/expense-undo-payload';
 import { CONTEXTUAL_HELP_TOPICS } from '../../../domain/value-objects/contextual-help';
 import { expenseCopies } from '../../copies/expense.copies';
+import { projectSettingsMapping } from '../settings-mapping-context';
 import { SemanticRouterInputSchema } from './contracts';
 import { allowedActionsFor, STATE_ACTION_POLICY } from './policy';
 import {
@@ -105,10 +106,15 @@ export class ProjectSemanticRouterInput {
     const settings = isSettingsInteractionScope(conversationState, input.channel)
       ? currentSettingsPresentation(conversationState)
       : null;
+    const mapping =
+      settings?.screen === 'mapping' ? projectSettingsMapping(conversationState) : null;
+    if (settings?.screen === 'mapping' && (!mapping || !settings.actions.includes('c')))
+      return { status: 'unsupported', code: 'INVALID_STATE_CONTEXT' };
     const context = state.startsWith('SETTINGS_')
       ? settings
         ? {
             ...emptyContext(),
+            ...(mapping ? { settingsMapping: mapping } : {}),
             pendingQuestion:
               settings.screen === 'file-search'
                 ? 'Escribí el nombre literal de la planilla que querés buscar (2 a 200 caracteres), o un enlace HTTPS de Google Sheets/Drive.'

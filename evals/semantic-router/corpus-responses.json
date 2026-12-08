@@ -4624,5 +4624,234 @@
       "kind": "search",
       "userReference": "Viaje"
     }
+  },
+  "44f8feefc14c138af0736965d316b0e032caa86f9f362c3b4089d6eabcb68a58": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "8d1a80e11cb043ce328bbb06ede6f9b32d155d5ff18c68d4e9008b81fa14806f": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "5572ee5ada08de01688774f467dd251f83e0b190d6a8fa2904d2982f3023724a": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "58876f0e8ed897a3e5de34280ae7a4cbd9ac970598ff94a5ad59ddad6a3061b4": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "cd47caa1fab5e28a3f24b4132cff4d208336470f87716e5c9d96cbc5749165d4": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "9c7b10d9617bf9428c4909324ff031aa0474b7e0691e22ab3f86f3e0b763eba7": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "21a4d9604fdd840e658ac9ba7ee83e046d204e5f051576bf74722b6edd7540f1": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "0a23465756a578cc61c380d2c8f5a3afb3ccafe0460f261339a599fdeafb353a": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "fcac117e3ea88f0285a6d2f4ffe2ce9cd2efa8f11bb6eeea23137cdb6d82bda9": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "3df4129df821c62bf74b21ca6e9c4b7079aa0d09d4c192d8bc4baffaf65891fb": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "d7aac88f9e8b14f70e74846ea7c6e96a37d346055b7db20536ad607fe163837f": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "e853be358bec7b7bdda03766762401d3e4772b4845cffb32d9fece8ac032fc05": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "630a5f740d3c0c833bbfe25e3e3b90758fa879acf5bc0402d391bcefa3969261": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "f8265a25fd1f07876cece8200417bfae48935a001b31736a61c38d3bd54c2a2a": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "2f040f03d96b6e59400656b2a04febd33db07f66984fac747785fd0a92820403": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "7c6b3bd5c0b3161f16281361d15b6f489760b38a3c529a19d460a7888760b5e0": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "e2aa4a3f94205f8b91a57fec053891f5bcbefc5d9fa833a893998b51d74a77bd": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "0ea54d105a4346f3afa0b58c7b03a602ce319ac9a34a642a14c8216059f89495": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "b06996b18b16be2497e583f43676e771fc3f5e717fd578313ebb5ed2330ba219": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "3a7cc2845e8e71d57d91b3c15b25d9188fd09128f7de884cdbc4de2894d0dd73": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "e331821e9f8c47374e630468794bfba43187369756e83336c3326776d26f81be": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "89f6ec67cb95b7bf9b9505ca2ada20bb987c9956e44081962ebc176e061ffaf8": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "359b4e084ce9d0f1479cebac00f4a941793f4eb2cbb8b05a289cec100f4f861f": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "a3cc14291aeff7e38e889eaf956c817840a7a7a8add5c1a559c76ac551b01f52": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "1"
+    }
+  },
+  "1291e02bd6ccbbee772ca6879c4f9aedf8a616293d6a70edc244407e3227429b": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "concepto",
+      "columnReference": "F"
+    }
+  },
+  "4f09c122ad264fa7d44712503a865d4fe6eba65cb258d665432bf4663bcaa7cf": {
+    "status": "response",
+    "content": {
+      "action": "edit_settings_mapping",
+      "field": "medio_pago",
+      "columnReference": "Medio de pago"
+    }
+  },
+  "86e37253d83470ca268921f94700fe3240128c7d440f6020b444dc7cba5b3555": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_intent"
+    }
+  },
+  "5063c0a7f645a63ec58f760268ff6058b34bddc52b28c6bb9871c05e6eddb1ca": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "ambiguous_reference"
+    }
+  },
+  "56d363384f70aefc2589ea45305dfb66e18d48a9d44ac2c138385519d05968f3": {
+    "status": "response",
+    "content": {
+      "action": "request_clarification",
+      "reason": "mixed_intents"
+    }
   }
 }

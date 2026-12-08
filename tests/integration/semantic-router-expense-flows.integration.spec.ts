@@ -1,4 +1,5 @@
 import { RequestSettingsControls } from '../../src/application/use-cases/spreadsheet/RequestSettingsControls';
+import { DetectPaymentMethods } from '../../src/application/use-cases/spreadsheet/DetectPaymentMethods';
 import { EnterSpreadsheetSettings } from '../../src/application/use-cases/spreadsheet/EnterSpreadsheetSettings';
 import { DispatchSettingsInteraction } from '../../src/application/use-cases/spreadsheet/DispatchSettingsInteraction';
 import {
@@ -129,8 +130,8 @@ const REPORTED_RECEIPT =
 const ROUTER_METADATA = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v13',
-  contractVersion: 'semantic-contract-v11' as const,
+  promptVersion: 'semantic-openai-v14',
+  contractVersion: 'semantic-contract-v12' as const,
   latencyMs: 11,
   inputTokens: 18,
   outputTokens: 4,
@@ -740,13 +741,14 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     } satisfies ExpenseFlowHarness;
   }
 
-  function wireSettings(h: ExpenseFlowHarness) {
+  function wireSettings(h: ExpenseFlowHarness, paymentFixture = false) {
     const transition = h.deps.transitionState;
     const validator = new ValidateConversationSnapshot(h.stateRepo, (id) =>
       transition.isExecutionCurrent(id),
     );
     const messaging = h.deps.messagingAdapters.telegram;
     const token = vi.fn().mockResolvedValue({ accessToken: 'settings-test-token' });
+    const readPayments = vi.fn().mockResolvedValue(['Visa']);
     const listSheets = vi.fn().mockResolvedValue([
       { name: 'Actual', index: 0 },
       { name: 'Nueva', index: 1 },
@@ -771,7 +773,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         channel: 'telegram' | 'whatsapp';
       }) => (await h.deps.userRepo.findByMessagingIdentity(channel, externalId))?.userId === userId,
       mappingRepository: new DrizzleColumnMappingRepository(db),
-      spreadsheetPortFactory: { create: () => ({ listSheets }) },
+      spreadsheetPortFactory: { create: () => ({ listSheets, getUniqueValues: readPayments }) },
       accessPortFactory: {
         create: () => ({
           validateSpreadsheetAccess: () =>
@@ -779,8 +781,13 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
               kind: 'success',
               preview: {
                 rows: [
-                  { index: 1, values: ['Amount', 'Category'] },
-                  { index: 2, values: [20, 'Comida'] },
+                  {
+                    index: 1,
+                    values: paymentFixture
+                      ? ['Pago', 'Amount', 'Category']
+                      : ['Amount', 'Category'],
+                  },
+                  { index: 2, values: paymentFixture ? ['Visa', 20, 'Comida'] : [20, 'Comida'] },
                 ],
               },
             }),
@@ -791,10 +798,15 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         infer: () =>
           Promise.resolve({
             mappings: [
-              { gasttoField: 'monto', columnIndex: 0, columnHeader: 'Amount', confidence: 'alta' },
+              {
+                gasttoField: 'monto',
+                columnIndex: paymentFixture ? 1 : 0,
+                columnHeader: 'Amount',
+                confidence: 'alta',
+              },
               {
                 gasttoField: 'categoria',
-                columnIndex: 1,
+                columnIndex: paymentFixture ? 2 : 1,
                 columnHeader: 'Category',
                 confidence: 'alta',
               },
@@ -806,9 +818,14 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       },
       categoryHierarchyReaderFactory: {},
       tokenService: { getValidAccessToken: token },
-      detectPaymentMethods: {
-        execute: () => Promise.resolve({ names: ['Tarjeta'], columnMapped: false }),
-      },
+      detectPaymentMethods: paymentFixture
+        ? new DetectPaymentMethods({
+            tokenService: { getValidAccessToken: token },
+            spreadsheetPortFactory: { create: () => ({ getUniqueValues: readPayments }) },
+          } as unknown as ConstructorParameters<typeof DetectPaymentMethods>[0])
+        : {
+            execute: () => Promise.resolve({ names: ['Tarjeta'], columnMapped: false }),
+          },
       activation: new DrizzleSettingsConfigurationActivation(db, (id) =>
         transition.isExecutionCurrent(id),
       ),
@@ -856,6 +873,22 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         )
       )
         decision = { action: 'request_settings_entry' };
+      else if (
+        input.substep === 'settings-mapping' &&
+        input.rawMessage === 'Medio de pago culumna 1'
+      )
+        decision = { action: 'edit_settings_mapping', field: 'medio_pago', columnReference: '1' };
+      else if (input.substep === 'settings-mapping' && input.rawMessage === 'medio_pago=2')
+        decision = { action: 'edit_settings_mapping', field: 'medio_pago', columnReference: '2' };
+      else if (
+        input.substep === 'settings-mapping' &&
+        ['fecha en "Pago"', 'Medio de pago en la columna "Pago"'].includes(input.rawMessage)
+      )
+        decision = {
+          action: 'edit_settings_mapping',
+          field: 'medio_pago',
+          columnReference: 'Pago',
+        };
       else if (input.state === 'SETTINGS_FILE' && input.rawMessage.startsWith('buscar '))
         decision = {
           action: 'find_settings_file',
@@ -874,7 +907,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         ? Promise.resolve({ status: 'proposed', decision, metadata: ROUTER_METADATA })
         : previous(input);
     });
-    return { controls, presenter, token, listSheets };
+    return { controls, presenter, token, listSheets, readPayments };
   }
 
   async function settingsClick(
@@ -888,6 +921,97 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     const ref = reference ?? currentSettingsPresentation(state!)!.reference;
     await processChoiceCallback(h, `st1:${verb}:${ref}${position ? ':' + position : ''}`, id);
   }
+
+  it.each(['file', 'sheet'] as const)(
+    'grounds contextual payment mapping through webhook and guarded activation (%s)',
+    async (origin) => {
+      const h = await buildHarness();
+      const wired = wireSettings(h, true);
+      const original = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+      const historical = await h.expenseRepo.create({
+        userId: h.userId,
+        spreadsheetId: original!.id,
+        concepto: 'Historical fixture',
+        monto: 10,
+        moneda: 'EUR',
+        categoria: null,
+        categoryId: null,
+        subcategoryId: null,
+        subcategoria: null,
+        fechaGasto: new Date('2026-01-01'),
+        medioPago: null,
+        sheetName: original!.sheetName,
+        rowIndex: 7,
+        categoriaConfidence: null,
+        rawMessage: 'fixture',
+        isDeleted: false,
+        deletedAt: null,
+      });
+      await deliverWebhookAndProcess(
+        h,
+        origin === 'file' ? 'Quiero cambiar de archivo' : 'Quiero cambiar de hoja',
+        99901,
+      );
+      await deliverWebhookAndProcess(h, origin === 'file' ? '3' : '4', 99902, true);
+      if (origin === 'file') await deliverWebhookAndProcess(h, 'Viaje', 99903, true);
+      await settingsClick(h, 'o', 99904, 2);
+      if (origin === 'sheet') await settingsClick(h, 'o', 99905, 2);
+      const before = (await h.stateRepo.findByUserId(h.userId))!;
+      const old = currentSettingsPresentation(before)!.reference;
+      const messagesBefore = h.messages.length;
+      await deliverWebhookAndProcess(h, 'medio_pago=2', 99906, true);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+      const replies = h.messages
+        .slice(messagesBefore)
+        .filter((text) => !text.includes('procesando'));
+      expect(replies).toHaveLength(1);
+      expect(replies[0]).toContain('ya está asociada');
+      const beforeMismatchedField = h.messages.length;
+      await deliverWebhookAndProcess(h, 'fecha en "Pago"', 99912, true);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
+      expect(
+        h.messages.slice(beforeMismatchedField).filter((text) => !text.includes('procesando')),
+      ).toHaveLength(1);
+      await deliverWebhookAndProcess(h, 'Medio de pago culumna 1', 99907, true);
+      let edited = (await h.stateRepo.findByUserId(h.userId))!;
+      expect(edited.statePayload?.mappings).toContainEqual({
+        field: 'medio_pago',
+        columnIndex: 0,
+        columnHeader: 'Pago',
+      });
+      expect(h.routerDecide.mock.calls.at(-1)?.[0].rawMessage).toBe('Medio de pago culumna 1');
+      const afterTypo = structuredClone(edited);
+      await deliverWebhookAndProcess(h, 'Medio de pago en la columna "Pago"', 99913, true);
+      edited = (await h.stateRepo.findByUserId(h.userId))!;
+      expect(edited.revision).not.toBe(afterTypo.revision);
+      expect(edited.statePayload?.mappings).toEqual(afterTypo.statePayload?.mappings);
+      await settingsClick(h, 'c', 99908, undefined, old);
+      expect(await h.stateRepo.findByUserId(h.userId)).toEqual(edited);
+      await settingsClick(h, 'c', 99909);
+      await settingsClick(h, 'c', 99910);
+      expect(wired.readPayments).toHaveBeenCalledWith(
+        origin === 'file' ? 'new-file' : original!.fileId,
+        0,
+        'Nueva',
+        2,
+      );
+      expect((await h.deps.spreadsheetConfigRepository.findByUserId(h.userId))?.id).toBe(
+        original!.id,
+      );
+      await settingsClick(h, 'a', 99911);
+      const active = await h.deps.spreadsheetConfigRepository.findByUserId(h.userId);
+      expect(
+        await new DrizzleColumnMappingRepository(db).findBySpreadsheetId(active!.id),
+      ).toContainEqual(expect.objectContaining({ GasttoField: 'medio_pago', columnIndex: 0 }));
+      const records = await db
+        .select()
+        .from(schema.expenseRecords)
+        .where(eq(schema.expenseRecords.id, historical.id));
+      expect(records[0]?.spreadsheetId).toBe(original!.id);
+      expect(h.appendRow).not.toHaveBeenCalled();
+      expect(h.deleteRow).not.toHaveBeenCalled();
+    },
+  );
 
   it('routes settings entry and the complete sheet change through text and current callbacks without financial writes', async () => {
     const h = await buildHarness();
@@ -2173,9 +2297,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         policyOutcome: 'allowed_enabled',
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v13',
-        contractVersion: 'semantic-contract-v11',
-        policyVersion: 'semantic-policy-v12',
+        promptVersion: 'semantic-openai-v14',
+        contractVersion: 'semantic-contract-v12',
+        policyVersion: 'semantic-policy-v13',
         latencyMs: 11,
       }),
       expect.objectContaining({ state: 'EXPENSE_REVIEW', policyOutcome: 'deterministic_bypass' }),

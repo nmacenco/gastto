@@ -136,6 +136,60 @@ describe('configured semantic provider transport', () => {
     },
   );
   it.each(providers)(
+    'validates the contextual mapping proposal through the shared %s transport',
+    async (provider) => {
+      const decision = {
+        action: 'edit_settings_mapping',
+        field: 'medio_pago',
+        columnReference: '1',
+      };
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        new Response(JSON.stringify(response(provider, decision)), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const router = createConfiguredSemanticRouter(
+        { provider, model: DEFAULT_LLM_MODELS[provider], apiKey: 'shared-test-key' },
+        limits,
+      );
+      const request = {
+        ...input(),
+        state: 'SETTINGS_MAPPING' as const,
+        substep: 'settings-mapping',
+        rawMessage: 'Medio de pago culumna 1',
+        allowedActions: ['edit_settings_mapping' as const],
+        context: {
+          ...input().context,
+          settingsMapping: {
+            fields: [
+              { field: 'monto' as const, label: 'Monto' },
+              { field: 'moneda' as const, label: 'Moneda' },
+              { field: 'categoria' as const, label: 'Categoría' },
+              { field: 'subcategoria' as const, label: 'Subcategoría' },
+              { field: 'fecha' as const, label: 'Fecha' },
+              { field: 'concepto' as const, label: 'Descripción' },
+              { field: 'medio_pago' as const, label: 'Medio de pago' },
+            ],
+            columns: [{ position: 1, header: 'Pago' }],
+          },
+        },
+      };
+      expect(await router.decide(request)).toMatchObject({ status: 'proposed', decision });
+      expect(JSON.stringify(fetch.mock.calls[0]![1]!.body)).toContain('columnReference');
+      fetch.mockResolvedValue(
+        new Response(JSON.stringify(response(provider, { ...decision, fileId: 'invented' })), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      expect(await router.decide(request)).toMatchObject({
+        status: 'failed',
+        code: 'INVALID_OUTPUT',
+      });
+    },
+  );
+
+  it.each(providers)(
     'validates closed help topics through the shared %s transport',
     async (provider) => {
       const decision = { action: 'request_contextual_help', topic: 'change_sheet' };
@@ -159,7 +213,7 @@ describe('configured semantic provider transport', () => {
       ).toMatchObject({
         status: 'proposed',
         decision,
-        metadata: { provider, promptVersion: 'semantic-router-v14' },
+        metadata: { provider, promptVersion: 'semantic-router-v15' },
       });
       expect(JSON.stringify(fetch.mock.calls[0]![1]!.body)).toContain('change_sheet');
       fetch.mockResolvedValue(

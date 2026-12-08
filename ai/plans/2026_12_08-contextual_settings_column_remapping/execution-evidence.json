@@ -1,0 +1,250 @@
+{
+  "recordedAt": "2026-12-08T17:13:09.216044+00:00",
+  "scope": "Phase 1 only: contextual settings column assignments",
+  "baseCommit": "94a35bae745054b64b95de88003840d4f64a0f3e",
+  "sourceWorktreeSha256": "81bb9c8b8b7f221cabc0c86d37cd55d9c103aa6b8c3947267e6a40128f1d9549",
+  "sourceFileSha256": {
+    "docs/adr/2026-12-08-validate-contextual-settings-column-assignments.md": "639cd56ecda730863180647c1df3dbbd1057fad5e8c28f5b3d901fb8416e1ea5",
+    "docs/adr/README.md": "e4fcecd47fc8bac6d6bc9b086b5ada67ca4000ae2ff09e15f0aba67df07548f3",
+    "docs/features/README.md": "335c8950f5d7f5e59995f44f430fef8782afd50a70e73d3b75d5a0419fb9e2ef",
+    "docs/features/chat-spreadsheet-settings.md": "49f14685ae2cb44bbdb9c6b7e7cbcf26436b69e2a4c697598a1b0b2e4a603881",
+    "docs/features/confirm-or-correct-column-mapping.md": "846e8f63f7b8f17b5526737ef1613a4d03299c1d4856f97b7a38f5999461c20b",
+    "docs/features/contextual-settings-entry.md": "db26214c12ce462b3eb7884b1d1b150188c878758f917d3258fc2a9b2968ea1d",
+    "docs/features/semantic-router-evaluation.md": "90e24723a5d8a2e5916024b2f22a0af08bdc85800266b456564b8299315aeeb8",
+    "evals/semantic-router/README.md": "453ada2318be0492ced71e1431dc55349a7213958c6d9dba3a541f933b51bbc0",
+    "evals/semantic-router/archive/semantic-corpus-v16-mapping.json": "bc4abcd98be45cb342f424d615cd0719863649d89090c13991038d7642a40fa6",
+    "evals/semantic-router/corpus-responses.json": "9feb867af5d93eac220517b634e9fa43acd2bc48b9da45f36ddd33933cf24787",
+    "evals/semantic-router/corpus.json": "f8a046c3e9392df94fe478cb68a59e3b26f8fd16bcb57b964c0fadcfdc023a7c",
+    "evals/semantic-router/manifest.json": "f03483ab5779a5272d4fdd8c8a08e8676bf853d4d406d7a7c8e7dcdac200a79e",
+    "src/__tests__/factories/semantic-router.ts": "37a52d1dbe45ac062ae381c5df3aa1c9643828ee4e0faacd42d65df10ffe31fb",
+    "src/application/services/ResolveSettingsMappingEdit.spec.ts": "c8d7864315ac18c23ca1d87da02dae32b39d54f032dfa5e43629dbdc67d2740c",
+    "src/application/services/ResolveSettingsMappingEdit.ts": "378ea226fd80b97586bf1d383d2ab6c13099b1e8ee7e76aac308226c852e0265",
+    "src/application/services/semantic-router/ObserveSemanticRouting.spec.ts": "988a344b96bd5633cd4a681f8f5c4cc89f3415237d75ead99841e12f20e3d281",
+    "src/application/services/semantic-router/ObserveSemanticRouting.ts": "a0097ea190f89381504e79fc3a63adee338d4a0c168b67140dfff519b33d4639",
+    "src/application/services/semantic-router/ProjectSemanticRouterInput.ts": "b99381f20a21e02a29eef25cb311c5541091dcc2341999f7340a5ba838da9b87",
+    "src/application/services/semantic-router/contracts.ts": "fec9c9638306502d685eae589159f7ec1c53fb1f6beff17229560a85c820416e",
+    "src/application/services/semantic-router/policy.ts": "ddf5339142314a834a64239c8038919939c15f3792ae8daacde2931557d9cb25",
+    "src/application/services/semantic-router/rollout-telemetry.spec.ts": "2ac9248d7e81a0fe67767acaab6d5f26302731afa00a5aa16dab0991188dddaf",
+    "src/application/services/settings-interactions.ts": "345c7af1beeb529471d61e4e90cccb7954df71092498f4f42a5d977a19713883",
+    "src/application/services/settings-mapping-context.ts": "67baf236c746fb8cb882742fdbcb02d58948803ff4799b7eecf16eac66f259fa",
+    "src/application/services/settings-screen.ts": "138b11b2573a2ce1d4a50d2457993a202dd193191e2a6244fce0fd8d133af885",
+    "src/application/use-cases/evaluation/EvaluateSemanticRouter.spec.ts": "6ff32f5187435e7ce949a1aeee33bb36bdef8829659c9b2a95f1bae60f13e5b7",
+    "src/application/use-cases/evaluation/EvaluateSemanticRouter.ts": "0486f946d478bd7b0777756a65ef52179d25499a853b825697b9472ecc6e64d8",
+    "src/application/use-cases/evaluation/EvaluateSemanticRouterRelease.spec.ts": "f94b6deb3876f3b2a01107a3e2d7f4b922dfa08a304edfc2030ab8018854d9c7",
+    "src/application/use-cases/evaluation/corpus.spec.ts": "965886b0d49aaf7aeec5a8af85b3cc3d14c996c4bef51e495bbaccafadb36ab2",
+    "src/application/use-cases/spreadsheet/DispatchSettingsInteraction.ts": "8498b7a4937a707b12a5c5c4b472d9da5da170b7808ba4ec192a7bd916e6443b",
+    "src/application/use-cases/spreadsheet/SettingsControls.spec.ts": "11560d6f904fcef3d2193bcf528439dd293d5cf17c6a56775fb6932bf2367570",
+    "src/application/use-cases/spreadsheet/SettingsDestinationFlow.spec.ts": "f8c8fb4985511bbb38a79fb8c0ed211bd7b9e23d71f2f452d0a49c7d25b2c206",
+    "src/application/use-cases/spreadsheet/SettingsDestinationFlow.ts": "8abee9aca1807dea5b241ff440b627a3dcc2b0c3eb5c8afe81b3501058678e06",
+    "src/domain/ports/SemanticRouterPort.ts": "b79b7fded216a2f64aff437e660fd753e9b0a36c7d607bf6ee1b8ac0fad97663",
+    "src/domain/value-objects/conversation-decision.ts": "ce23a8b016dcaa12573a5d2684c555b2e437773d469fc76796e03fcb23fb8c16",
+    "src/infrastructure/adapters/llm/StructuredSemanticRouterAdapter.ts": "08d883dab544e1f36dc83e2e433371d9b9da3465478eb3a51a887b47a4246369",
+    "src/infrastructure/adapters/llm/createConfiguredSemanticRouter.spec.ts": "ce8de25ca30002d0843e1cea0908d91363fa3f77c4c2abf2a53c29b10184db08",
+    "src/infrastructure/adapters/llm/createConfiguredSemanticRouter.ts": "9eab39a75d9f16021155e786db54975e407db9312e11156af0307b84dfaa9d6a",
+    "src/infrastructure/observability/PinoSemanticRoutingTelemetry.spec.ts": "de3f760081dace0c893378a24e11c04385bbce6e95312de1561e64eaaaeec7b8",
+    "src/interfaces/cli/evaluateSemanticRouter.spec.ts": "ac09411de874924e6346b5c2d26fd5bacd5dfce3287137fba4d829185de477f4",
+    "src/interfaces/cli/evaluateSemanticRouterRelease.spec.ts": "57836c622e648576d3e69514322498829a9d8b8e9f372b27ce48e44a0c89942b",
+    "src/interfaces/workers/message.worker.ts": "468c8adde48b5ea35e6a14ea62de606bbdf083999b03f8a4a8bf962b8c4dafb0",
+    "tests/integration/semantic-router-expense-flows.integration.spec.ts": "f330513cc66405cb3c4b1985dca18eb4aac8385f535f32e9c2f858e415299035",
+    "tests/integration/semantic-router-release-acceptance.integration.spec.ts": "0e61a18e31f1bd4691db14e07024fafcb04e7e20ab802d293d856960d35b0d80",
+    "tests/integration/semantic-router-shadow-pipeline.integration.spec.ts": "b9af8dbd89ef1d440b0764fd596f8f263efa3a2ecd0aaa11547c22ed845cb66a"
+  },
+  "status": "phase_1_implementation_verified_checkpoint_pending",
+  "phase2": "not_started",
+  "checks": [
+    {
+      "command": "./node_modules/.bin/vitest run src/application/services/semantic-router src/application/use-cases/spreadsheet src/application/use-cases/evaluation src/interfaces/cli src/infrastructure/adapters/llm src/infrastructure/observability/PinoSemanticRoutingTelemetry.spec.ts src/interfaces/workers/message.worker.spec.ts src/application/services/ResolveSettingsMappingEdit.spec.ts",
+      "outcome": "passed",
+      "files": 53,
+      "passed": 1217,
+      "skipped": 0
+    },
+    {
+      "command": "RUN_POSTGRES_INTEGRATION=true ./node_modules/.bin/vitest run tests/integration/semantic-router-expense-flows.integration.spec.ts -t 'settings|contextual payment mapping|completes file|sheet change' --testTimeout=30000",
+      "outcome": "passed",
+      "passed": 8,
+      "filteredOut": 89,
+      "infrastructure": "Disposable PostgreSQL and Redis containers; external providers controlled; no user-stack data"
+    },
+    {
+      "command": "RUN_POSTGRES_INTEGRATION=true ./node_modules/.bin/vitest run tests/integration/semantic-router-expense-flows.integration.spec.ts -t 'grounds contextual payment mapping' --testTimeout=30000",
+      "outcome": "passed",
+      "passed": 2,
+      "filteredOut": 95,
+      "note": "Latest code; overlaps the eight-case selection"
+    },
+    {
+      "command": "./node_modules/.bin/eslint \"src/**/*.ts\"",
+      "outcome": "passed",
+      "note": "Followed by successful focused lint on the three test files changed afterward"
+    },
+    {
+      "command": "./node_modules/.bin/eslint src/application/use-cases/spreadsheet/SettingsControls.spec.ts src/application/use-cases/spreadsheet/SettingsDestinationFlow.spec.ts src/infrastructure/adapters/llm/createConfiguredSemanticRouter.spec.ts",
+      "outcome": "passed"
+    },
+    {
+      "command": "./node_modules/.bin/tsc --noEmit",
+      "outcome": "passed"
+    },
+    {
+      "command": "./node_modules/.bin/prettier --check src/__tests__/factories/semantic-router.ts src/application/services/ResolveSettingsMappingEdit.spec.ts src/application/services/ResolveSettingsMappingEdit.ts src/application/services/semantic-router/ObserveSemanticRouting.spec.ts src/application/services/semantic-router/ObserveSemanticRouting.ts src/application/services/semantic-router/ProjectSemanticRouterInput.ts src/application/services/semantic-router/contracts.ts src/application/services/semantic-router/policy.ts src/application/services/semantic-router/rollout-telemetry.spec.ts src/application/services/settings-interactions.ts src/application/services/settings-mapping-context.ts src/application/services/settings-screen.ts src/application/use-cases/evaluation/EvaluateSemanticRouter.spec.ts src/application/use-cases/evaluation/EvaluateSemanticRouter.ts src/application/use-cases/evaluation/EvaluateSemanticRouterRelease.spec.ts src/application/use-cases/evaluation/corpus.spec.ts src/application/use-cases/spreadsheet/DispatchSettingsInteraction.ts src/application/use-cases/spreadsheet/SettingsControls.spec.ts src/application/use-cases/spreadsheet/SettingsDestinationFlow.spec.ts src/application/use-cases/spreadsheet/SettingsDestinationFlow.ts src/domain/ports/SemanticRouterPort.ts src/domain/value-objects/conversation-decision.ts src/infrastructure/adapters/llm/StructuredSemanticRouterAdapter.ts src/infrastructure/adapters/llm/createConfiguredSemanticRouter.spec.ts src/infrastructure/adapters/llm/createConfiguredSemanticRouter.ts src/infrastructure/observability/PinoSemanticRoutingTelemetry.spec.ts src/interfaces/cli/evaluateSemanticRouter.spec.ts src/interfaces/cli/evaluateSemanticRouterRelease.spec.ts src/interfaces/workers/message.worker.ts tests/integration/semantic-router-expense-flows.integration.spec.ts tests/integration/semantic-router-release-acceptance.integration.spec.ts tests/integration/semantic-router-shadow-pipeline.integration.spec.ts",
+      "outcome": "passed"
+    },
+    {
+      "command": "git diff --check; new/changed documentation link validation",
+      "outcome": "passed"
+    },
+    {
+      "command": "git diff --cached --name-only",
+      "outcome": "empty_index_unchanged"
+    }
+  ],
+  "resolvedFailures": [
+    {
+      "scope": "Pre-implementation regression",
+      "outcome": "Both file and sheet contextual edits returned clarification_required instead of advanced; verified passing after implementation"
+    },
+    {
+      "scope": "Broader integration selection with default 5000ms case limit",
+      "outcome": "8 failed, 89 filtered out; timeouts and follow-on connection/fixture-cleanup failures; teardown timeout. The same selection passed in fresh isolated containers with 30000ms per case"
+    },
+    {
+      "scope": "Evaluation CLI case counts",
+      "outcome": "Two stale development/count assertions corrected for the explicitly versioned corpus extension; final broad batch passed"
+    },
+    {
+      "scope": "Formatting",
+      "outcome": "Provider transport test file reformatted; final all-changed-TypeScript check passed"
+    }
+  ],
+  "toolingLimitations": [
+    {
+      "commands": [
+        "pnpm run lint",
+        "pnpm run typecheck"
+      ],
+      "outcome": "ERR_PNPM_LOCKFILE_WRITE_FILE: package-manager launcher read-only filesystem; equivalent installed executables passed"
+    },
+    {
+      "scope": "Docker access",
+      "outcome": "Sandbox-only Docker info lacked socket permission; approved escalated execution accessed disposable test infrastructure"
+    }
+  ],
+  "runtimeTuple": {
+    "contract": "semantic-contract-v12",
+    "policy": "semantic-policy-v13",
+    "structuredPrompt": "semantic-openai-v14",
+    "configuredPrompt": "semantic-router-v15"
+  },
+  "evaluation": {
+    "corpusVersion": "semantic-corpus-v17",
+    "development": 682,
+    "heldOut": 59,
+    "archivedOriginalDevelopmentMappingCases": 22,
+    "heldOutPreservedExceptDatasetVersion": true,
+    "independentHumanReview": "pending",
+    "liveEvaluations": []
+  },
+  "pendingAcceptance": [
+    "Manual Telegram file and sheet changes",
+    "Actual provider language quality",
+    "Independent labels",
+    "Cost/latency budgets",
+    "Release/promotion"
+  ],
+  "publication": {
+    "staged": false,
+    "committed": false,
+    "published": false
+  },
+  "review1": {
+    "recordedAt": "2026-12-08T17:47:26.651426+00:00",
+    "scope": "Three phase 1 review corrections only; phase 2 remains not_started",
+    "baseCommit": "94a35bae745054b64b95de88003840d4f64a0f3e",
+    "findings": [
+      "AUTH-01 / CONTRACT-01: requested-field validation independent of column parsing",
+      "CAP-01 / EFFECT-02: delivery-bounded mapping reviews with complete column positions and current controls",
+      "CONTRACT-01: whole-word column keywords preserve unique quoted-header references"
+    ],
+    "sourceFileSha256": {
+      "docs/features/README.md": "56c4a6aded8b3bc74c307300184f47a467a18eb3fa56deb2b02e1ed5fd3cf7cc",
+      "docs/features/contextual-settings-entry.md": "8a137a1eb3c77763d107285e9767021ddc40c604fcf8bb3485220c67899511d8",
+      "src/application/ports/output/settings-action.presenter.ts": "bd15687e607780802ad3f0f944499a619e6c3abf2a4b5b1063f2dbb80f74e86e",
+      "src/application/services/ColumnMappingCorrectionParser.spec.ts": "1ee714476f1722af2a8ff61cc82a1124f6287346295b2cdb2c20edc33e914dd2",
+      "src/application/services/ColumnMappingCorrectionParser.ts": "b5f5d3f6e312dd733f834382e63cd2b1951ff8b583dbcf53d62c439ddbe15837",
+      "src/application/services/ResolveSettingsMappingEdit.spec.ts": "11e1a3fd1a7874b69d74f755b990f3049e694d24c79b5fd523c8e0cd2bb2123d",
+      "src/application/services/ResolveSettingsMappingEdit.ts": "ed4edbe4544537ff5e9fc9f171d0a22a773c252bc79c3554a5012f24b909b175",
+      "src/application/services/semantic-router/ProjectSemanticRouterInput.ts": "6340ae0c57a992bdb010cb7d0b4f7758f78d17f8e38ef986e30ce0928ff8452f",
+      "src/application/services/settings-screen.ts": "13cb6dea9c38312abf344c84458eaa6c42394750ffda800bedc691cc4e122aae",
+      "src/application/use-cases/spreadsheet/SettingsControls.spec.ts": "bc899868466858ec89434045d9d47c2ac9d71598c2bc19741c540ef1f76d447b",
+      "src/application/use-cases/spreadsheet/SettingsDestinationFlow.ts": "2c804ced1d2daddef73deac7912b4e865d5a307920e50270b4e142dd138f671e",
+      "src/application/use-cases/spreadsheet/settings-test-fixture.ts": "563e6bd085d0e2f90894772682ddd876ab8d07c5c181d05814a793c773452cb8",
+      "tests/integration/semantic-router-expense-flows.integration.spec.ts": "d6da26edc5648d12c1b6ed71c4a1ff558487b26aaed6ec838294933c26abd5c8"
+    },
+    "stagedCandidate": {
+      "preExisting": true,
+      "preserved": true,
+      "binaryDiffSha256Before": "eb956e60a99e31566046d26e052737d603595b3a0fdf6d97a4299224080d8ee0",
+      "binaryDiffSha256After": "eb956e60a99e31566046d26e052737d603595b3a0fdf6d97a4299224080d8ee0",
+      "reviewCorrectionsStaged": false
+    },
+    "reproduction": {
+      "command": "./node_modules/.bin/vitest run src/application/services/ResolveSettingsMappingEdit.spec.ts src/application/use-cases/spreadsheet/SettingsControls.spec.ts -t 'contradicts the request|part of a column keyword|transport budget'",
+      "failed": 5,
+      "passed": 1,
+      "filteredOut": 54,
+      "beforeFix": true
+    },
+    "checks": [
+      {
+        "command": "./node_modules/.bin/vitest run src/application/services/semantic-router src/application/use-cases/spreadsheet src/application/use-cases/evaluation src/interfaces/cli src/infrastructure/adapters/llm src/infrastructure/observability/PinoSemanticRoutingTelemetry.spec.ts src/interfaces/workers/message.worker.spec.ts src/application/services/ResolveSettingsMappingEdit.spec.ts src/application/services/ColumnMappingCorrectionParser.spec.ts",
+        "outcome": "passed",
+        "files": 54,
+        "passed": 1278,
+        "skipped": 0
+      },
+      {
+        "command": "RUN_POSTGRES_INTEGRATION=true ./node_modules/.bin/vitest run tests/integration/semantic-router-expense-flows.integration.spec.ts -t 'grounds contextual payment mapping' --testTimeout=30000",
+        "outcome": "passed",
+        "passed": 2,
+        "filteredOut": 95,
+        "infrastructure": "Disposable PostgreSQL and Redis containers; external providers controlled; no user-stack data"
+      },
+      {
+        "command": "./node_modules/.bin/eslint \"src/**/*.ts\"",
+        "outcome": "passed"
+      },
+      {
+        "command": "./node_modules/.bin/tsc --noEmit",
+        "outcome": "passed"
+      },
+      {
+        "command": "./node_modules/.bin/prettier --check src/application/services/ColumnMappingCorrectionParser.ts src/application/services/ColumnMappingCorrectionParser.spec.ts src/application/services/ResolveSettingsMappingEdit.ts src/application/services/ResolveSettingsMappingEdit.spec.ts src/application/services/settings-screen.ts src/application/ports/output/settings-action.presenter.ts src/application/use-cases/spreadsheet/SettingsControls.spec.ts src/application/use-cases/spreadsheet/settings-test-fixture.ts src/application/services/semantic-router/ProjectSemanticRouterInput.ts src/application/use-cases/spreadsheet/SettingsDestinationFlow.ts tests/integration/semantic-router-expense-flows.integration.spec.ts",
+        "outcome": "passed"
+      },
+      {
+        "command": "git diff --check",
+        "outcome": "passed"
+      },
+      {
+        "check": "Resolve relative Markdown links in changed feature documents",
+        "outcome": "passed",
+        "files": [
+          "docs/features/README.md",
+          "docs/features/contextual-settings-entry.md"
+        ]
+      }
+    ],
+    "limitations": [
+      "Existing package-manager launcher limitation: installed executables used; no package configuration or lockfile changes",
+      "Root source lint/typecheck scope is src; integration TypeScript executed through Vitest",
+      "Manual Telegram acceptance and live provider quality remain pending",
+      "No coverage percentage inferred from test counts"
+    ],
+    "publication": {
+      "agentStaged": false,
+      "committed": false,
+      "published": false
+    }
+  }
+}
