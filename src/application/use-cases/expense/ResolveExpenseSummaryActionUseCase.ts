@@ -4,7 +4,7 @@ import type { Logger } from 'pino';
 // summary (confirm, correct, cancel). Keeps business logic out of the worker
 // and route layers.
 
-import type { MessagingOutputPort } from '../../ports/output/messaging.port';
+import type { MessagingOutputPort, SendResult } from '../../ports/output/messaging.port';
 import type { RegisterExpenseUseCase } from './RegisterExpense';
 import {
   normalizeExpenseReviewPayload,
@@ -18,6 +18,8 @@ import { SpreadsheetError } from '../../../domain/errors/SpreadsheetError';
 import type { IOperationLogRepository } from '../../../domain/ports/repositories';
 import type { ExpenseSaveRetryPayload } from '../../../domain/value-objects/expense-save-retry-payload';
 import type { AdvancePendingExpense } from './AdvancePendingExpense';
+import type { FinancialControlPresenter } from '../../ports/output/financial-control.presenter';
+import { presentSavedExpense } from '../../services/present-saved-expense';
 import { randomUUID } from 'node:crypto';
 import { StaleConversationStateError } from '../../../domain/errors/StaleConversationStateError';
 import { AccountDeletionInProgressError } from '../../ports/AccountExternalWorkFence';
@@ -28,6 +30,7 @@ import type {
 import {
   advanceExpenseReviewBinding,
   createExpenseReviewBinding,
+  type ExpenseReviewBinding,
 } from '../../../domain/value-objects/expense-review-binding';
 import type { ConversationStatePrecondition } from '../../../domain/entities/ConversationState';
 import { getFinancialExecutionClaim } from '../../../domain/entities/ConversationState';
@@ -80,6 +83,7 @@ export interface ResolveExpenseSummaryActionDeps {
   cancelExpenseRegistration: CancelExpenseRegistrationUseCase;
   operationLogRepo: IOperationLogRepository;
   advancePendingExpense?: AdvancePendingExpense;
+  financialControls?: FinancialControlPresenter | null;
 }
 
 export class ResolveExpenseSummaryActionUseCase {
@@ -252,16 +256,30 @@ export class ResolveExpenseSummaryActionUseCase {
       return;
     }
 
-    await this.sendFinancialNotice(
-      input.chatId,
-      expenseCopies.expenseSavedConfirmation({
-        concept: input.payload.rawMessage,
-        amount: input.payload.extracted.monto!,
-        currency: input.payload.extracted.moneda!,
-        sheetName: saveResult.sheetName,
-        ...(saveResult.rowIndex === undefined ? {} : { rowIndex: saveResult.rowIndex }),
-      }),
-    );
+    try {
+      const delivery = await presentSavedExpense(
+        {
+          messagingPort: this.deps.messagingPort,
+          controls: this.deps.financialControls ?? null,
+        },
+        {
+          chatId: input.chatId,
+          channel: input.channel ?? 'whatsapp',
+          expenseId: saveResult.expenseId,
+          text: expenseCopies.expenseSavedConfirmation({
+            concept: input.payload.rawMessage,
+            amount: input.payload.extracted.monto!,
+            currency: input.payload.extracted.moneda!,
+            sheetName: saveResult.sheetName,
+            ...(saveResult.rowIndex === undefined ? {} : { rowIndex: saveResult.rowIndex }),
+          }),
+        },
+      );
+      if (delivery?.status !== 'success')
+        this.deps.logger?.warn({ event: 'review_effect_delivery', outcome: 'failure' });
+    } catch {
+      this.deps.logger?.warn({ event: 'review_effect_delivery', outcome: 'failure' });
+    }
     if (this.deps.advancePendingExpense) {
       const advanceOutcome = await this.deps.advancePendingExpense.execute({
         userId: input.userId,
@@ -280,6 +298,22 @@ export class ResolveExpenseSummaryActionUseCase {
         );
       }
     }
+  }
+
+  /** Telegram presents current retry controls; other channels keep the written instruction. */
+  private async sendRetryAuthorization(
+    chatId: string,
+    channel: 'telegram' | 'whatsapp',
+    binding: ExpenseReviewBinding,
+  ): Promise<SendResult> {
+    if (channel === 'telegram' && this.deps.financialControls) {
+      return this.deps.financialControls.presentRetryAuthorization(
+        chatId,
+        expenseCopies.saveNetworkFailureWithControls(),
+        binding,
+      );
+    }
+    return this.deps.messagingPort.sendMessage(chatId, expenseCopies.saveNetworkFailure());
   }
 
   private async sendFinancialNotice(chatId: string, text: string): Promise<void> {
@@ -351,9 +385,10 @@ export class ResolveExpenseSummaryActionUseCase {
         expiresAt,
         claimId,
       });
-      const delivery = await this.deps.messagingPort.sendMessage(
+      const delivery = await this.sendRetryAuthorization(
         input.chatId,
-        expenseCopies.saveNetworkFailure(),
+        input.channel ?? 'whatsapp',
+        retryPayload.actionBinding!,
       );
       if (delivery.status === 'success') {
         await this.deps.transitionState.execute({

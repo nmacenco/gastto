@@ -71,3 +71,5 @@ For new ADRs, use [`docs/templates/adr.md`](../templates/adr.md).
 - [Bind Contextual Settings Entry and Sheet Consent](./2026-12-06-bind-contextual-settings-entry-and-sheet-consent.md): scoped Telegram settings migration, independent final consent and committed-result recovery.
 
 - [Bind contextual file destination consent](./2026-12-07-bind-contextual-file-destination-consent.md): v2 file scope, grounded discovery and independent transactional consent with v1 compatibility.
+
+- [Bind Undo and Save-Retry Authority to Presented Telegram Controls](./2026-12-08-bind-undo-and-retry-controls.md): typed Telegram undo and retry controls; written commands are guidance on Telegram; WhatsApp compatibility.

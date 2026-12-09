@@ -50,6 +50,7 @@ import { isCurrentDataQueryScope } from '../../application/services/current-data
 import type { DispatchExpenseSemanticAction } from '../../application/use-cases/expense/DispatchExpenseSemanticAction';
 import type { DispatchControlSemanticAction } from '../../application/use-cases/expense/DispatchControlSemanticAction';
 import type { PresentUndoConfirmation } from '../../application/use-cases/expense/PresentUndoConfirmation';
+import type { FinancialControlPresenter } from '../../application/ports/output/financial-control.presenter';
 import type { CompleteExpenseClarification } from '../../application/use-cases/expense/CompleteExpenseClarification';
 import type { CorrectExpenseUseCase } from '../../application/use-cases/expense/CorrectExpenseUseCase';
 import type { GenerateExpenseSummaryUseCase } from '../../application/use-cases/expense/GenerateExpenseSummaryUseCase';
@@ -178,6 +179,10 @@ import { ExpenseClarificationState } from '../../domain/value-objects/expense-cl
 import { ExpenseCorrectionState } from '../../domain/value-objects/expense-correction-state';
 import { parseExpenseSaveRetryPayload } from '../../domain/value-objects/expense-save-retry-payload';
 import { parseExpenseUndoPayload } from '../../domain/value-objects/expense-undo-payload';
+import {
+  parseFinancialControlCallback,
+  type FinancialControlCallback,
+} from '../../domain/value-objects/financial-control-callback';
 import { isExpenseLikeIntent } from '../../domain/value-objects/FreeTextIntent';
 import { advanceExpenseReviewBinding } from '../../domain/value-objects/expense-review-binding';
 
@@ -233,6 +238,7 @@ export interface MessageWorkerDeps {
   retryExpenseSave?: RetryExpenseSaveUseCase | null;
   undoLastExpense?: UndoLastExpenseUseCase | null | undefined;
   presentUndoConfirmation?: PresentUndoConfirmation | null;
+  financialControls?: FinancialControlPresenter | null;
   getConversationState: GetConversationState;
   transitionState: TransitionConversationState;
   expenseSummaryPresenterFactory?: (
@@ -1891,6 +1897,11 @@ async function routeByState(
     return;
   }
 
+  if (jobData.callbackData && 'financialControl' in jobData.callbackData) {
+    await handleFinancialControlCallback(jobData, conversationState, opts, messaging);
+    return;
+  }
+
   if (
     jobData.callbackData &&
     ('choice' in jobData.callbackData || 'settings' in jobData.callbackData)
@@ -2345,6 +2356,17 @@ async function routeByState(
   const cancellationSource = isCancelIntent(rawMessage) ? 'text' : null;
   const normalizedReviewPayload = tryNormalizeExpenseReviewPayload(conversationState?.statePayload);
   if (
+    channel === 'telegram' &&
+    currentState === 'EXPENSE_REVIEW' &&
+    isUndoIntent(rawMessage) &&
+    normalizedReviewPayload?.immediateUndoExpenseId !== undefined
+  ) {
+    // Telegram immediate undo is a typed control on the saved-expense message.
+    // Written undo text never deletes and never replaces the open review.
+    await messaging.sendMessage(externalId, expenseCopies.undoControlsGuidance());
+    return;
+  }
+  if (
     currentState === 'EXPENSE_REVIEW' &&
     isUndoIntent(rawMessage) &&
     normalizedReviewPayload?.immediateUndoExpenseId !== undefined &&
@@ -2459,7 +2481,12 @@ async function routeByState(
         }
       }
       if (currentState === 'IDLE' && isUndoIntent(rawMessage) && opts.undoLastExpense) {
-        const immediateUndoExpenseId = conversationState?.statePayload?.immediateUndoExpenseId;
+        // Telegram offers the immediate grant only through its typed control. Written
+        // undo always requests the delayed, button-confirmed path.
+        const immediateUndoExpenseId =
+          channel === 'telegram'
+            ? undefined
+            : conversationState?.statePayload?.immediateUndoExpenseId;
         if (typeof immediateUndoExpenseId === 'string') {
           await opts.transitionState.execute({ userId, targetState: 'IDLE', payload: null });
         }
@@ -2482,6 +2509,7 @@ async function routeByState(
             chatId: externalId,
             expense: result.expense,
             expected: opts.transitionState.precondition(current, 'unexpired'),
+            channel,
           });
         } else {
           await sendUndoOutcome(result, messaging, externalId);
@@ -2560,7 +2588,7 @@ async function routeByState(
         break;
       }
 
-      if (isCancelIntent(rawMessage)) {
+      if (channel !== 'telegram' && isCancelIntent(rawMessage)) {
         await opts.transitionState.execute({ userId, targetState: 'IDLE', payload: null });
         await messaging.sendMessage(externalId, expenseCopies.undoCancelled());
         break;
@@ -2583,7 +2611,22 @@ async function routeByState(
       }
 
       if (!undoPayload.actionBinding || undoPayload.actionBinding.presentedAt === null) {
-        await representUndoConfirmation(userId, externalId, conversationState, opts, messaging);
+        await representUndoConfirmation(
+          userId,
+          externalId,
+          conversationState,
+          opts,
+          messaging,
+          channel,
+        );
+        break;
+      }
+
+      if (channel === 'telegram') {
+        // Written replies never confirm or cancel a Telegram deletion. The presented
+        // controls are the only authority; exact cancel words are handled before this point.
+        // Re-presenting here would refresh the deletion deadline, so only guidance is sent.
+        await messaging.sendMessage(externalId, expenseCopies.undoPendingGuidance());
         break;
       }
 
@@ -2597,6 +2640,7 @@ async function routeByState(
         action: 'confirm',
         pendingExpenseId: undoPayload.pendingExpenseId,
         authorization: {
+          kind: 'text',
           receivedAt: jobData.receivedAt,
           sourceMessageId: jobData.externalMessageId,
         },
@@ -2849,6 +2893,35 @@ async function handleExpenseSavingRetry(
     return;
   }
 
+  if (channel === 'telegram') {
+    // Written retry or reconfigure never acts on Telegram.
+    if (!retryPayload.actionBinding || retryPayload.actionBinding.presentedAt === null) {
+      await representRetryAuthorization(
+        userId,
+        externalId,
+        conversationState,
+        retryPayload,
+        opts,
+        messaging,
+        channel,
+      );
+      return;
+    }
+    // Resend the controls of the already-presented binding without changing state: same
+    // revision, deadline and single-use authority. Lost buttons and text-only offers
+    // presented before typed controls existed stay recoverable.
+    if (!opts.financialControls) {
+      await messaging.sendMessage(externalId, expenseCopies.expenseRegistrationUnavailable());
+      return;
+    }
+    await opts.financialControls.presentRetryAuthorization(
+      externalId,
+      expenseCopies.saveNetworkFailureWithControls(),
+      retryPayload.actionBinding,
+    );
+    return;
+  }
+
   const command = rawMessage.toLocaleLowerCase('es-AR').trim();
   if (command === 'reintentar') {
     if (!opts.retryExpenseSave) {
@@ -2863,6 +2936,7 @@ async function handleExpenseSavingRetry(
         retryPayload,
         opts,
         messaging,
+        channel,
       );
       return;
     }
@@ -2871,6 +2945,7 @@ async function handleExpenseSavingRetry(
       chatId: externalId,
       channel,
       authorization: {
+        kind: 'text',
         receivedAt: jobData.receivedAt,
         sourceMessageId: jobData.externalMessageId,
       },
@@ -2902,6 +2977,7 @@ async function representRetryAuthorization(
   retryPayload: NonNullable<ReturnType<typeof parseExpenseSaveRetryPayload>>,
   opts: MessageWorkerDeps,
   messaging: MessagingOutputPort,
+  channel: 'telegram' | 'whatsapp',
 ): Promise<void> {
   const actionBinding = advanceExpenseReviewBinding(retryPayload.actionBinding);
   const payload = { ...retryPayload, actionBinding };
@@ -2911,7 +2987,14 @@ async function representRetryAuthorization(
     payload,
     expiresAt: state.expiresAt,
   });
-  const delivery = await messaging.sendMessage(chatId, expenseCopies.saveNetworkFailure());
+  const delivery =
+    channel === 'telegram' && opts.financialControls
+      ? await opts.financialControls.presentRetryAuthorization(
+          chatId,
+          expenseCopies.saveNetworkFailureWithControls(),
+          actionBinding,
+        )
+      : await messaging.sendMessage(chatId, expenseCopies.saveNetworkFailure());
   if (delivery.status === 'success') {
     await opts.transitionState.execute({
       userId,
@@ -2925,12 +3008,263 @@ async function representRetryAuthorization(
   }
 }
 
+async function handleFinancialControlCallback(
+  jobData: ProcessMessageJobData,
+  conversationState: ConversationState | null,
+  opts: MessageWorkerDeps,
+  messaging: MessagingOutputPort,
+): Promise<void> {
+  const { externalId, channel, callbackData } = jobData;
+  const control =
+    callbackData && 'financialControl' in callbackData
+      ? parseFinancialControlCallback(callbackData.financialControl)
+      : null;
+  if (channel !== 'telegram' || control === null || conversationState === null) {
+    await messaging.sendMessage(externalId, expenseCopies.staleFinancialAction());
+    return;
+  }
+  if (control.family === 'retry') {
+    await handleRetryControl(jobData, conversationState, control, opts, messaging);
+    return;
+  }
+  if (!opts.undoLastExpense) {
+    await messaging.sendMessage(externalId, expenseCopies.staleFinancialAction());
+    return;
+  }
+  if (control.action === 'immediate') {
+    await handleImmediateUndoControl(
+      jobData,
+      conversationState,
+      control.expenseId,
+      opts,
+      messaging,
+    );
+    return;
+  }
+  await handleUndoConfirmationControl(jobData, conversationState, control, opts, messaging);
+}
+
+async function handleRetryControl(
+  jobData: ProcessMessageJobData,
+  state: ConversationState,
+  control: Extract<FinancialControlCallback, { family: 'retry' }>,
+  opts: MessageWorkerDeps,
+  messaging: MessagingOutputPort,
+): Promise<void> {
+  const { userId, externalId, channel } = jobData;
+  if (state.currentState !== 'EXPENSE_SAVING_RETRY') {
+    await messaging.sendMessage(externalId, expenseCopies.staleFinancialAction());
+    return;
+  }
+  const retryPayload = parseExpenseSaveRetryPayload(state.statePayload);
+  const binding = retryPayload?.actionBinding ?? null;
+  // Only the exact presented authorization can act; earlier presentations are stale.
+  if (
+    retryPayload === null ||
+    binding === null ||
+    binding.presentedAt === null ||
+    binding.operationId !== control.operationId ||
+    binding.revision !== control.revision
+  ) {
+    await messaging.sendMessage(externalId, expenseCopies.staleFinancialAction());
+    return;
+  }
+  if (state.expiresAt === null) {
+    await opts.transitionState.execute({ userId, targetState: 'IDLE', payload: null });
+    await messaging.sendMessage(externalId, expenseCopies.saveRetryExpired());
+    return;
+  }
+  if (state.expiresAt.getTime() <= Date.now()) {
+    await opts.transitionState.execute({
+      userId,
+      targetState: 'IDLE',
+      payload: null,
+      expected: opts.transitionState.precondition(state, 'expired'),
+    });
+    await messaging.sendMessage(externalId, expenseCopies.saveRetryExpired());
+    return;
+  }
+  if (control.action === 'reconfigure') {
+    if (!opts.startSpreadsheetReconfiguration) {
+      await messaging.sendMessage(externalId, expenseCopies.expenseRegistrationUnavailable());
+      return;
+    }
+    await opts.startSpreadsheetReconfiguration.execute({ userId, chatId: externalId, channel });
+    return;
+  }
+  if (!opts.retryExpenseSave) {
+    await messaging.sendMessage(externalId, expenseCopies.expenseRegistrationUnavailable());
+    return;
+  }
+  const outcome = await opts.retryExpenseSave.execute({
+    userId,
+    chatId: externalId,
+    channel,
+    authorization: {
+      kind: 'control',
+      operationId: control.operationId,
+      revision: control.revision,
+      receivedAt: jobData.receivedAt,
+      sourceMessageId: jobData.externalMessageId,
+    },
+  });
+  if (outcome.status === 'operation_in_progress') {
+    await messaging.sendMessage(externalId, expenseCopies.financialOutcomeUnknown());
+  } else if (outcome.status !== 'handled') {
+    await messaging.sendMessage(externalId, expenseCopies.staleFinancialAction());
+  }
+}
+
+async function handleImmediateUndoControl(
+  jobData: ProcessMessageJobData,
+  state: ConversationState,
+  expenseId: string,
+  opts: MessageWorkerDeps,
+  messaging: MessagingOutputPort,
+): Promise<void> {
+  const { userId, externalId } = jobData;
+  // The grant is valid only for the saved expense the control names; any later message clears it.
+  if (state.currentState === 'IDLE' && state.statePayload?.immediateUndoExpenseId === expenseId) {
+    await opts.transitionState.execute({ userId, targetState: 'IDLE', payload: null });
+    await executeTypedImmediateUndo(userId, externalId, expenseId, opts, messaging, true);
+    return;
+  }
+  const reviewPayload = tryNormalizeExpenseReviewPayload(state.statePayload);
+  if (
+    state.currentState === 'EXPENSE_REVIEW' &&
+    reviewPayload?.immediateUndoExpenseId === expenseId
+  ) {
+    // The open review survives: only the grant is removed, as with any consumed grant.
+    const { immediateUndoExpenseId: _consumed, ...remainingReview } = reviewPayload;
+    await opts.transitionState.execute({
+      userId,
+      targetState: 'EXPENSE_REVIEW',
+      payload: remainingReview,
+      expiresAt: state.expiresAt,
+    });
+    await executeTypedImmediateUndo(userId, externalId, expenseId, opts, messaging, false);
+    await presentExpenseSummary(userId, remainingReview, messaging, externalId, opts);
+    return;
+  }
+  await messaging.sendMessage(externalId, expenseCopies.staleFinancialAction());
+}
+
+async function executeTypedImmediateUndo(
+  userId: string,
+  chatId: string,
+  expenseId: string,
+  opts: MessageWorkerDeps,
+  messaging: MessagingOutputPort,
+  allowDelayedOffer: boolean,
+): Promise<void> {
+  try {
+    const result = await opts.undoLastExpense!.execute({
+      userId,
+      action: 'request',
+      provenance: 'typed_control',
+      immediateExpenseId: expenseId,
+    });
+    if (result.status === 'confirmation_required') {
+      // The grant no longer names the latest expense, so deletion needs a delayed offer.
+      const current = opts.transitionState.currentState(userId);
+      if (!allowDelayedOffer) {
+        await messaging.sendMessage(chatId, expenseCopies.staleFinancialAction());
+        return;
+      }
+      if (!current || !opts.presentUndoConfirmation || !result.expense) {
+        await messaging.sendMessage(chatId, expenseCopies.expenseRegistrationUnavailable());
+        return;
+      }
+      await opts.presentUndoConfirmation.execute({
+        userId,
+        chatId,
+        expense: result.expense,
+        expected: opts.transitionState.precondition(current, 'unexpired'),
+        channel: 'telegram',
+      });
+      return;
+    }
+    await sendUndoOutcome(result, messaging, chatId);
+  } catch (err) {
+    if (err instanceof AccountDeletionInProgressError) throw err;
+    opts.logger.error({
+      msg: 'Failed to execute typed immediate undo',
+      endpoint: 'handleImmediateUndoControl',
+      code: 'UNDO_CONTROL_FAILED',
+      userId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    await messaging.sendMessage(chatId, expenseCopies.undoDeletionFailed());
+  }
+}
+
+async function handleUndoConfirmationControl(
+  jobData: ProcessMessageJobData,
+  state: ConversationState,
+  control: Extract<FinancialControlCallback, { action: 'confirm' | 'cancel' }>,
+  opts: MessageWorkerDeps,
+  messaging: MessagingOutputPort,
+): Promise<void> {
+  const { userId, externalId } = jobData;
+  if (state.currentState !== 'EXPENSE_UNDO_CONFIRMING') {
+    await messaging.sendMessage(externalId, expenseCopies.staleFinancialAction());
+    return;
+  }
+  const undoPayload = parseExpenseUndoPayload(state.statePayload);
+  const binding = undoPayload?.actionBinding ?? null;
+  // A control from an earlier presentation (older revision or operation) cannot act.
+  if (
+    !undoPayload ||
+    binding === null ||
+    binding.presentedAt === null ||
+    binding.operationId !== control.operationId ||
+    binding.revision !== control.revision
+  ) {
+    await messaging.sendMessage(externalId, expenseCopies.staleFinancialAction());
+    return;
+  }
+  if (state.expiresAt === null) {
+    await opts.transitionState.execute({ userId, targetState: 'IDLE', payload: null });
+    await messaging.sendMessage(externalId, expenseCopies.undoNotFound());
+    return;
+  }
+  if (state.expiresAt.getTime() <= Date.now()) {
+    await opts.transitionState.execute({
+      userId,
+      targetState: 'IDLE',
+      payload: null,
+      expected: opts.transitionState.precondition(state, 'expired'),
+    });
+    await messaging.sendMessage(externalId, expenseCopies.undoExpired());
+    return;
+  }
+  if (control.action === 'cancel') {
+    await opts.transitionState.execute({ userId, targetState: 'IDLE', payload: null });
+    await messaging.sendMessage(externalId, expenseCopies.undoCancelled());
+    return;
+  }
+  const result = await opts.undoLastExpense!.execute({
+    userId,
+    action: 'confirm',
+    pendingExpenseId: undoPayload.pendingExpenseId,
+    authorization: {
+      kind: 'control',
+      operationId: control.operationId,
+      revision: control.revision,
+      receivedAt: jobData.receivedAt,
+      sourceMessageId: jobData.externalMessageId,
+    },
+  });
+  await sendUndoOutcome(result, messaging, externalId);
+}
+
 async function representUndoConfirmation(
   userId: string,
   chatId: string,
   state: ConversationState,
   opts: MessageWorkerDeps,
   messaging: MessagingOutputPort,
+  channel: 'telegram' | 'whatsapp',
 ): Promise<void> {
   if (!opts.presentUndoConfirmation) {
     await messaging.sendMessage(chatId, expenseCopies.expenseRegistrationUnavailable());
@@ -2951,6 +3285,7 @@ async function representUndoConfirmation(
     chatId,
     expense: result.expense,
     expected: opts.transitionState.precondition(state, 'unexpired'),
+    channel,
     ...(parseExpenseUndoPayload(state.statePayload)?.actionBinding === undefined
       ? {}
       : { previousBinding: parseExpenseUndoPayload(state.statePayload)!.actionBinding }),
@@ -3502,6 +3837,11 @@ async function handleExpenseReview(
 
   if (callbackData && ('choice' in callbackData || 'settings' in callbackData)) {
     await messaging.sendMessage(externalId, expenseChoiceStale);
+    return;
+  }
+  if (callbackData && 'financialControl' in callbackData) {
+    // Typed undo controls are dispatched before review routing; never treat them as review actions.
+    await messaging.sendMessage(externalId, expenseCopies.staleFinancialAction());
     return;
   }
   const paymentAction = callbackData === undefined ? parseExpensePaymentCommand(rawMessage) : null;

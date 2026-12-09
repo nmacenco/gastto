@@ -492,3 +492,43 @@ describe('catalog callback transport', () => {
     },
   );
 });
+
+describe('financial control callback transport', () => {
+  const operationId = 'abcdefghijklmnopqrstuv';
+  const callbackPayload = (data: string) => ({
+    update_id: 1,
+    callback_query: {
+      id: 'financial-callback',
+      from: { id: 123 },
+      message: { message_id: 1, chat: { id: 123 }, date: 1 },
+      data,
+    },
+  });
+
+  it.each([
+    `ud1:i:6f1d2a3e-4b5c-4d6e-8f70-123456789abc`,
+    `ud1:e:${operationId}:2`,
+    `ud1:x:${operationId}:2`,
+    `rt1:r:${operationId}:3`,
+    `rt1:g:${operationId}:3`,
+  ])('normalizes the typed financial control %s as a bounded CALLBACK', (data) => {
+    const result = parseTelegramPayload(callbackPayload(data));
+
+    expect(result).toMatchObject({
+      messageType: 'CALLBACK',
+      callbackData: { financialControl: data },
+    });
+    expect(CallbackDataSchema.safeParse({ financialControl: data }).success).toBe(true);
+  });
+
+  it.each([`ud1:e:${operationId}:0`, `rt1:z:${operationId}:1`, `ud1:i:not-a-uuid`])(
+    'marks malformed financial control %s as invalid without an actionable payload',
+    (data) => {
+      const result = parseTelegramPayload(callbackPayload(data));
+
+      expect(result).toMatchObject({ messageType: 'CALLBACK', callbackData: { invalid: true } });
+      expect(CallbackDataSchema.safeParse({ invalid: true }).success).toBe(true);
+      expect(CallbackDataSchema.safeParse({ financialControl: data }).success).toBe(false);
+    },
+  );
+});

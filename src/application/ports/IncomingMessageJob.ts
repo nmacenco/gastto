@@ -11,6 +11,7 @@ import {
 
 import { z } from 'zod';
 import { parseSettingsCallback } from '../../domain/value-objects/settings-callback';
+import { parseFinancialControlCallback } from '../../domain/value-objects/financial-control-callback';
 
 const BoundCallbackDataSchema = z
   .object({
@@ -49,6 +50,14 @@ export const CallbackDataSchema = z.union([
             parseExpenseChoiceCallback(value) !== null ||
             parseExpenseCatalogCallback(value) !== null,
         ),
+    })
+    .strict(),
+  z
+    .object({
+      financialControl: z
+        .string()
+        .max(64)
+        .refine((value) => parseFinancialControlCallback(value) !== null),
     })
     .strict(),
   BoundCallbackDataSchema,

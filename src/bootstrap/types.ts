@@ -48,6 +48,7 @@ import type { RegisterExpenseUseCase } from '../application/use-cases/expense/Re
 import type { ResolveExpensePaymentMethod } from '../application/use-cases/expense/ResolveExpensePaymentMethod';
 import type { DispatchExpenseSemanticAction } from '../application/use-cases/expense/DispatchExpenseSemanticAction';
 import type { DispatchControlSemanticAction } from '../application/use-cases/expense/DispatchControlSemanticAction';
+import type { FinancialControlPresenter } from '../application/ports/output/financial-control.presenter';
 import type { PresentUndoConfirmation } from '../application/use-cases/expense/PresentUndoConfirmation';
 import type { DispatchOptionSelection } from '../application/use-cases/spreadsheet/DispatchOptionSelection';
 import type { CompleteExpenseClarification } from '../application/use-cases/expense/CompleteExpenseClarification';
@@ -257,6 +258,7 @@ export interface Dependencies {
   resolveExpenseReviewReply: ResolveExpenseReviewReplyUseCase;
   undoLastExpense?: UndoLastExpenseUseCase;
   presentUndoConfirmation: PresentUndoConfirmation;
+  financialControlPresenter?: FinancialControlPresenter | null;
   retryExpenseSave: RetryExpenseSaveUseCase;
   expenseSummaryPresenterFactory: (
     messaging: MessagingOutputPort,

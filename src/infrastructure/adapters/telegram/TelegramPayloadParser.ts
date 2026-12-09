@@ -11,6 +11,10 @@ import {
 import { parseSettingsCallback } from '../../../domain/value-objects/settings-callback';
 import type { NormalizedPayload } from '../../../domain/ports/messaging';
 import { parseExpenseReviewCallback } from '../../../domain/value-objects/expense-review-callback';
+import {
+  isFinancialControlCallbackData,
+  parseFinancialControlCallback,
+} from '../../../domain/value-objects/financial-control-callback';
 
 export type TelegramChatScope = 'private' | 'non-private' | 'unknown' | 'not-applicable';
 
@@ -223,7 +227,11 @@ export function parseTelegramPayload(payload: unknown): NormalizedPayload {
         ? parseExpenseChoiceCallback(rawCallback) || parseExpenseCatalogCallback(rawCallback)
           ? { choice: rawCallback }
           : { invalid: true as const }
-        : parseExpenseReviewCallback(rawCallback);
+        : isFinancialControlCallbackData(rawCallback)
+          ? parseFinancialControlCallback(rawCallback)
+            ? { financialControl: rawCallback }
+            : { invalid: true as const }
+          : parseExpenseReviewCallback(rawCallback);
 
     if (callbackData === null) {
       return {

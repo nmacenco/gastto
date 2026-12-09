@@ -294,6 +294,7 @@ export async function registerWorkers(
     resolveExpenseReviewReply: deps.resolveExpenseReviewReply,
     undoLastExpense: deps.undoLastExpense,
     presentUndoConfirmation: deps.presentUndoConfirmation,
+    financialControls: deps.financialControlPresenter ?? null,
     retryExpenseSave: deps.retryExpenseSave,
     getConversationState: deps.getConversationState,
     transitionState: deps.transitionState,

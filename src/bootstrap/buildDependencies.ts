@@ -101,6 +101,7 @@ import { RetryExpenseSaveUseCase } from '../application/use-cases/expense/RetryE
 import { QueuePendingExpense } from '../application/use-cases/expense/QueuePendingExpense';
 import { AdvancePendingExpense } from '../application/use-cases/expense/AdvancePendingExpense';
 import { ClassifyExpenseCategory } from '../application/use-cases/expense/ClassifyExpenseCategory';
+import { TelegramFinancialControlPresenter } from '../infrastructure/adapters/telegram/TelegramFinancialControlPresenter';
 import { TelegramExpenseSummaryPresenter } from '../infrastructure/adapters/telegram/TelegramExpenseSummaryPresenter';
 import { ResolveUserIdentityUseCase } from '../application/use-cases/user/ResolveUserIdentity';
 import { InitiateCloudConnection } from '../application/use-cases/spreadsheet/InitiateCloudConnection';
@@ -968,9 +969,13 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     messagingPort,
     advancePendingExpense,
   });
+  const financialControlPresenter = telegram
+    ? new TelegramFinancialControlPresenter(telegram.adapter)
+    : null;
   const presentUndoConfirmation = new PresentUndoConfirmation({
     transitionState,
     messagingPort,
+    controls: financialControlPresenter,
   });
   const dispatchControlSemanticAction = new DispatchControlSemanticAction({
     snapshotValidator: semanticSnapshotValidator,
@@ -985,6 +990,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     messagingPort,
     operationLogRepo,
     advancePendingExpense,
+    financialControls: financialControlPresenter,
   });
   const resolveExpenseSummaryAction = new ResolveExpenseSummaryActionUseCase({
     logger: infra.rootLogger,
@@ -994,6 +1000,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     cancelExpenseRegistration,
     operationLogRepo,
     advancePendingExpense,
+    financialControls: financialControlPresenter,
   });
   // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
   const paymentResolutionCommit = new DrizzleExpensePaymentResolutionCommit(infra.db);
@@ -1100,6 +1107,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     resolveExpenseReviewReply,
     undoLastExpense,
     presentUndoConfirmation,
+    financialControlPresenter,
     retryExpenseSave,
     expenseSummaryPresenterFactory,
     requestExpenseReviewControls,

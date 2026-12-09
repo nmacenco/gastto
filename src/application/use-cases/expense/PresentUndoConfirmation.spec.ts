@@ -87,4 +87,66 @@ describe('PresentUndoConfirmation', () => {
     expect(transition).toHaveBeenCalledOnce();
     expect(JSON.stringify(transition.mock.calls[0]?.[0].payload)).toContain('"presentedAt":null');
   });
+
+  describe('Telegram typed controls', () => {
+    const presentUndoConfirmation = vi.fn();
+    const telegramPresenter = new PresentUndoConfirmation({
+      transitionState: { execute: transition },
+      messagingPort: { sendMessage },
+      controls: {
+        presentImmediateUndo: vi.fn(),
+        presentUndoConfirmation,
+        presentRetryAuthorization: vi.fn(),
+      },
+    });
+    const input = {
+      userId: 'user-1',
+      chatId: 'chat-1',
+      expense: {
+        id: 'expense-1',
+        concepto: 'Café',
+        monto: 4.5,
+        moneda: 'EUR',
+        savedAt: new Date('2026-09-19T09:55:00.000Z'),
+      },
+      expected: { revision: '7', currentState: 'IDLE' as const, expiry: 'unexpired' as const },
+    };
+
+    it('presents bound controls instead of the written confirmation on Telegram', async () => {
+      presentUndoConfirmation.mockResolvedValue({ status: 'success' });
+
+      const outcome = await telegramPresenter.execute({ ...input, channel: 'telegram' });
+
+      expect(outcome).toEqual({ status: 'presented', pendingExpenseId: 'expense-1' });
+      expect(presentUndoConfirmation).toHaveBeenCalledOnce();
+      const [, , binding] = presentUndoConfirmation.mock.calls[0] as [
+        string,
+        string,
+        { operationId: string; revision: number; presentedAt: string | null },
+      ];
+      expect(binding.revision).toBe(1);
+      expect(binding.presentedAt).toBeNull();
+      expect(sendMessage).not.toHaveBeenCalled();
+      // The presentation timestamp is written only after the control was delivered.
+      expect(transition).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the written prompt for WhatsApp without touching the controls', async () => {
+      sendMessage.mockResolvedValue({ status: 'success' });
+
+      await telegramPresenter.execute({ ...input, channel: 'whatsapp' });
+
+      expect(presentUndoConfirmation).not.toHaveBeenCalled();
+      expect(sendMessage).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the binding unpresented when the control delivery fails', async () => {
+      presentUndoConfirmation.mockResolvedValue({ status: 'failure', errorCode: 'x' });
+
+      const outcome = await telegramPresenter.execute({ ...input, channel: 'telegram' });
+
+      expect(outcome).toEqual({ status: 'unbound', pendingExpenseId: 'expense-1' });
+      expect(transition).toHaveBeenCalledTimes(1);
+    });
+  });
 });

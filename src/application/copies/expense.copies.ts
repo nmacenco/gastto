@@ -89,6 +89,14 @@ export const expenseCopies = {
       action: 'Respondé *reintentar* dentro de los próximos 10 minutos.',
       exit: CANCEL_EXIT_HINT,
     }),
+  saveNetworkFailureWithControls: () =>
+    composeMessage({
+      explanation:
+        'No pude confirmar el guardado por un problema de conexión.\n\nVerificá tu planilla antes de registrar el gasto nuevamente.',
+      action:
+        'Usá los botones de este mensaje para reintentar o reconfigurar dentro de los próximos 10 minutos.',
+      exit: CANCEL_EXIT_HINT,
+    }),
   financialOutcomeUnknown: () =>
     composeMessage({
       explanation:
@@ -246,6 +254,28 @@ export const expenseCopies = {
     composeMessage({
       explanation: `¿Querés eliminar '${concept.slice(0, 80)}, ${amount} ${currency}' registrado a las ${savedAt.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}?`,
       action: 'Respondé sí.',
+      exit: CANCEL_EXIT_HINT,
+    }),
+  undoConfirmationWithControls: (
+    concept: string,
+    amount: number,
+    currency: string,
+    savedAt: Date,
+  ) =>
+    composeMessage({
+      explanation: `¿Querés eliminar '${concept.slice(0, 80)}, ${amount} ${currency}' registrado a las ${savedAt.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}?`,
+      action: 'Usá los botones de este mensaje para confirmar o cancelar.',
+    }),
+  undoControlsGuidance: () =>
+    composeMessage({
+      explanation: 'Escribir una respuesta no elimina ningún registro.',
+      action:
+        'Para deshacer el último gasto usá el botón Deshacer de su mensaje, o escribí deshacer para recibir una confirmación con botones.',
+    }),
+  undoPendingGuidance: () =>
+    composeMessage({
+      explanation: 'Hay una eliminación pendiente de confirmación.',
+      action: 'Usá los botones de su mensaje para eliminarla o cancelarla.',
       exit: CANCEL_EXIT_HINT,
     }),
   undoCancelled: () => 'No se eliminó ningún registro.',

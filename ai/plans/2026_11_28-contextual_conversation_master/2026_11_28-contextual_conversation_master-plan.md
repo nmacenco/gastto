@@ -188,6 +188,8 @@ Approved first subplan (2026-12-07): the owner selected the [contextual settings
 
 File-change implementation handoff (2026-12-07): the owner invoked the single-phase subplan. The working implementation adds grounded recent/search/link discovery, v2 presented file consent, fresh mapping, atomic version activation/receipts and legacy compatibility. See its execution evidence for passing automated batches, disclosed conditional skips and remaining manual/provider/budget/release gates. This bounded delivery does not complete the other phase-7 migrations or close earlier gates.
 
+Undo/retry planning handoff (2026-12-08): the owner selected the undo and retry control migration with intermediate granularity (two slices: undo, then save retry). The derived plan is [contextual undo and retry controls](../2026_12_08-contextual_undo_retry_controls/2026_12_08-contextual_undo_retry_controls-plan.md). It is a planning deliverable only; implementation, rollout and the remaining prerequisite gates stay open.
+
 ## Next step
 
 Review the implementation and pending acceptance of the approved [phase-7 file-change subplan](../2026_12_07-contextual_settings_file_change/2026_12_07-contextual_settings_file_change-plan.md) using its execution evidence; carry forward remaining manual/provider/budget/release gates and plan other deferred substeps separately.

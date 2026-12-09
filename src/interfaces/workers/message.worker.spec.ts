@@ -1,3 +1,8 @@
+import {
+  encodeRetryControlCallback,
+  encodeUndoConfirmationCallback,
+  encodeUndoImmediateCallback,
+} from '../../domain/value-objects/financial-control-callback';
 import { settingsControlCopies } from '../../application/services/settings-interactions';
 import { reviewControlsGuidance } from '../../application/services/expense-review-controls';
 import { GetContextualHelp } from '../../application/use-cases/conversation/GetContextualHelp';
@@ -380,6 +385,41 @@ function buildClarificationStatePayload(
       confianzaSubcategoria: 'nula',
     },
   };
+}
+
+const EXPENSE_ID = '6f1d2a3e-4b5c-4d6e-8f70-123456789abc';
+const PRESENTED_BINDING = {
+  operationId: 'abcdefghijklmnopqrstuv',
+  revision: 1,
+  presentedAt: '2026-09-12T10:00:00.000Z',
+};
+
+function immediateUndoJob() {
+  return {
+    rawMessage: '',
+    callbackData: { financialControl: encodeUndoImmediateCallback(EXPENSE_ID) },
+  };
+}
+
+function undoConfirmJob(binding: { operationId: string; revision: number }) {
+  return {
+    rawMessage: '',
+    callbackData: {
+      financialControl: encodeUndoConfirmationCallback(
+        'confirm',
+        binding.operationId,
+        binding.revision,
+      ),
+    },
+  };
+}
+
+function presentedUndoState() {
+  return buildConversationState({
+    currentState: 'EXPENSE_UNDO_CONFIRMING',
+    statePayload: { pendingExpenseId: 'expense-1', actionBinding: PRESENTED_BINDING },
+    expiresAt: new Date(Date.now() + 60_000),
+  });
 }
 
 const baseJobData: ProcessMessageJobData = {
@@ -1806,62 +1846,63 @@ describe('processMessageJob', () => {
       );
     });
     it.each(['deshacer', 'UNDO', 'borrar el último'])(
-      'routes normalized undo command %s without interpreting a new expense',
+      'offers a delayed button confirmation for written undo %s on Telegram without deleting',
       async (rawMessage) => {
         const deps = buildMockDeps();
+        const savedAt = new Date('2026-08-02T10:00:00Z');
         mockGetConversationStateExecute.mockResolvedValue(
-          buildConversationState({ statePayload: { immediateUndoExpenseId: 'expense-1' } }),
+          buildConversationState({ statePayload: { immediateUndoExpenseId: EXPENSE_ID } }),
         );
+        mockUndoLastExpenseExecute.mockResolvedValue({
+          status: 'confirmation_required',
+          expense: { id: EXPENSE_ID, concepto: 'Café', monto: 4.5, moneda: 'EUR', savedAt },
+        });
 
         await processMessageJob(buildJob({ ...baseJobData, rawMessage }), deps);
 
-        expect(mockLoggerError).not.toHaveBeenCalled();
+        // Written undo never carries the immediate grant, so it cannot delete in the request turn.
+        expect(mockUndoLastExpenseExecute).toHaveBeenCalledOnce();
         expect(mockUndoLastExpenseExecute).toHaveBeenCalledWith({
           userId: 'user-123',
           action: 'request',
           provenance: 'deterministic_command',
-          immediateExpenseId: 'expense-1',
         });
-        expect(mockTransitionStateExecute).toHaveBeenCalledWith({
-          userId: 'user-123',
-          targetState: 'IDLE',
-          payload: null,
-        });
-        expect(mockTransitionStateExecute.mock.invocationCallOrder[0]!).toBeLessThan(
-          mockUndoLastExpenseExecute.mock.invocationCallOrder[0]!,
-        );
         expect(mockRegisterExpenseInterpret).not.toHaveBeenCalled();
         expect(mockSendMessage).toHaveBeenCalledWith(
+          '123456789',
+          expenseCopies.undoConfirmationRequired('Café', 4.5, 'EUR', savedAt),
+        );
+        expect(mockSendMessage).not.toHaveBeenCalledWith(
           '123456789',
           expenseCopies.undoDeleted('Café', 4.5, 'EUR'),
         );
       },
     );
 
-    it('does not invoke undo when immediate eligibility cannot be consumed', async () => {
+    it('does not invoke undo when the typed immediate grant cannot be consumed', async () => {
       const deps = buildMockDeps();
       mockGetConversationStateExecute.mockResolvedValue(
-        buildConversationState({ statePayload: { immediateUndoExpenseId: 'expense-1' } }),
+        buildConversationState({ statePayload: { immediateUndoExpenseId: EXPENSE_ID } }),
       );
       mockTransitionStateExecute.mockRejectedValueOnce(new Error('state unavailable'));
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'deshacer' }), deps);
+      await processMessageJob(buildJob({ ...baseJobData, ...immediateUndoJob() }), deps);
 
       expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled();
       expect(mockSendMessage).toHaveBeenCalledWith('123456789', expenseCopies.fallbackError());
     });
 
-    it('keeps immediate eligibility consumed when spreadsheet deletion fails', async () => {
+    it('keeps the typed immediate grant consumed when spreadsheet deletion fails', async () => {
       const deps = buildMockDeps();
       mockGetConversationStateExecute.mockResolvedValue(
-        buildConversationState({ statePayload: { immediateUndoExpenseId: 'expense-1' } }),
+        buildConversationState({ statePayload: { immediateUndoExpenseId: EXPENSE_ID } }),
       );
       mockUndoLastExpenseExecute.mockResolvedValue({
         status: 'deletion_failed',
         errorType: 'AUTH_ERROR',
       });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'deshacer' }), deps);
+      await processMessageJob(buildJob({ ...baseJobData, ...immediateUndoJob() }), deps);
 
       expect(mockTransitionStateExecute).toHaveBeenCalledTimes(1);
       expect(mockTransitionStateExecute).toHaveBeenCalledWith({
@@ -1872,78 +1913,16 @@ describe('processMessageJob', () => {
       expect(mockSendMessage).toHaveBeenCalledWith('123456789', expenseCopies.undoDeletionFailed());
     });
 
-    it('requires confirmation instead of deleting on a second consecutive undo', async () => {
+    it('rejects a repeated immediate undo control once its grant is consumed', async () => {
       const deps = buildMockDeps();
-      const olderExpense = {
-        id: 'expense-older',
-        concepto: 'Taxi',
-        monto: 12,
-        moneda: 'EUR',
-        savedAt: new Date('2026-08-01T10:00:00Z'),
-      };
-      mockGetConversationStateExecute
-        .mockResolvedValueOnce(
-          buildConversationState({ statePayload: { immediateUndoExpenseId: 'expense-1' } }),
-        )
-        .mockResolvedValueOnce(buildConversationState());
-      mockUndoLastExpenseExecute
-        .mockResolvedValueOnce({
-          status: 'deleted',
-          expense: {
-            id: 'expense-1',
-            concepto: 'Café',
-            monto: 4.5,
-            moneda: 'EUR',
-            savedAt: new Date('2026-08-02T10:00:00Z'),
-          },
-        })
-        .mockResolvedValueOnce({ status: 'confirmation_required', expense: olderExpense });
+      mockGetConversationStateExecute.mockResolvedValue(buildConversationState());
 
-      const undoJob = buildJob({ ...baseJobData, rawMessage: 'deshacer' });
-      await processMessageJob(undoJob, deps);
-      await processMessageJob(undoJob, deps);
+      await processMessageJob(buildJob({ ...baseJobData, ...immediateUndoJob() }), deps);
 
-      expect(mockUndoLastExpenseExecute).toHaveBeenNthCalledWith(1, {
-        userId: 'user-123',
-        action: 'request',
-        provenance: 'deterministic_command',
-        immediateExpenseId: 'expense-1',
-      });
-      expect(mockUndoLastExpenseExecute).toHaveBeenNthCalledWith(2, {
-        userId: 'user-123',
-        action: 'request',
-        provenance: 'deterministic_command',
-      });
-      expect(mockTransitionStateExecute).toHaveBeenNthCalledWith(1, {
-        userId: 'user-123',
-        targetState: 'IDLE',
-        payload: null,
-      });
-      expect(mockTransitionStateExecute).toHaveBeenNthCalledWith(
-        2,
-        expect.objectContaining({
-          userId: 'user-123',
-          targetState: 'EXPENSE_UNDO_CONFIRMING',
-        }),
-      );
-      expect(JSON.stringify(mockTransitionStateExecute.mock.calls[1]?.[0])).toContain(
-        '"pendingExpenseId":"expense-older"',
-      );
-      expect(mockSendMessage).toHaveBeenCalledTimes(2);
-      expect(mockSendMessage).toHaveBeenNthCalledWith(
-        1,
+      expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledWith(
         '123456789',
-        expenseCopies.undoDeleted('Café', 4.5, 'EUR'),
-      );
-      expect(mockSendMessage).toHaveBeenNthCalledWith(
-        2,
-        '123456789',
-        expenseCopies.undoConfirmationRequired(
-          olderExpense.concepto,
-          olderExpense.monto,
-          olderExpense.moneda,
-          olderExpense.savedAt,
-        ),
+        expenseCopies.staleFinancialAction(),
       );
     });
 
@@ -2832,7 +2811,7 @@ describe('processMessageJob', () => {
           expect(mockCancelExpenseRegistrationExecute).toHaveBeenCalledOnce(),
       },
       {
-        name: 'retry',
+        name: 'written retry',
         rawMessage: 'reintentar',
         arrange: () => {
           mockGetConversationStateExecute.mockResolvedValue(
@@ -2853,10 +2832,10 @@ describe('processMessageJob', () => {
             }),
           );
         },
-        assertDeterministic: () => expect(mockRetryExpenseSaveExecute).toHaveBeenCalledOnce(),
+        assertDeterministic: () => expect(mockRetryExpenseSaveExecute).not.toHaveBeenCalled(),
       },
       {
-        name: 'reconfiguration',
+        name: 'written reconfiguration',
         rawMessage: 'reconfigurar',
         arrange: () => {
           mockGetConversationStateExecute.mockResolvedValue(
@@ -2878,10 +2857,10 @@ describe('processMessageJob', () => {
           );
         },
         assertDeterministic: () =>
-          expect(mockStartSpreadsheetReconfigurationExecute).toHaveBeenCalledOnce(),
+          expect(mockStartSpreadsheetReconfigurationExecute).not.toHaveBeenCalled(),
       },
       {
-        name: 'undo',
+        name: 'written confirmation',
         rawMessage: 'sí',
         arrange: () => {
           mockGetConversationStateExecute.mockResolvedValue(
@@ -2899,7 +2878,7 @@ describe('processMessageJob', () => {
             }),
           );
         },
-        assertDeterministic: () => expect(mockUndoLastExpenseExecute).toHaveBeenCalledOnce(),
+        assertDeterministic: () => expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled(),
       },
     ])('runs $name exactly once regardless of the shadow proposal', async (scenario) => {
       const deps = buildMockDeps();
@@ -3281,30 +3260,23 @@ describe('processMessageJob', () => {
   });
 
   describe('EXPENSE_UNDO_CONFIRMING state', () => {
-    it('deletes only after affirmative confirmation and returns to IDLE', async () => {
+    it('deletes only through the presented confirm control and returns to IDLE', async () => {
       const deps = buildMockDeps();
-      mockGetConversationStateExecute.mockResolvedValue(
-        buildConversationState({
-          currentState: 'EXPENSE_UNDO_CONFIRMING',
-          statePayload: {
-            pendingExpenseId: 'expense-1',
-            actionBinding: {
-              operationId: 'abcdefghijklmnopqrstuv',
-              revision: 1,
-              presentedAt: '2026-09-12T10:00:00.000Z',
-            },
-          },
-          expiresAt: new Date(Date.now() + 60_000),
-        }),
-      );
+      mockGetConversationStateExecute.mockResolvedValue(presentedUndoState());
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+      await processMessageJob(
+        buildJob({ ...baseJobData, ...undoConfirmJob(PRESENTED_BINDING) }),
+        deps,
+      );
 
       expect(mockUndoLastExpenseExecute).toHaveBeenCalledWith({
         userId: 'user-123',
         action: 'confirm',
         pendingExpenseId: 'expense-1',
         authorization: {
+          kind: 'control',
+          operationId: PRESENTED_BINDING.operationId,
+          revision: PRESENTED_BINDING.revision,
           receivedAt: baseJobData.receivedAt,
           sourceMessageId: baseJobData.externalMessageId,
         },
@@ -3313,6 +3285,39 @@ describe('processMessageJob', () => {
         '123456789',
         expenseCopies.undoDeleted('Café', 4.5, 'EUR'),
       );
+    });
+
+    it('rejects a confirm control from a superseded binding revision', async () => {
+      const deps = buildMockDeps();
+      mockGetConversationStateExecute.mockResolvedValue(presentedUndoState());
+
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          ...undoConfirmJob({ ...PRESENTED_BINDING, revision: PRESENTED_BINDING.revision + 1 }),
+        }),
+        deps,
+      );
+
+      expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        '123456789',
+        expenseCopies.staleFinancialAction(),
+      );
+    });
+
+    it('treats written confirmation on Telegram as guidance and never deletes', async () => {
+      const deps = buildMockDeps();
+      mockGetConversationStateExecute.mockResolvedValue(presentedUndoState());
+
+      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+
+      expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        '123456789',
+        expenseCopies.undoPendingGuidance(),
+      );
+      expect(mockTransitionStateExecute).not.toHaveBeenCalled();
     });
 
     it('re-presents a legacy undo offer and does not consume the triggering confirmation', async () => {
@@ -3381,6 +3386,49 @@ describe('processMessageJob', () => {
   describe('EXPENSE_REVIEW legacy WhatsApp state', () => {
     const legacyReviewJob = (input: Partial<ProcessMessageJobData> = {}) =>
       buildJob({ ...baseJobData, ...input, channel: 'whatsapp' });
+    it('removes only the immediate grant when the Telegram control undoes it during review', async () => {
+      const deps = buildMockDeps();
+      const reviewPayload = buildReviewStatePayload({ immediateUndoExpenseId: EXPENSE_ID });
+      mockGetConversationStateExecute.mockResolvedValue(
+        buildConversationState({
+          currentState: 'EXPENSE_REVIEW',
+          statePayload: reviewPayload,
+          expiresAt: new Date('2026-08-02T10:10:00Z'),
+        }),
+      );
+
+      await processMessageJob(buildJob({ ...baseJobData, ...immediateUndoJob() }), deps);
+
+      const { immediateUndoExpenseId: _consumed, ...remaining } = reviewPayload;
+      expect(mockTransitionStateExecute).toHaveBeenCalledWith({
+        userId: 'user-123',
+        targetState: 'EXPENSE_REVIEW',
+        payload: remaining,
+        expiresAt: new Date('2026-08-02T10:10:00Z'),
+      });
+      expect(mockUndoLastExpenseExecute).toHaveBeenCalledWith({
+        userId: 'user-123',
+        action: 'request',
+        provenance: 'typed_control',
+        immediateExpenseId: EXPENSE_ID,
+      });
+      expect(mockResolveExpenseSummaryActionExecute).not.toHaveBeenCalled();
+    });
+
+    it('does not let written undo delete from an open Telegram review', async () => {
+      const deps = buildMockDeps();
+      mockGetConversationStateExecute.mockResolvedValue(
+        buildConversationState({
+          currentState: 'EXPENSE_REVIEW',
+          statePayload: buildReviewStatePayload({ immediateUndoExpenseId: EXPENSE_ID }),
+          expiresAt: new Date('2026-08-02T10:10:00Z'),
+        }),
+      );
+
+      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'deshacer' }), deps);
+
+      expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled();
+    });
     it('routes an exact payment selection through the bound resolution use case', async () => {
       const deps = buildMockDeps();
       const payload = buildReviewStatePayload({
@@ -6951,8 +6999,38 @@ describe('processMessageJob', () => {
       },
     };
 
-    it('delegates reintentar without re-running NLP', async () => {
+    it('resends the presented retry controls for written reintentar on Telegram without retrying', async () => {
       const deps = buildMockDeps();
+      const presentRetryAuthorization = vi.fn().mockResolvedValue({ status: 'success' });
+      deps.financialControls = {
+        presentImmediateUndo: vi.fn(),
+        presentUndoConfirmation: vi.fn(),
+        presentRetryAuthorization,
+      };
+      const expiresAt = new Date(Date.now() + 60_000);
+      mockGetConversationStateExecute.mockResolvedValue(
+        buildConversationState({
+          currentState: 'EXPENSE_SAVING_RETRY',
+          statePayload: payload,
+          expiresAt,
+        }),
+      );
+
+      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'reintentar' }), deps);
+
+      expect(mockRetryExpenseSaveExecute).not.toHaveBeenCalled();
+      expect(presentRetryAuthorization).toHaveBeenCalledWith(
+        '123456789',
+        expenseCopies.saveNetworkFailureWithControls(),
+        payload.actionBinding,
+      );
+      // A written reply changes no binding, revision or deadline.
+      expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+    });
+
+    it('delegates the presented retry control without re-running NLP', async () => {
+      const deps = buildMockDeps();
+      const binding = payload.actionBinding as { operationId: string; revision: number };
       mockGetConversationStateExecute.mockResolvedValue(
         buildConversationState({
           currentState: 'EXPENSE_SAVING_RETRY',
@@ -6961,7 +7039,20 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'reintentar' }), deps);
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          rawMessage: '',
+          callbackData: {
+            financialControl: encodeRetryControlCallback(
+              'retry',
+              binding.operationId,
+              binding.revision,
+            ),
+          },
+        }),
+        deps,
+      );
 
       expect(mockRetryExpenseSaveExecute).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -6969,6 +7060,9 @@ describe('processMessageJob', () => {
           chatId: '123456789',
           channel: 'telegram',
           authorization: {
+            kind: 'control',
+            operationId: binding.operationId,
+            revision: binding.revision,
             receivedAt: baseJobData.receivedAt,
             sourceMessageId: baseJobData.externalMessageId,
           },
@@ -7005,8 +7099,9 @@ describe('processMessageJob', () => {
       expect(mockSendMessage).toHaveBeenCalledWith('123456789', expenseCopies.saveNetworkFailure());
     });
 
-    it('delegates reconfigurar to the reconfiguration use case', async () => {
+    it('delegates the presented reconfigure control to the reconfiguration use case', async () => {
       const deps = buildMockDeps();
+      const binding = payload.actionBinding as { operationId: string; revision: number };
       mockGetConversationStateExecute.mockResolvedValue(
         buildConversationState({
           currentState: 'EXPENSE_SAVING_RETRY',
@@ -7015,13 +7110,60 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'reconfigurar' }), deps);
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          rawMessage: '',
+          callbackData: {
+            financialControl: encodeRetryControlCallback(
+              'reconfigure',
+              binding.operationId,
+              binding.revision,
+            ),
+          },
+        }),
+        deps,
+      );
 
       expect(mockStartSpreadsheetReconfigurationExecute).toHaveBeenCalledWith({
         userId: 'user-123',
         chatId: '123456789',
         channel: 'telegram',
       });
+      expect(mockRetryExpenseSaveExecute).not.toHaveBeenCalled();
+    });
+
+    it('rejects a retry control from a superseded revision without acting', async () => {
+      const deps = buildMockDeps();
+      const binding = payload.actionBinding as { operationId: string; revision: number };
+      mockGetConversationStateExecute.mockResolvedValue(
+        buildConversationState({
+          currentState: 'EXPENSE_SAVING_RETRY',
+          statePayload: payload,
+          expiresAt: new Date(Date.now() + 60_000),
+        }),
+      );
+
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          rawMessage: '',
+          callbackData: {
+            financialControl: encodeRetryControlCallback(
+              'retry',
+              binding.operationId,
+              binding.revision + 1,
+            ),
+          },
+        }),
+        deps,
+      );
+
+      expect(mockRetryExpenseSaveExecute).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        '123456789',
+        expenseCopies.staleFinancialAction(),
+      );
     });
 
     it.each(['reintentar!', 'por favor reintentar', '"reintentar"', 'reintentar ahora'])(

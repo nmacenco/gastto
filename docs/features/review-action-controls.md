@@ -59,6 +59,10 @@ Corpus v10 / labels v10 adds eleven request-controls scope cases and six Spanish
 - Zero/high-amount review controls and complete phase 2a acceptance: phase 2 of the implementation plan.
 - Idle data queries: master phase 3, after 2a acceptance.
 - Natural option selection, correction recovery and settings entry: master phases 4/5/6.
-- Remaining undo/retry/onboarding/catalog controls and channel expansion: master phase 7.
+- Undo and save-retry controls: implemented on Telegram by [undo last expense](./undo-last-expense.md#telegram-typed-controls-2026-12-08) (2026-12-08). Onboarding and catalog controls and WhatsApp expansion: master phase 7.
 
 See the [authorization ADR](../adr/2026-12-02-require-explicit-review-controls.md) for the decision and coordinated rollout/rollback boundary.
+
+## Save-retry controls (2026-12-08)
+
+A failed save on Telegram presents `Reintentar` and `Reconfigurar` buttons, bound to the failed-save authorization and checked against the presented revision, expiry and financial claim. Written `reintentar` and `reconfigurar` on Telegram never act; they resend the current controls without changing state or deadline. See [undo last expense](./undo-last-expense.md#save-retry-controls-2026-12-08) and the [ADR](../adr/2026-12-08-bind-undo-and-retry-controls.md).

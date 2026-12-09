@@ -14,6 +14,10 @@ import type { ConversationState } from '../../domain/entities/ConversationState'
 import type { ExpenseRecord } from '../../domain/entities/ExpenseRecord';
 import { expenseCopies } from '../../application/copies/expense.copies';
 import { getFinancialExecutionClaim } from '../../domain/entities/ConversationState';
+import {
+  encodeRetryControlCallback,
+  encodeUndoImmediateCallback,
+} from '../../domain/value-objects/financial-control-callback';
 import { SpreadsheetError } from '../../domain/errors/SpreadsheetError';
 import type {
   IConversationStateRepository,
@@ -104,7 +108,7 @@ class MemoryExpenseRepository implements IExpenseRecordRepository {
     const now = new Date();
     const saved: ExpenseRecord = {
       ...record,
-      id: `expense-${this.records.length + 1}`,
+      id: expenseIdFor(this.records.length + 1),
       createdAt: now,
       savedAt: now,
     };
@@ -148,9 +152,14 @@ type HarnessOptions = {
   appendFailures?: number;
 };
 
+function expenseIdFor(index: number): string {
+  return `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+}
+
 function buildJob(input: {
   rawMessage: string;
   callbackData?: { action: 'confirm' };
+  financialControl?: string;
   receivedAt?: string;
 }) {
   const data: ProcessMessageJobData = {
@@ -160,16 +169,18 @@ function buildJob(input: {
     externalId,
     externalMessageId: `message-${Math.random()}`,
     receivedAt: input.receivedAt ?? new Date().toISOString(),
-    ...(input.callbackData === undefined
-      ? {}
-      : {
-          callbackData: {
-            version: 1 as const,
-            action: input.callbackData.action,
-            operationId: reviewBinding.operationId,
-            reviewRevision: reviewBinding.revision,
-          },
-        }),
+    ...(input.financialControl !== undefined
+      ? { callbackData: { financialControl: input.financialControl } }
+      : input.callbackData === undefined
+        ? {}
+        : {
+            callbackData: {
+              version: 1 as const,
+              action: input.callbackData.action,
+              operationId: reviewBinding.operationId,
+              reviewRevision: reviewBinding.revision,
+            },
+          }),
   };
   return { data } as Job<ProcessMessageJobData>;
 }
@@ -466,7 +477,7 @@ describe('linked-subcategory expense lifecycle through the message worker', () =
     expect(harness.expenseRepo.records[0]).toMatchObject(scenario.expectedRecord);
     expect(harness.conversationRepo.state).toMatchObject({
       currentState: 'IDLE',
-      statePayload: { immediateUndoExpenseId: 'expense-1' },
+      statePayload: { immediateUndoExpenseId: expenseIdFor(1) },
     });
     expect(successMessages(harness.messages)).toHaveLength(1);
   });
@@ -478,11 +489,17 @@ describe('linked-subcategory expense lifecycle through the message worker', () =
       harness.deps,
     );
 
-    await processMessageJob(buildJob({ rawMessage: 'deshacer' }), harness.deps);
+    await processMessageJob(
+      buildJob({
+        rawMessage: '',
+        financialControl: encodeUndoImmediateCallback(expenseIdFor(1)),
+      }),
+      harness.deps,
+    );
 
     expect(harness.deletedRows).toEqual([{ fileId: 'file-1', sheetName: 'Gastos', rowIndex: 7 }]);
     expect(harness.expenseRepo.records[0]).toMatchObject({
-      id: 'expense-1',
+      id: expenseIdFor(1),
       isDeleted: true,
       categoria: 'Food',
       subcategoria: 'Restaurant',
@@ -508,7 +525,13 @@ describe('linked-subcategory expense lifecycle through the message worker', () =
         );
       }
 
-      await processMessageJob(buildJob({ rawMessage: 'deshacer' }), harness.deps);
+      await processMessageJob(
+        buildJob({
+          rawMessage: '',
+          financialControl: encodeUndoImmediateCallback(expenseIdFor(1)),
+        }),
+        harness.deps,
+      );
 
       expect(harness.deletedRows).toEqual([]);
       expect(harness.expenseRepo.records[0]?.isDeleted).toBe(false);
@@ -558,7 +581,13 @@ describe('linked-subcategory expense lifecycle through the message worker', () =
         return Promise.reject(new Error('read unavailable'));
       });
 
-      await processMessageJob(buildJob({ rawMessage: 'deshacer' }), harness.deps);
+      await processMessageJob(
+        buildJob({
+          rawMessage: '',
+          financialControl: encodeUndoImmediateCallback(expenseIdFor(1)),
+        }),
+        harness.deps,
+      );
 
       expect(harness.deletedRows).toEqual([]);
       expect(harness.expenseRepo.records[0]?.isDeleted).toBe(false);
@@ -613,7 +642,13 @@ describe('linked-subcategory expense lifecycle through the message worker', () =
       }
       harness.logRepo.create.mockRejectedValueOnce(new Error('audit unavailable'));
 
-      await processMessageJob(buildJob({ rawMessage: 'deshacer' }), harness.deps);
+      await processMessageJob(
+        buildJob({
+          rawMessage: '',
+          financialControl: encodeUndoImmediateCallback(expenseIdFor(1)),
+        }),
+        harness.deps,
+      );
       expect(getFinancialExecutionClaim(harness.conversationRepo.state.statePayload)?.status).toBe(
         'outcome_unknown',
       );
@@ -649,12 +684,20 @@ describe('linked-subcategory expense lifecycle through the message worker', () =
     });
     expect(successMessages(harness.messages)).toHaveLength(0);
 
-    const retryPresentedAt = (
-      harness.conversationRepo.state.statePayload?.actionBinding as { presentedAt: string }
-    ).presentedAt;
+    const retryBinding = harness.conversationRepo.state.statePayload?.actionBinding as {
+      operationId: string;
+      revision: number;
+      presentedAt: string;
+    };
+    const retryPresentedAt = retryBinding.presentedAt;
     await processMessageJob(
       buildJob({
-        rawMessage: 'reintentar',
+        rawMessage: '',
+        financialControl: encodeRetryControlCallback(
+          'retry',
+          retryBinding.operationId,
+          retryBinding.revision,
+        ),
         receivedAt: new Date(Date.parse(retryPresentedAt) + 1).toISOString(),
       }),
       harness.deps,
@@ -691,12 +734,20 @@ describe('linked-subcategory expense lifecycle through the message worker', () =
     );
     expect(successMessages(harness.messages)).toHaveLength(0);
 
-    const retryPresentedAt = (
-      harness.conversationRepo.state.statePayload?.actionBinding as { presentedAt: string }
-    ).presentedAt;
+    const retryBinding = harness.conversationRepo.state.statePayload?.actionBinding as {
+      operationId: string;
+      revision: number;
+      presentedAt: string;
+    };
+    const retryPresentedAt = retryBinding.presentedAt;
     await processMessageJob(
       buildJob({
-        rawMessage: 'reintentar',
+        rawMessage: '',
+        financialControl: encodeRetryControlCallback(
+          'retry',
+          retryBinding.operationId,
+          retryBinding.revision,
+        ),
         receivedAt: new Date(Date.parse(retryPresentedAt) + 1).toISOString(),
       }),
       harness.deps,

@@ -124,6 +124,7 @@ describe('UndoLastExpenseUseCase', () => {
         action: 'confirm',
         pendingExpenseId: 'expense-1',
         authorization: {
+          kind: 'text',
           receivedAt: '2026-09-13T10:00:00.000Z',
           sourceMessageId: 'message-1',
         },
@@ -172,6 +173,7 @@ describe('UndoLastExpenseUseCase', () => {
         action: 'confirm',
         pendingExpenseId: 'expense-1',
         authorization: {
+          kind: 'text',
           receivedAt: '2026-09-13T10:00:00.000Z',
           sourceMessageId: 'message-1',
         },
@@ -432,5 +434,113 @@ describe('UndoLastExpenseUseCase', () => {
     expect(transition).not.toHaveBeenCalled();
     expect(deleteRow).not.toHaveBeenCalled();
     expect(softDeleteWithAudit).not.toHaveBeenCalled();
+  });
+});
+
+describe('UndoLastExpenseUseCase typed controls', () => {
+  const presentedBinding = {
+    operationId: 'abcdefghijklmnopqrstuv',
+    revision: 2,
+    presentedAt: '2026-09-12T10:00:00.000Z',
+  };
+
+  function presentedState(
+    binding: {
+      operationId: string;
+      revision: number;
+      presentedAt: string | null;
+    } = presentedBinding,
+  ) {
+    currentState.mockReturnValue({
+      currentState: 'EXPENSE_UNDO_CONFIRMING',
+      statePayload: { pendingExpenseId: 'expense-1', actionBinding: binding },
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+  }
+
+  it('deletes after a control names the exact presented binding', async () => {
+    presentedState();
+
+    await expect(
+      buildUseCase().execute({
+        userId: 'user-1',
+        action: 'confirm',
+        pendingExpenseId: 'expense-1',
+        authorization: {
+          kind: 'control',
+          operationId: presentedBinding.operationId,
+          revision: presentedBinding.revision,
+          receivedAt: '2026-09-12T10:00:01.000Z',
+          sourceMessageId: 'callback-1',
+        },
+      }),
+    ).resolves.toMatchObject({ status: 'deleted' });
+    expect(deleteRow).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a control from a superseded revision before claiming or deleting', async () => {
+    presentedState();
+
+    await expect(
+      buildUseCase().execute({
+        userId: 'user-1',
+        action: 'confirm',
+        pendingExpenseId: 'expense-1',
+        authorization: {
+          kind: 'control',
+          operationId: presentedBinding.operationId,
+          revision: presentedBinding.revision - 1,
+          receivedAt: '2026-09-12T10:00:01.000Z',
+          sourceMessageId: 'callback-1',
+        },
+      }),
+    ).resolves.toEqual({ status: 'stale' });
+    expect(transition).not.toHaveBeenCalled();
+    expect(deleteRow).not.toHaveBeenCalled();
+  });
+
+  it('rejects a control whose binding was never presented', async () => {
+    presentedState({ ...presentedBinding, presentedAt: null });
+
+    await expect(
+      buildUseCase().execute({
+        userId: 'user-1',
+        action: 'confirm',
+        pendingExpenseId: 'expense-1',
+        authorization: {
+          kind: 'control',
+          operationId: presentedBinding.operationId,
+          revision: presentedBinding.revision,
+          receivedAt: '2026-09-12T10:00:01.000Z',
+          sourceMessageId: 'callback-1',
+        },
+      }),
+    ).resolves.toEqual({ status: 'unbound' });
+    expect(deleteRow).not.toHaveBeenCalled();
+  });
+
+  it('deletes the latest expense for a typed immediate grant that names it', async () => {
+    await expect(
+      buildUseCase().execute({
+        userId: 'user-1',
+        action: 'request',
+        provenance: 'typed_control',
+        immediateExpenseId: 'expense-1',
+      }),
+    ).resolves.toMatchObject({ status: 'deleted' });
+    expect(deleteRow).toHaveBeenCalledOnce();
+  });
+
+  it('never deletes through a typed immediate grant that no longer names the latest expense', async () => {
+    await expect(
+      buildUseCase().execute({
+        userId: 'user-1',
+        action: 'request',
+        provenance: 'typed_control',
+        immediateExpenseId: 'expense-older',
+      }),
+    ).resolves.toMatchObject({ status: 'confirmation_required' });
+    expect(transition).not.toHaveBeenCalled();
+    expect(deleteRow).not.toHaveBeenCalled();
   });
 });

@@ -59,6 +59,11 @@ function buildUseCase(
     cancelExpenseRegistration?: ReturnType<typeof vi.fn>;
     operationLogCreate?: ReturnType<typeof vi.fn<IOperationLogRepository['create']>>;
     advancePendingExpense?: ReturnType<typeof vi.fn>;
+    financialControls?: {
+      presentImmediateUndo: ReturnType<typeof vi.fn>;
+      presentUndoConfirmation: ReturnType<typeof vi.fn>;
+      presentRetryAuthorization: ReturnType<typeof vi.fn>;
+    } | null;
   } = {},
 ) {
   const reviewBinding = {
@@ -113,6 +118,7 @@ function buildUseCase(
       cancelExpenseRegistration as unknown as CancelExpenseRegistrationUseCase,
     operationLogRepo: { create: operationLogCreate },
     advancePendingExpense: { execute: advancePendingExpense } as never,
+    financialControls: (overrides.financialControls ?? null) as never,
   });
   const useCase = {
     execute: (input: Parameters<ResolveExpenseSummaryActionUseCase['execute']>[0]) => {
@@ -643,6 +649,43 @@ describe('ResolveExpenseSummaryActionUseCase', () => {
     );
     expect(advancePendingExpense.mock.invocationCallOrder[0]).toBeLessThan(
       sendMessageMock.mock.invocationCallOrder[2]!,
+    );
+  });
+});
+
+describe('ResolveExpenseSummaryActionUseCase retry controls', () => {
+  it('presents retry controls for a failed Telegram save and keeps the plain copy out', async () => {
+    const save = vi.fn<RegisterExpenseUseCase['save']>().mockRejectedValue(
+      new SpreadsheetError('Network error during row append', {
+        code: 'NETWORK_ERROR',
+        retryable: true,
+      }),
+    );
+    const presentRetryAuthorization = vi.fn().mockResolvedValue({ status: 'success' });
+    const { useCase, sendMessageMock } = buildUseCase({
+      save,
+      financialControls: {
+        presentImmediateUndo: vi.fn(),
+        presentUndoConfirmation: vi.fn(),
+        presentRetryAuthorization,
+      },
+    });
+
+    await useCase.execute({
+      userId: 'user-123',
+      action: 'confirm',
+      chatId: '123456789',
+      channel: 'telegram',
+    });
+
+    expect(presentRetryAuthorization).toHaveBeenCalledWith(
+      '123456789',
+      expenseCopies.saveNetworkFailureWithControls(),
+      expect.objectContaining({ revision: 1, presentedAt: null }),
+    );
+    expect(sendMessageMock).not.toHaveBeenCalledWith(
+      '123456789',
+      expenseCopies.saveNetworkFailure(),
     );
   });
 });

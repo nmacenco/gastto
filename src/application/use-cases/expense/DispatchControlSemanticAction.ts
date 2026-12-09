@@ -108,6 +108,7 @@ export class DispatchControlSemanticAction {
           chatId: input.externalId,
           expense: undo.expense,
           expected: input.expected,
+          channel: input.channel,
         });
         return presentation.status === 'presented'
           ? {
