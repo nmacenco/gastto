@@ -188,11 +188,29 @@ Approved first subplan (2026-12-07): the owner selected the [contextual settings
 
 File-change implementation handoff (2026-12-07): the owner invoked the single-phase subplan. The working implementation adds grounded recent/search/link discovery, v2 presented file consent, fresh mapping, atomic version activation/receipts and legacy compatibility. See its execution evidence for passing automated batches, disclosed conditional skips and remaining manual/provider/budget/release gates. This bounded delivery does not complete the other phase-7 migrations or close earlier gates.
 
+Column-remapping subplan (2026-12-08): following the reported `Medio de pago culumna 1` failure during a settings destination change, the owner approved the [contextual settings column remapping plan](../2026_12_08-contextual_settings_column_remapping/2026_12_08-contextual_settings_column_remapping-plan.md) with two phases: contextual column assignments validated against the reviewed candidate, then payment-column readiness and coherent recovery. Both phases and a later review correction for oversized payment reviews are implemented, with their automated evidence in the subplan's [execution record](../2026_12_08-contextual_settings_column_remapping/execution-evidence.json). The owner's review of phase 2 and the [manual Telegram acceptance](../2026_12_08-contextual_settings_column_remapping/manual-acceptance.md) for both file and sheet changes are pending. This subplan supplies the delivery for the "ask how to change a column" trial below, but that trial has not been run.
+
 Undo/retry planning handoff (2026-12-08): the owner selected the undo and retry control migration with intermediate granularity (two slices: undo, then save retry). The derived plan is [contextual undo and retry controls](../2026_12_08-contextual_undo_retry_controls/2026_12_08-contextual_undo_retry_controls-plan.md). It is a planning deliverable only; implementation, rollout and the remaining prerequisite gates stay open.
+
+Undo/retry execution update (2026-12-09): the subplan's execution record states that both phases were implemented under the owner's full-plan instruction, and the changes are committed in `8151494` (Telegram financial-control presenter, `financial-control-callback` parsing, worker callback handling, retry/undo use-case changes, [ADR 2026-12-08](../../../docs/adr/2026-12-08-bind-undo-and-retry-controls.md) and feature updates). The subplan's checklist is inconsistent with that record: most phase 2 implementation tasks remain unchecked, and lint/typecheck are unchecked in both phases without recorded results. Recorded deviations: written undo/confirm/cancel in migrated Telegram scope returns deterministic guidance without a router call; the formal escape reuses the existing exact cancel words rather than a new `/cancelar`; WhatsApp keeps its legacy written path. New PostgreSQL/Redis cases for the typed controls, the Spanish Telegram script and a live provider trial are pending. Reconcile the subplan checklist against source and run lint/typecheck before marking the master undo/retry task.
 
 ## Next step
 
-Review the implementation and pending acceptance of the approved [phase-7 file-change subplan](../2026_12_07-contextual_settings_file_change/2026_12_07-contextual_settings_file_change-plan.md) using its execution evidence; carry forward remaining manual/provider/budget/release gates and plan other deferred substeps separately.
+Status reconciliation (2026-12-09): phase 7 has three derived subplans, all implemented, and none has recorded Spanish chat acceptance. No new phase-7 subplan is needed before these trials. No checks, provider calls or chat trials were run for this documentation update.
+
+| Phase-7 subplan | Implementation | Remaining acceptance / work |
+| --- | --- | --- |
+| [Settings file change](../2026_12_07-contextual_settings_file_change/2026_12_07-contextual_settings_file_change-plan.md) | Implemented 2026-12-07; lint/typecheck and automated evidence recorded | Spanish/operator trials 1–8 in the subplan, provider/budget/release gates |
+| [Column remapping](../2026_12_08-contextual_settings_column_remapping/2026_12_08-contextual_settings_column_remapping-plan.md) | Both phases plus the oversized-review correction implemented; lint/typecheck recorded | Owner review of phase 2, [manual acceptance](../2026_12_08-contextual_settings_column_remapping/manual-acceptance.md) for file and sheet changes, provider/budget/release gates |
+| [Undo and retry controls](../2026_12_08-contextual_undo_retry_controls/2026_12_08-contextual_undo_retry_controls-plan.md) | Committed in `8151494` according to its execution record | Reconcile its checklist, record lint/typecheck, new PostgreSQL/Redis cases, Spanish Telegram script, provider trial |
+
+Next, in order:
+
+1. Reconcile the undo/retry subplan checklist against source and run `pnpm run lint` and `pnpm run typecheck`.
+2. Run the pending Spanish Telegram trials of the three subplans (the column-remapping script covers the master's "ask how to change a column" trial). Record outcomes and remaining friction here before choosing another substep.
+3. Close the master with the audited state/substep/channel matrix and exact formal-command inventory. Resolve or explicitly defer each remaining scope (for example onboarding substeps, WhatsApp legacy written paths, the deterministic written-undo guidance) with its destination plan.
+
+Still open outside phase 7: phase 2a slice 2 (zero/high-amount review controls) is unimplemented and remains a carried prerequisite for phases 3–6. Earlier manual/provider/budget/release gates also stay open.
 
 
 ## Phase 1 validation observations (2026-11-28)
