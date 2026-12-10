@@ -70,7 +70,7 @@ export class DispatchSettingsInteraction {
           presentation.screen === 'file' || presentation.screen === 'file-search'
             ? 'Para buscar otra planilla, escribí buscar seguido del nombre, por ejemplo buscar Viaje. También podés enviar un enlace HTTPS de Google Sheets o Drive. Volver y Cancelar usan los botones vigentes. Tu destino actual sigue activo.'
             : presentation.screen === 'mapping'
-              ? 'Podés agregar un campo faltante o corregir una asociación. Por ejemplo: medio de pago columna 1 o medio_pago=1. Elegí una columna libre de la lista y después usá Continuar revisión.'
+              ? 'Podés agregar un campo faltante o corregir una asociación. Indicá el campo y el número de una columna libre con encabezado de la lista y después usá Continuar revisión.'
               : presentation.screen === 'categories'
                 ? 'Agregá sin borrar las existentes con categorías: Nombre; Otra > Subcategoría. Para varias subcategorías usá Otra > Una, Dos; también se acepta categorias sin tilde. Revisá la lista y usá el botón vigente. Tu destino activo no cambia todavía.'
                 : presentation.screen === 'payment'

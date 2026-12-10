@@ -29,7 +29,7 @@ const reject = (
   text: string,
 ): SettingsMappingRejection => ({ status: 'edit_rejected', reason, text });
 const referenceHint =
-  'Indicá una sola columna existente, por ejemplo medio de pago columna 1 o medio_pago=1. La propuesta sigue pendiente.';
+  'Indicá una sola columna existente, con encabezado libre para el campo que querés asociar. La propuesta sigue pendiente.';
 const fieldParser = new RuleBasedColumnMappingCorrectionParser();
 
 function letterPosition(reference: string): number {

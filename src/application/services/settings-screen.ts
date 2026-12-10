@@ -137,6 +137,19 @@ export function describeSettingsCandidate(
     const missing = context.fields.filter(
       (item) => !payload.mappings?.some((mapping) => mapping.field === item.field),
     );
+    const owners = new Map(payload.mappings?.map((m) => [m.columnIndex + 1, m.field]));
+    const paymentColumns = context.columns.filter(
+      ({ header, position }) =>
+        !owners.has(position) && /^(?:pago|medio[ _]+(?:de[ _]+)?pago)$/iu.test(header.trim()),
+    );
+    const position = paymentColumns.length === 1 ? paymentColumns[0]?.position : undefined;
+    let guidance =
+      'Para corregir una asociación, indicá el campo y el número de una columna libre con encabezado.';
+    if (missing.some(({ field }) => field === 'medio_pago')) {
+      guidance = position
+        ? `Para asociar Medio de pago, escribí uno de estos comandos:\n• medio de pago columna ${position}\n• medio_pago=${position}`
+        : 'Para asociar Medio de pago, indicá el número de la columna libre con encabezado que usás para los pagos. Si le falta el encabezado, agregalo en la planilla y volvé a seleccionar la hoja.';
+    }
     // Keep every column position and field association; shorten only displayed headers.
     for (const width of [200, 120, 80, 60, 40, 24, 12, 4, 1]) {
       let abbreviated = false;
@@ -145,9 +158,12 @@ export function describeSettingsCandidate(
         return abbreviateHeader(header, width);
       };
       const available = context.columns
-        .map(
-          (column) => `${column.position}: ${displayHeader(column.header) || '(sin encabezado)'}`,
-        )
+        .map(({ position, header }) => {
+          const owner = owners.get(position);
+          const label = context.fields.find(({ field }) => field === owner)?.label ?? owner;
+          const status = owner ? ` (asociada a ${label})` : header.trim() ? ' (libre)' : '';
+          return `${position}: ${header.trim() ? displayHeader(header) : '(sin encabezado)'}${status}`;
+        })
         .join('\n');
       const displayedMappings = (payload.mappings ?? [])
         .map(
@@ -158,7 +174,7 @@ export function describeSettingsCandidate(
       const note = abbreviated
         ? '\n\nLos encabezados largos se muestran abreviados. Elegí la columna por su número o letra.'
         : '';
-      const text = `${base}\nHoja propuesta: ${payload.sheetName ?? ''}\n\nRevisá las columnas:\n${displayedMappings}\n\nColumnas disponibles:\n${available}${note}\n\nCampos sin asociar: ${missing.map((item) => `${SETTINGS_FIELD_LABELS[item.field]} (${item.field})`).join(', ') || '(ninguno)'}\n\nPodés agregar un campo faltante o corregir una asociación a una columna existente:\n\n• Medio de pago: medio de pago columna 1\n• Comando equivalente: medio_pago=1\n\nElegí una columna libre. Cuando termines, pulsá Continuar revisión.`;
+      const text = `${base}\nHoja propuesta: ${payload.sheetName ?? ''}\n\nRevisá las columnas:\n${displayedMappings}\n\nColumnas de la hoja:\n${available}${note}\n\nCampos sin asociar: ${missing.map((item) => `${SETTINGS_FIELD_LABELS[item.field]} (${item.field})`).join(', ') || '(ninguno)'}\n\n${guidance}\n\nCuando termines, pulsá Continuar revisión.`;
       if (text.length <= SETTINGS_ACTION_TEXT_LIMIT)
         return { text, options: [], actions: ['c', 'b', 'x'] };
     }

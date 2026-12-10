@@ -665,7 +665,7 @@ export class SettingsDestinationFlow {
         return {
           status: 'edit_rejected',
           reason: 'unsupported_request',
-          text: 'Indicá el campo y una columna de la lista, por ejemplo medio de pago columna 1. La propuesta sigue pendiente.',
+          text: 'Indicá el campo y una columna libre con encabezado de la lista. La propuesta sigue pendiente.',
         };
       const resolved = new ResolveSettingsMappingEdit().execute({
         rawMessage: input.rawMessage,
