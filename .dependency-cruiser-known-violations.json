@@ -1,0 +1,197 @@
+[
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/conversation/RouteIncomingMessage.ts",
+    "to": "node_modules/bullmq/dist/esm/index.js",
+    "unresolvedTo": "bullmq",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/CancelCloudConnection.ts",
+    "to": "node_modules/bullmq/dist/esm/index.js",
+    "unresolvedTo": "bullmq",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/CancelCloudConnection.ts",
+    "to": "node_modules/ioredis/built/index.js",
+    "unresolvedTo": "ioredis",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/HandleOAuthCallback.ts",
+    "to": "node_modules/bullmq/dist/esm/index.js",
+    "unresolvedTo": "bullmq",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/HandleOAuthCallback.ts",
+    "to": "node_modules/ioredis/built/index.js",
+    "unresolvedTo": "ioredis",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/InitiateCloudConnection.ts",
+    "to": "node_modules/bullmq/dist/esm/index.js",
+    "unresolvedTo": "bullmq",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/InitiateCloudConnection.ts",
+    "to": "node_modules/ioredis/built/index.js",
+    "unresolvedTo": "ioredis",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/SendOAuthReminder.ts",
+    "to": "node_modules/bullmq/dist/esm/index.js",
+    "unresolvedTo": "bullmq",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/SendOAuthReminder.ts",
+    "to": "node_modules/ioredis/built/index.js",
+    "unresolvedTo": "ioredis",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/SettingsOAuthCleanup.ts",
+    "to": "node_modules/bullmq/dist/esm/index.js",
+    "unresolvedTo": "bullmq",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/SettingsOAuthCleanup.ts",
+    "to": "node_modules/ioredis/built/index.js",
+    "unresolvedTo": "ioredis",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/StartSettingsReauthorization.ts",
+    "to": "node_modules/bullmq/dist/esm/index.js",
+    "unresolvedTo": "bullmq",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/use-cases/spreadsheet/StartSettingsReauthorization.ts",
+    "to": "node_modules/ioredis/built/index.js",
+    "unresolvedTo": "ioredis",
+    "dependencyTypes": [
+      "npm",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "inner-layer-depends-on-provider-sdk"
+    }
+  }
+]

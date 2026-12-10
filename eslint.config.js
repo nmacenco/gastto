@@ -32,10 +32,39 @@ export default tseslint.config(
       ],
       '@typescript-eslint/no-floating-promises': 'error', // critical for async/await correctness
       '@typescript-eslint/no-misused-promises': 'error',
+      // TS-01: suppressions state a reason and a tracking reference to the work that removes them,
+      // e.g. `// @ts-expect-error reason (#123)` or `// @ts-expect-error reason (ai/plans/<plan>)`.
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        {
+          'ts-expect-error': { descriptionFormat: '^:? .+ \\((#\\d+|ai/plans/[^)\\s]+)\\)$' },
+          'ts-ignore': true,
+          'ts-nocheck': true,
+          'ts-check': false,
+          minimumDescriptionLength: 10,
+        },
+      ],
 
       // --- General JS ---
       'no-console': ['warn', { allow: ['warn', 'error'] }], // use Pino instead
       eqeqeq: ['error', 'always'],
+    },
+  },
+
+  // ── Tests: `@ts-expect-error` as a deliberate type assertion needs only a description ──
+  {
+    files: ['src/**/*.spec.ts', 'src/**/*.test.ts', 'src/**/__tests__/**/*.ts'],
+    rules: {
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        {
+          'ts-expect-error': 'allow-with-description',
+          'ts-ignore': true,
+          'ts-nocheck': true,
+          'ts-check': false,
+          minimumDescriptionLength: 10,
+        },
+      ],
     },
   },
 
