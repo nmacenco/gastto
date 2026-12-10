@@ -17,6 +17,10 @@ pnpm lint:fix         # Lint and fix issues
 pnpm format           # Format source files (prettier --write)
 pnpm format:check     # Check formatting (prettier --check)
 pnpm typecheck        # TypeScript type check without emit
+pnpm arch:check       # ARCH-01 layer boundaries (dependency-cruiser, ignores known baseline)
+pnpm arch:baseline    # Regenerate the known-violations baseline (only after removing violations)
+pnpm quality:file-size # MAINT-02 size ratchet (--update lowers the baseline after shrinking files)
+pnpm quality:test     # Tests for the quality scripts
 
 # Database (Drizzle ORM)
 pnpm db:generate      # Generate migration files
@@ -87,13 +91,14 @@ src/
 Read `docs/engineering/quality-rules.md` for the single normative quality catalog.
 Planning, execution and staged review select applicable rule IDs and record evidence.
 The policy covers architecture, contracts, authorization, state/leases, external effects,
-TypeScript, data, tests, documentation and rollback. Read its linked feature/ADR details
-only when relevant. Agent permissions, secret restrictions and repository protection
-below remain mandatory.
+TypeScript, security, privacy, dependencies, data, tests, documentation, rollback and
+file size. Read its linked feature/ADR details only when relevant. Agent permissions,
+secret restrictions and repository protection below remain mandatory.
 
-For routes consult CONTRACT-01; for DB changes DATA-01; for verification TEST-01/02;
-for documentation DOC-01; for architecture ARCH-01/02. A plan's future phase is not
-implemented behavior. Do not copy the catalog into individual skills.
+For routes consult CONTRACT-01 and SEC-01; for DB changes DATA-01 and PRIV-01; for
+secrets, tokens and OAuth SEC-02; for dependency or CI changes DEP-01; for verification
+TEST-01/02; for documentation DOC-01; for architecture ARCH-01/02 and MAINT-02. A plan's
+future phase is not implemented behavior. Do not copy the catalog into individual skills.
 
 # Documentation
 

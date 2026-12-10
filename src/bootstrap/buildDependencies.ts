@@ -316,7 +316,7 @@ function buildGoogleOAuthFeature(
   }
 
   const adapter = core.oauthAdapter;
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const candidateTokenRepo = new DrizzleCandidateOAuthTokenRepository(infra.db);
   const candidateTokens = new CandidateOAuthTokenService(
     candidateTokenRepo,
@@ -332,7 +332,7 @@ function buildGoogleOAuthFeature(
     core.reminderQueue,
     infra.rootLogger,
   );
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const settingsCredentialCommit = new DrizzleSettingsCredentialCommit(infra.db);
 
   const startSettingsReauthorization = new StartSettingsReauthorization({
@@ -385,7 +385,7 @@ function buildGoogleOAuthFeature(
     sheetsAdapterFactory,
   );
   const mappingCorrectionStateRepository = new RedisMappingCorrectionStateRepository(infra.redis);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const settingsActivation = new DrizzleSettingsConfigurationActivation(infra.db, (userId) =>
     core.transitionState.isExecutionCurrent(userId),
   );
@@ -543,7 +543,7 @@ function buildGoogleOAuthFeature(
     transitionState: core.transitionState,
     columnMappingRepository: core.columnMappingRepo,
     detectPaymentMethods,
-    // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+    // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
     onboardingCommit: new DrizzleOnboardingVocabularyCommit(infra.db),
   });
 
@@ -589,21 +589,21 @@ function buildGoogleOAuthFeature(
  * `googleOAuth: null` when Google OAuth credentials are missing.
  */
 export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Dependencies {
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const userRepo = new DrizzleUserRepository(infra.db, infra.redis);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const conversationRepo = new DrizzleConversationStateRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const operationLogRepo = new DrizzleOperationLogRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const tokenRepo = new DrizzleOAuthTokenRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const accountDeletionRepo = new DrizzleAccountDeletionRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const startReplayGuard = new DrizzleStartReplayGuard(infra.db, env.ENCRYPTION_KEY);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const accountExternalWorkFence = new DrizzleAccountExternalWorkFence(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const accessRequests = new DrizzleAccessRequestRepository(infra.db, infra.rootLogger);
   const requestAccess = new RequestAccess(accessRequests);
   const operatorMail =
@@ -624,21 +624,21 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
   if (env.ACCESS_APPROVAL_ENABLED && !operatorMail) {
     throw new Error('Access approval requires operator Gmail configuration');
   }
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const spreadsheetConfigRepo = new DrizzleSpreadsheetConfigRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const columnMappingRepo = new DrizzleColumnMappingRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const categoryVocabularyRepo = new DrizzleCategoryVocabularyRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const paymentCatalogRepo = new DrizzlePaymentMethodCatalogRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const settingsVocabularyCommit = new DrizzleSettingsVocabularyCommit(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const userCategoryRepo = new DrizzleUserCategoryRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const expenseRecordRepo = new DrizzleExpenseRecordRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const expenseQueueRepo = new DrizzleExpenseQueueRepository(infra.db);
 
   const tokenEncryption = new TokenEncryptionAdapter(env.ENCRYPTION_KEY);
@@ -1002,7 +1002,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     advancePendingExpense,
     financialControls: financialControlPresenter,
   });
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const paymentResolutionCommit = new DrizzleExpensePaymentResolutionCommit(infra.db);
   const resolveExpensePaymentMethod = new ResolveExpensePaymentMethod({
     authorization: resolveExpenseSummaryAction,
@@ -1014,10 +1014,10 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     transitionState,
     configs: spreadsheetConfigRepo,
     snapshotValidator: semanticSnapshotValidator,
-    // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+    // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
     commit: new DrizzleExpenseCategoryChoiceCommit(infra.db),
   });
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const expenseChoiceCommit = new DrizzleExpenseCategoryChoiceCommit(infra.db);
   const requestExpenseChoiceControls = new RequestExpenseChoiceControls({
     users: userRepo,

@@ -1,6 +1,6 @@
 # Module contracts
 
-The normative dependency and composition requirements are [ARCH-01 and ARCH-02](../engineering/quality-rules.md#arch-01-dependency-direction-and-ports). This guide provides current locations and examples, not another import-policy table.
+The normative dependency and composition requirements are [ARCH-01 and ARCH-02](../engineering/quality-rules.md#arch-01-dependency-direction-and-ports). This guide provides current locations and examples, not another import-policy table. Layer direction is checked automatically by `pnpm arch:check` ([configuration](../../.dependency-cruiser.cjs)).
 
 ## Current port locations
 
