@@ -12,11 +12,12 @@ pnpm test:watch       # Run tests in watch mode
 pnpm test:coverage    # Run tests with coverage report
 
 # Linting & type checking
-pnpm lint             # Lint source files (eslint)
+pnpm lint             # Lint src/ and tests/ (eslint)
 pnpm lint:fix         # Lint and fix issues
 pnpm format           # Format source files (prettier --write)
 pnpm format:check     # Check formatting (prettier --check)
 pnpm typecheck        # TypeScript type check without emit
+pnpm typecheck:tests  # Type check src/ and tests/ together (tsconfig.test.json)
 pnpm arch:check       # ARCH-01 layer boundaries (dependency-cruiser, ignores known baseline)
 pnpm arch:baseline    # Regenerate the known-violations baseline (only after removing violations)
 pnpm quality:file-size # MAINT-02 size ratchet (--update lowers the baseline after shrinking files)

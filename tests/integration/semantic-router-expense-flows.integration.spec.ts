@@ -41,7 +41,7 @@ import { LLMExtractionError } from '../../src/domain/errors/LLMExtractionError';
 import { expenseCopies } from '../../src/application/copies/expense.copies';
 import { GenericContainer, type StartedTestContainer } from 'testcontainers';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import Fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import type { Job, Queue } from 'bullmq';
@@ -120,6 +120,7 @@ import type { ExpenseSummary } from '../../src/application/dtos/expense-summary.
 import type { ExpenseReviewBinding } from '../../src/domain/value-objects/expense-review-binding';
 import type { LLMPort, SpreadsheetPortFactory } from '../../src/domain/ports/services';
 import type { SemanticRouterPort } from '../../src/domain/ports/SemanticRouterPort';
+import type { ConversationDecision } from '../../src/domain/value-objects/conversation-decision';
 
 const WEBHOOK_SECRET = 'expense-flow-secret';
 const EXTERNAL_ID = '34600111222';
@@ -145,9 +146,9 @@ interface ExpenseFlowHarness {
   readonly stateRepo: DrizzleConversationStateRepository;
   readonly expenseRepo: DrizzleExpenseRecordRepository;
   readonly queueRepo: DrizzleExpenseQueueRepository;
-  readonly routerDecide: ReturnType<typeof vi.fn>;
-  readonly extractExpense: ReturnType<typeof vi.fn>;
-  readonly interpretCorrection: ReturnType<typeof vi.fn>;
+  readonly routerDecide: Mock<SemanticRouterPort['decide']>;
+  readonly extractExpense: Mock<LLMPort['extractExpense']>;
+  readonly interpretCorrection: Mock<LLMPort['interpretCorrection']>;
   readonly appendRow: ReturnType<typeof vi.fn>;
   readonly deleteRow: ReturnType<typeof vi.fn>;
   readonly messages: string[];
@@ -158,7 +159,9 @@ interface ExpenseFlowHarness {
   readonly setMode: (mode: SemanticRoutingMode) => void;
 }
 
-describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense flows', () => {
+// Real Postgres/Redis webhook-to-worker flows exceed the 5000 ms default under full-suite load.
+const SUITE = 'Integration :: semantic router expense flows';
+describe.skipIf(!isDockerAvailable())(SUITE, { timeout: 20_000 }, () => {
   let postgresContainer: StartedPostgreSqlContainer;
   let redisContainer: StartedTestContainer;
   let sql: postgres.Sql;
@@ -466,9 +469,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     const observations: SemanticRoutingObservation[] = [];
     const errors = vi.fn();
     const messaging: MessagingOutputPort = {
-      sendMessage: vi.fn(async (_externalId: string, text: string) => {
+      sendMessage: vi.fn((_externalId: string, text: string) => {
         messages.push(text);
-        return { status: 'success' as const };
+        return Promise.resolve({ status: 'success' as const });
       }),
     };
     const appendRow = vi.fn().mockResolvedValue({ sheet: 'Gastos', row: 7 });
@@ -476,19 +479,20 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     const spreadsheetPortFactory = {
       create: vi.fn(() => ({ appendRow, deleteRow })),
     } as unknown as SpreadsheetPortFactory;
-    const extractExpense = vi.fn(async (rawMessage: string) => extractedFor(rawMessage));
-    const interpretCorrection = vi.fn(async (rawMessage: string) => ({
-      intent: 'correction' as const,
-      changedFields:
-        rawMessage.includes('25') || rawMessage.includes('12')
-          ? (['monto'] as const)
-          : ([] as const),
-      monto: rawMessage.includes('25') ? 25 : rawMessage.includes('12') ? 12 : null,
-      moneda: null,
-      categoriaRaw: null,
-      subcategoriaRaw: null,
-      fechaRaw: null,
-    }));
+    const extractExpense = vi.fn<LLMPort['extractExpense']>((rawMessage) =>
+      Promise.resolve(extractedFor(rawMessage)),
+    );
+    const interpretCorrection = vi.fn<LLMPort['interpretCorrection']>((rawMessage) =>
+      Promise.resolve({
+        intent: 'correction',
+        changedFields: rawMessage.includes('25') || rawMessage.includes('12') ? ['monto'] : [],
+        monto: rawMessage.includes('25') ? 25 : rawMessage.includes('12') ? 12 : null,
+        moneda: null,
+        categoriaRaw: null,
+        subcategoriaRaw: null,
+        fechaRaw: null,
+      }),
+    );
     const llm: LLMPort = {
       extractExpense,
       interpretCorrection,
@@ -549,11 +553,13 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       shadowSamplePercent: 100,
       cohortSeed: 'expense-flow-integration',
     });
-    const routerDecide = vi.fn(async (input) => ({
-      status: 'proposed' as const,
-      decision: semanticDecision(input.state, input.rawMessage),
-      metadata: ROUTER_METADATA,
-    }));
+    const routerDecide = vi.fn<SemanticRouterPort['decide']>((input) =>
+      Promise.resolve({
+        status: 'proposed' as const,
+        decision: semanticDecision(input.state, input.rawMessage),
+        metadata: ROUTER_METADATA,
+      }),
+    );
     const observeSemanticRouting = new ObserveSemanticRouting({
       queryActionAvailable: true,
       policy,
@@ -579,9 +585,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
           `REVIEW ${summary.date} ${summary.amount} ${summary.currency}`,
         );
       },
-      showTimeoutWarning: async () => undefined,
-      notifyCancellation: async () => undefined,
-      requestHighAmountConfirmation: async () => ({ status: 'success' as const }),
+      showTimeoutWarning: () => Promise.resolve(undefined),
+      notifyCancellation: () => Promise.resolve(undefined),
+      requestHighAmountConfirmation: () => Promise.resolve({ status: 'success' as const }),
     });
     const advancePendingExpense = new AdvancePendingExpense({
       expenseQueueRepository: queueRepo,
@@ -756,12 +762,14 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     const flow = new SettingsDestinationFlow({
       configRepository: h.deps.spreadsheetConfigRepository,
       cloudStorage: {
-        listRecentSpreadsheets: async () => [
-          { id: 'new-file', name: 'Viaje' },
-          { id: 'other-file', name: 'Casa' },
-        ],
-        searchSpreadsheets: async () => [{ id: 'searched-file', name: 'Viaje encontrado' }],
-        validateFileAccess: async () => ({ kind: 'accessible' }),
+        listRecentSpreadsheets: () =>
+          Promise.resolve([
+            { id: 'new-file', name: 'Viaje' },
+            { id: 'other-file', name: 'Casa' },
+          ]),
+        searchSpreadsheets: () =>
+          Promise.resolve([{ id: 'searched-file', name: 'Viaje encontrado' }]),
+        validateFileAccess: () => Promise.resolve({ kind: 'accessible' }),
       },
       authorizeFileInteraction: async ({
         userId,
@@ -866,7 +874,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     });
     const previous = h.routerDecide.getMockImplementation()!;
     h.routerDecide.mockImplementation((input) => {
-      let decision;
+      let decision: ConversationDecision | undefined;
       if (
         ['Quiero cambiar de hoja', 'Quiero cambiar de archivo', 'configuración'].includes(
           input.rawMessage,
@@ -898,7 +906,11 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
           userReference: input.rawMessage.slice(7),
         };
       else if (input.state === 'SETTINGS_FILE' && input.rawMessage.startsWith('https://'))
-        decision = { action: 'find_settings_file', kind: 'link', userReference: input.rawMessage };
+        decision = {
+          action: 'find_settings_file',
+          kind: 'link',
+          userReference: input.rawMessage,
+        };
       else if (input.state.startsWith('SETTINGS_'))
         decision = ['1', '2', '3', '4', 'Viaje', 'la segunda', 'sí', 'no'].includes(
           input.rawMessage,
@@ -1472,7 +1484,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       kind: 'subcategory',
       parentCategoryId: parent.id,
       parentCategoryName: 'Comida',
-      presentation: { presentedAt: expect.any(String) },
+      presentation: { presentedAt: expect.any(String) as string },
     });
     expect(h.messages.at(-1)).toContain('dentro de "Comida"');
     return { state, choice, parent, foreign };
@@ -1781,7 +1793,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         expect(current).toMatchObject({
           kind: 'subcategory',
           attemptedName: 'Supermercado',
-          presentation: { presentedAt: expect.any(String) },
+          presentation: { presentedAt: expect.any(String) as string },
         });
         expect(await db.select().from(schema.userCategories)).toHaveLength(3);
         expect(await db.select().from(schema.userSubcategories)).toHaveLength(0);
@@ -1823,7 +1835,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
             kind: 'subcategory',
             parentCategoryId: parent.id,
             attemptedName: 'Supermercado',
-            presentation: { options: [], presentedAt: expect.any(String) },
+            presentation: { options: [], presentedAt: expect.any(String) as string },
           });
           const before = await h.stateRepo.findByUserId(h.userId);
           await processChoiceCallback(
@@ -1920,7 +1932,10 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     const { choice } = await openCategoryChoice(h, base);
     await processChoiceCallback(
       h,
-      encodeExpenseChoiceCallback({ action: 'a', reference: choice.presentation!.presentationId }),
+      encodeExpenseChoiceCallback({
+        action: 'a',
+        reference: choice.presentation!.presentationId,
+      }),
       base + 2,
     );
     const catalog = parseExpenseCategoryChoice(
@@ -1930,7 +1945,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       action: 'c',
       reference: catalog.catalogPresentation!.presentationId,
     });
-    const send = vi.mocked(h.deps.messagingAdapters.telegram.sendMessage).getMockImplementation()!;
+    const send = vi.mocked(h.deps.messagingAdapters.telegram).sendMessage.getMockImplementation()!;
     const fail = vi
       .spyOn(h.deps.messagingAdapters.telegram, 'sendMessage')
       .mockImplementation(async (id, text) =>
@@ -1949,7 +1964,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     expect(await h.stateRepo.findByUserId(h.userId)).toEqual(review);
     await deliverWebhookAndProcess(h, '/revisar', base + 5);
     expect((await h.stateRepo.findByUserId(h.userId))!.statePayload!.reviewBinding).toMatchObject({
-      presentedAt: expect.any(String),
+      presentedAt: expect.any(String) as string,
     });
     expect(await db.select().from(schema.userCategories)).toEqual(catalogAfter);
     expect(await db.select().from(schema.expenseRecords)).toHaveLength(0);
@@ -2060,7 +2075,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     const h = await buildHarness();
     const { choice } = await openCategoryChoice(h, 98300);
     const oldBinding = choice.original.reviewBinding!;
-    const send = vi.mocked(h.deps.messagingAdapters.telegram.sendMessage).getMockImplementation()!;
+    const send = vi.mocked(h.deps.messagingAdapters.telegram).sendMessage.getMockImplementation()!;
     const fail = vi
       .spyOn(h.deps.messagingAdapters.telegram, 'sendMessage')
       .mockImplementation(async (id, text) =>
@@ -2083,7 +2098,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     await deliverWebhookAndProcess(h, '/revisar', 98303);
     const recovered = await h.stateRepo.findByUserId(h.userId);
     expect(recovered?.statePayload?.reviewBinding).toMatchObject({
-      presentedAt: expect.any(String),
+      presentedAt: expect.any(String) as string,
     });
     await processMessageJob(
       callbackJob(h, oldBinding, 'old-review-after-choice', futureTimestamp()),
@@ -2401,7 +2416,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         categoriaRaw: 'Mercadona',
         medioPago: 'CREDITO SANTANDER',
       },
-      reviewBinding: { presentedAt: expect.any(String) },
+      reviewBinding: { presentedAt: expect.any(String) as string },
     });
     expect(harness.appendRow).not.toHaveBeenCalled();
     expect(await harness.expenseRepo.findLatestByUserId(harness.userId)).toBeNull();
@@ -3020,7 +3035,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
             attemptedName: 'HijaPruebaXYZ',
             parentCategoryName: 'Comida',
             presentation: {
-              presentedAt: expect.any(String),
+              presentedAt: expect.any(String) as string,
               options: [
                 { position: 1, label: 'Alimentos' },
                 { position: 2, label: 'Restaurante' },
@@ -3100,14 +3115,15 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
       findApproved: vi.fn().mockResolvedValue({ id: 'approved' }),
     } as never;
     h.deps.requestAccess = { execute: vi.fn() } as never;
-    h.deps.oauthAdmission = {
-      getValidAccessToken: vi.fn().mockRejectedValue(new Error('OAuth must not run for help')),
-    } as never;
+    const getValidAccessToken = vi.fn().mockRejectedValue(new Error('OAuth must not run for help'));
+    h.deps.oauthAdmission = { getValidAccessToken } as unknown as NonNullable<
+      MessageWorkerDeps['oauthAdmission']
+    >;
     await deliverWebhookAndProcess(h, '¿Qué puedo configurar?', 97100);
     expect(h.messages.at(-1)).toContain('Escribí continuar');
     expect(await h.stateRepo.findByUserId(h.userId)).toEqual(before);
     expect(await h.deps.spreadsheetConfigRepository.findByUserId(h.userId)).toEqual(config);
-    expect(h.deps.oauthAdmission!.getValidAccessToken).not.toHaveBeenCalled();
+    expect(getValidAccessToken).not.toHaveBeenCalled();
     expect(h.extractExpense).not.toHaveBeenCalled();
     expect(h.appendRow).not.toHaveBeenCalled();
     expect(h.observations.at(-1)).toMatchObject({
@@ -3242,7 +3258,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
     expect(before.currentState).toBe('EXPENSE_REVIEW');
     expect(before.statePayload).toMatchObject({
       extracted: { monto: 10 },
-      reviewBinding: { presentedAt: expect.any(String) },
+      reviewBinding: { presentedAt: expect.any(String) as string },
     });
     for (const [index, text] of ['sí', 'guardalo', 'cancelar'].entries())
       await deliverWebhookAndProcess(h, text, 94002 + index);
@@ -3366,6 +3382,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router expense fl
         harness.deps.messagingAdapters.telegram,
       ),
       resolveIdentity: new ResolveUserIdentityUseCase(harness.deps.userRepo, harness.stateRepo),
+      messaging: harness.deps.messagingAdapters.telegram,
     } satisfies TelegramWebhookDeps);
     const response = await app.inject({
       method: 'POST',

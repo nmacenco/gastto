@@ -37,6 +37,7 @@ import { RedisProcessedMessageRepository } from '../../src/infrastructure/redis/
 import { ProcessedMessageKey } from '../../src/domain/value-objects/ProcessedMessageKey';
 import type { TokenEncryptionPort } from '../../src/domain/ports/tokenEncryption';
 import type { OAuthServicePort } from '../../src/domain/ports/oauth';
+import type { SpreadsheetPort } from '../../src/domain/ports/services';
 
 describe.skipIf(!isDockerAvailable())('Complete account deletion with PostgreSQL and Redis', () => {
   let pg: StartedPostgreSqlContainer;
@@ -337,6 +338,8 @@ describe.skipIf(!isDockerAvailable())('Complete account deletion with PostgreSQL
       'waiting-children',
       'active',
     ] as const;
+    const jobData = (job: { readonly data: unknown }) =>
+      job.data as { readonly chatId?: string; readonly userId?: string };
     const [incomingJobs, processingJobs, reminderJobs] = await Promise.all([
       incoming.getJobs([...retainedStates], 0, -1),
       processing.getJobs([...retainedStates], 0, -1),
@@ -344,11 +347,11 @@ describe.skipIf(!isDockerAvailable())('Complete account deletion with PostgreSQL
     ]);
     expect(
       incomingJobs.filter(
-        (job) => job.data.chatId === 'delete-chat' || job.data.userId === owner.userId,
+        (job) => jobData(job).chatId === 'delete-chat' || jobData(job).userId === owner.userId,
       ),
     ).toEqual([]);
-    expect(processingJobs.filter((job) => job.data.userId === owner.userId)).toEqual([]);
-    expect(reminderJobs.filter((job) => job.data.userId === owner.userId)).toEqual([]);
+    expect(processingJobs.filter((job) => jobData(job).userId === owner.userId)).toEqual([]);
+    expect(reminderJobs.filter((job) => jobData(job).userId === owner.userId)).toEqual([]);
     expect(await redis.get('identity:telegram:delete-chat')).toBeNull();
     expect(await redis.get('identity:telegram:keep-chat')).toBe(other.userId);
     expect(await redis.get(`conversation:${owner.userId}:mapping-correction`)).toBeNull();
@@ -443,7 +446,9 @@ describe.skipIf(!isDockerAvailable())('Complete account deletion with PostgreSQL
     const fence = new DrizzleAccountExternalWorkFence(drizzle(fenceSql, { schema }));
     const repo = new DrizzleAccountDeletionRepository(db);
     const sheets = {
-      appendRow: vi.fn().mockResolvedValue({ sheet: 'Gastos', row: 2 }),
+      appendRow: vi
+        .fn<SpreadsheetPort['appendRow']>()
+        .mockResolvedValue({ sheet: 'Gastos', row: 2 }),
       deleteRow: vi.fn(),
     };
     const service = new AccountDeletionService(
@@ -593,7 +598,7 @@ describe.skipIf(!isDockerAvailable())('Complete account deletion with PostgreSQL
       tokenEncryption: {
         decrypt: () => 'refresh-secret',
         encrypt: () => ({ ciphertext: Buffer.from('new-access'), iv: Buffer.from('new-iv') }),
-      } as unknown as TokenEncryptionPort,
+      },
       oauthService: { refreshAccessToken } as unknown as OAuthServicePort,
       accountDeletion: new DrizzleAccountDeletionRepository(db),
       accountExternalWorkFence: fence,
@@ -764,7 +769,7 @@ describe.skipIf(!isDockerAvailable())('Complete account deletion with PostgreSQL
       const job = await queue.add('retained', { userId: 'test-account' });
       await vi.waitFor(
         async () => {
-          expect(await worker.isPaused()).toBe(true);
+          expect(worker.isPaused()).toBe(true);
           expect(await job.getState()).toBe('delayed');
         },
         { timeout: 10_000 },

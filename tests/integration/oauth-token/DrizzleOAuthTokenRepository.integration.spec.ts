@@ -5,7 +5,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
-import { eq, and } from 'drizzle-orm';
 import { encrypt, decrypt } from '../../../src/infrastructure/security/aes256gcm';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import * as schema from '../../../src/infrastructure/db/schema';
@@ -213,13 +212,20 @@ describe.skipIf(!isDockerAvailable())('Integration :: DrizzleOAuthTokenRepositor
       });
 
       // Query the raw DB directly (bypass the repository mapper)
-      const [rawRow] = await pgClient`
+      const [rawRow] = await pgClient<
+        {
+          access_token_enc: Buffer;
+          refresh_token_enc: Buffer;
+          iv: Buffer;
+          refresh_iv: Buffer;
+        }[]
+      >`
         SELECT access_token_enc, refresh_token_enc, iv, refresh_iv
         FROM oauth_tokens
         WHERE user_id = ${user.userId} AND provider = 'google'
       `;
 
-      expect(rawRow).toBeDefined();
+      if (!rawRow) throw new Error('Expected the oauth_tokens row to exist');
       expect(rawRow.access_token_enc).toBeInstanceOf(Buffer);
       expect(rawRow.refresh_token_enc).toBeInstanceOf(Buffer);
       expect(rawRow.iv).toBeInstanceOf(Buffer);

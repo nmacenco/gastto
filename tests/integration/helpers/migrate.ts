@@ -1,7 +1,7 @@
 // LAYER: Tests / Integration Helpers
 // Runs Drizzle SQL migration files against the test database using the postgres driver.
 
-import postgres from 'postgres';
+import type postgres from 'postgres';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 

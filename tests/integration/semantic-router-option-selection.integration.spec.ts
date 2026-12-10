@@ -116,9 +116,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router option sel
     const getHeaders = vi.fn().mockResolvedValue(['Fecha', 'Monto']);
     const validateFileAccess = vi.fn().mockResolvedValue({ kind: 'accessible' });
     const messaging = {
-      sendMessage: vi.fn(async (_externalId: string, message: string) => {
+      sendMessage: vi.fn((_externalId: string, message: string) => {
         messages.push(message);
-        return { status: 'success' as const };
+        return Promise.resolve({ status: 'success' as const });
       }),
     };
     const oauth = {
@@ -144,7 +144,6 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router option sel
         listRecentSpreadsheets: vi.fn().mockResolvedValue(files),
         searchSpreadsheets: vi.fn().mockResolvedValue(files),
         validateFileAccess,
-        getFileById: vi.fn(),
       },
       oauthAccessTokenService: oauth,
       transitionState,

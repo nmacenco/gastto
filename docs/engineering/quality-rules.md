@@ -178,7 +178,7 @@ Evaluate rules as `satisfied`, `violated`, `not_applicable` or `not_verified`, w
 - evidence: Compiler/lint results on their actual scope and justification for changed assertions or suppressions.
 - exceptions: A narrow boundary cast or suppression requires a concrete reason; tests do not justify hiding core contract errors.
 - verification: Typecheck, lint and source review.
-- enforcement: partial. `pnpm typecheck` and `pnpm lint` run in CI on `src/`; the lint rule `@typescript-eslint/ban-ts-comment` ([ESLint](../../eslint.config.js)) enforces the suppression format. Planned: typecheck and lint of `tests/` ([critical audit plan](../../ai/plans/2026_12_09-audit_critical_fixes/2026_12_09-audit_critical_fixes-plan.md), phase 3). Casts and assertions remain a review concern.
+- enforcement: partial. `pnpm typecheck` checks `src/`. `pnpm typecheck:tests` ([tsconfig.test.json](../../tsconfig.test.json)) checks `src/` and `tests/` together. `pnpm lint` checks both folders. All three run in CI. The lint rule `@typescript-eslint/ban-ts-comment` ([ESLint](../../eslint.config.js)) enforces the suppression format. Casts and assertions remain a review concern.
 
 ### ERROR-01: Typed, bounded recovery
 

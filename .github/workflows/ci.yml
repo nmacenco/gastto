@@ -41,6 +41,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Typecheck tests
+        run: pnpm typecheck:tests
+
       - name: Architecture boundaries (ARCH-01)
         run: pnpm arch:check
 

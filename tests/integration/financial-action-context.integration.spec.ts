@@ -19,9 +19,9 @@ import { TransitionConversationState } from '../../src/application/use-cases/con
 import { UndoLastExpenseUseCase } from '../../src/application/use-cases/expense/UndoLastExpense';
 import type {
   IExpenseRecordRepository,
-  IOperationLogRepository,
   ISpreadsheetConfigRepository,
 } from '../../src/domain/ports/repositories';
+import type { SpreadsheetPort } from '../../src/domain/ports/services';
 
 describe.skipIf(!isDockerAvailable())('Integration :: financial action context', () => {
   let postgresContainer: StartedPostgreSqlContainer;
@@ -112,7 +112,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: financial action context',
       const softDeleteWithAudit = vi.fn();
       const transition = new TransitionConversationState(repo);
       const useCase = new UndoLastExpenseUseCase(
-        { create: () => ({ deleteRow }) },
+        { create: () => ({ deleteRow }) as unknown as SpreadsheetPort },
         { findLatestByUserId, softDeleteWithAudit } as unknown as IExpenseRecordRepository,
         { findById } as unknown as ISpreadsheetConfigRepository,
         { create: vi.fn().mockRejectedValue(new Error('audit unavailable')) },
@@ -124,7 +124,11 @@ describe.skipIf(!isDockerAvailable())('Integration :: financial action context',
         userId: observed.userId,
         action: 'confirm' as const,
         pendingExpenseId: offered.id,
-        authorization: { receivedAt: new Date().toISOString(), sourceMessageId: 'confirmation-1' },
+        authorization: {
+          kind: 'text' as const,
+          receivedAt: new Date().toISOString(),
+          sourceMessageId: 'confirmation-1',
+        },
       };
       await expect(
         transition.runWithState(observed, () => useCase.execute(input)),
@@ -288,7 +292,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: financial action context',
     const deleteRow = vi.fn();
     const transitionState = new TransitionConversationState(repo);
     const useCase = new UndoLastExpenseUseCase(
-      { create: () => ({ deleteRow }) },
+      { create: () => ({ deleteRow }) as unknown as SpreadsheetPort },
       {
         findLatestByUserId,
         softDeleteWithAudit: vi.fn(),
@@ -296,7 +300,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: financial action context',
       {
         findByUserId: vi.fn().mockResolvedValue({ provider: 'google', fileId: 'file-1' }),
       } as unknown as ISpreadsheetConfigRepository,
-      { create: vi.fn() } as unknown as IOperationLogRepository,
+      { create: vi.fn() },
       {
         getValidAccessToken: vi.fn(),
         forceRefreshAccessToken: vi.fn(),
@@ -311,6 +315,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: financial action context',
         action: 'confirm',
         pendingExpenseId: offered.id,
         authorization: {
+          kind: 'text',
           receivedAt: new Date(Date.parse(presentedAt) + 1).toISOString(),
           sourceMessageId: 'message-undo',
         },

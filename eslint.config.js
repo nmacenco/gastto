@@ -9,7 +9,8 @@ export default tseslint.config(
   {
     languageOptions: {
       parserOptions: {
-        project: true,
+        // tsconfig.test.json extends tsconfig.json and adds tests/** (TEST-02).
+        project: './tsconfig.test.json',
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -17,7 +18,7 @@ export default tseslint.config(
 
   // ── Project-specific rule overrides ─────────────────────────────────────
   {
-    files: ['src/**/*.ts'],
+    files: ['src/**/*.ts', 'tests/**/*.ts'],
     rules: {
       // --- TypeScript ---
       '@typescript-eslint/no-unused-vars': [
@@ -53,7 +54,7 @@ export default tseslint.config(
 
   // ── Tests: `@ts-expect-error` as a deliberate type assertion needs only a description ──
   {
-    files: ['src/**/*.spec.ts', 'src/**/*.test.ts', 'src/**/__tests__/**/*.ts'],
+    files: ['src/**/*.spec.ts', 'src/**/*.test.ts', 'src/**/__tests__/**/*.ts', 'tests/**/*.ts'],
     rules: {
       '@typescript-eslint/ban-ts-comment': [
         'error',
@@ -78,7 +79,6 @@ export default tseslint.config(
       '*.config.mjs',
       '*.config.ts',
       'ai/**',
-      'tests/**',
       'drizzle.config.ts',
     ],
   },

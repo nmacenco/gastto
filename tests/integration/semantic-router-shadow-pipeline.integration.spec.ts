@@ -1,6 +1,6 @@
 import { GenericContainer, type StartedTestContainer } from 'testcontainers';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import Fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { Queue, type Job } from 'bullmq';
@@ -88,8 +88,9 @@ interface HarnessOptions {
 interface Harness {
   readonly userId: string;
   readonly externalId: string;
-  readonly sendMessage: ReturnType<typeof vi.fn>;
-  readonly routerDecide: ReturnType<typeof vi.fn>;
+  readonly sendMessage: Mock<MessagingOutputPort['sendMessage']>;
+  readonly routerDecide: Mock<SemanticRouterPort['decide']>;
+  readonly registerExpenseInterpret: Mock;
   readonly observations: SemanticRoutingObservation[];
   readonly errors: ReturnType<typeof vi.fn>;
   readonly stateRepo: DrizzleConversationStateRepository;
@@ -146,7 +147,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router shadow pip
     const userRepo = new DrizzleUserRepository(db, redis);
     const transitionState = new TransitionConversationState(stateRepo);
     const getConversationState = new GetConversationState(stateRepo);
-    const sendMessage = vi.fn().mockResolvedValue({ status: 'success' });
+    const sendMessage = vi
+      .fn<MessagingOutputPort['sendMessage']>()
+      .mockResolvedValue({ status: 'success' });
     const messaging: MessagingOutputPort = { sendMessage };
     const classifier = new ClassifyFreeTextExpenseIntent();
     const deterministicRoutingPolicy = new CurrentDeterministicRoutingPolicy(classifier);
@@ -157,7 +160,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router shadow pip
       cohortSeed: 'integration-seed',
     };
     const policy = new Sha256SemanticRoutingPolicy(config);
-    const routerDecide = vi.fn().mockResolvedValue({
+    const routerDecide = vi.fn<SemanticRouterPort['decide']>().mockResolvedValue({
       status: 'proposed',
       decision: { action: 'register_expense' },
       metadata: ROUTER_METADATA,
@@ -288,7 +291,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router shadow pip
 
   it('runs a deterministic expense exactly once regardless of the shadow proposal', async () => {
     const harness = await buildHarness();
-    const interpret = harness.deps.registerExpense!.interpret as ReturnType<typeof vi.fn>;
+    const interpret = harness.registerExpenseInterpret;
 
     await processMessageJob(job(harness, 'Café 12 EUR'), harness.deps);
 
@@ -340,7 +343,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router shadow pip
     });
     const harness = await buildHarness({
       router: {
-        decide: vi.fn(async () => {
+        decide: vi.fn<SemanticRouterPort['decide']>(async () => {
           await pending;
           return {
             status: 'proposed',
@@ -483,7 +486,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router shadow pip
     ],
   ])('keeps deterministic processing singular on provider %s', async (_name, result) => {
     const decide = vi.fn().mockResolvedValue(result);
-    const harness = await buildHarness({ router: { decide } as SemanticRouterPort });
+    const harness = await buildHarness({ router: { decide } });
 
     await processMessageJob(job(harness), harness.deps);
 
@@ -580,9 +583,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router shadow pip
       const incomingJobs: IncomingMessageJobData[] = [];
       const processJobs: ProcessMessageJobData[] = [];
       const visible: string[] = [];
-      harness.sendMessage.mockImplementation(async (_chatId: string, text: string) => {
+      harness.sendMessage.mockImplementation((_chatId: string, text: string) => {
         visible.push(text);
-        return { status: 'success' };
+        return Promise.resolve({ status: 'success' });
       });
       const route = new RouteIncomingMessage({
         messageQueue: {
@@ -617,6 +620,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router shadow pip
           sendMessage: harness.sendMessage,
         }),
         resolveIdentity: new ResolveUserIdentityUseCase(harness.deps.userRepo, harness.stateRepo),
+        messaging: { sendMessage: harness.sendMessage },
       };
       registerTelegramWebhook(app, deps);
       const startedAt = performance.now();

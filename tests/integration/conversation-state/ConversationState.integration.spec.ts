@@ -63,9 +63,8 @@ describe.skipIf(!isDockerAvailable())('Integration :: ConversationState FSM', ()
 
   it('Scenario 1: New user initialization via /start creates IDLE state', async () => {
     const user = await createUser(db);
-    const messengerMock: IChatMessenger = {
-      sendWelcome: vi.fn().mockResolvedValue(undefined),
-    };
+    const sendWelcome = vi.fn().mockResolvedValue(undefined);
+    const messengerMock: IChatMessenger = { sendWelcome };
 
     const useCase = new HandleStartCommand(messengerMock, conversationRepo);
     const result = await useCase.execute({
@@ -75,7 +74,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: ConversationState FSM', ()
     });
 
     expect(result.replyText).toContain('Bienvenido a Gastto');
-    expect(messengerMock.sendWelcome).toHaveBeenCalledWith('12345', 'testuser');
+    expect(sendWelcome).toHaveBeenCalledWith('12345', 'testuser');
 
     const state = await conversationRepo.findByUserId(user.userId);
     expect(state).not.toBeNull();
@@ -183,9 +182,8 @@ describe.skipIf(!isDockerAvailable())('Integration :: ConversationState FSM', ()
       externalId: '987654321',
     });
 
-    const messagingMock: MessagingOutputPort = {
-      sendMessage: vi.fn().mockResolvedValue({ status: 'success' }),
-    };
+    const sendMessage = vi.fn().mockResolvedValue({ status: 'success' });
+    const messagingMock: MessagingOutputPort = { sendMessage };
     const mockPresenterFactory = (
       _messaging: MessagingOutputPort,
       _chatId: string,
@@ -214,7 +212,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: ConversationState FSM', ()
     expect(state).not.toBeNull();
     expect(state!.currentState).toBe('IDLE');
 
-    expect(messagingMock.sendMessage).toHaveBeenCalledWith(
+    expect(sendMessage).toHaveBeenCalledWith(
       '987654321',
       'Tu sesion expiro. Queres continuar o empezar de nuevo?',
     );
@@ -323,9 +321,8 @@ describe.skipIf(!isDockerAvailable())('Integration :: ConversationState FSM', ()
   it('reports a friendly response when there is no active expense to cancel', async () => {
     const user = await createUser(db);
     await createConversationState(db, { userId: user.userId });
-    const messagingMock: MessagingOutputPort = {
-      sendMessage: vi.fn().mockResolvedValue({ status: 'success' }),
-    };
+    const sendMessage = vi.fn().mockResolvedValue({ status: 'success' });
+    const messagingMock: MessagingOutputPort = { sendMessage };
     const cancel = new CancelExpenseRegistrationUseCase({
       transitionState: new TransitionConversationState(conversationRepo),
       messagingPort: messagingMock,
@@ -339,7 +336,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: ConversationState FSM', ()
         source: 'text',
       }),
     ).resolves.toEqual({ status: 'no_active_expense' });
-    expect(messagingMock.sendMessage).toHaveBeenCalledWith(
+    expect(sendMessage).toHaveBeenCalledWith(
       'chat-1',
       'No hay ningún registro pendiente para cancelar.',
     );
