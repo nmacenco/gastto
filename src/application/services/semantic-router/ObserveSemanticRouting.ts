@@ -1,3 +1,17 @@
+import { isSettingsInteractionScope, isSettingsSemanticDecision } from '../settings-interactions';
+import { isExpenseChoiceScope } from '../expense-choice-controls';
+import { isExplicitReviewScope } from '../expense-review-controls';
+import { isCurrentDataQueryScope } from '../current-data-query';
+import {
+  isCurrentDataQueryDecision,
+  isCurrentDataQueryAction,
+  type CurrentDataQueryDecision,
+} from './query-capabilities';
+import type {
+  ContextualHelpRequest,
+  ContextualHelpResult,
+  ContextualHelpTopic,
+} from '../../../domain/value-objects/contextual-help';
 // LAYER: Application. Resolves one constrained semantic turn without business-effect ports.
 import { z } from 'zod';
 import {
@@ -66,6 +80,43 @@ export type SemanticFallbackReason =
   | 'shadow_only';
 
 export type SemanticRoutingTurnOutcome =
+  | {
+      readonly status: 'settings_action';
+      readonly decision: Extract<
+        ConversationDecision,
+        {
+          action:
+            | 'request_settings_entry'
+            | 'request_settings_controls'
+            | 'find_settings_file'
+            | 'edit_settings_draft'
+            | 'edit_settings_mapping'
+            | 'select_option'
+            | 'request_contextual_help';
+        }
+      >;
+      readonly expected: ConversationStatePrecondition;
+    }
+  | {
+      readonly status: 'choice_controls';
+      readonly decision: Extract<ConversationDecision, { action: 'request_choice_controls' }>;
+      readonly expected: ConversationStatePrecondition;
+    }
+  | {
+      readonly status: 'query_action';
+      readonly decision: CurrentDataQueryDecision;
+      readonly expected: ConversationStatePrecondition;
+    }
+  | {
+      readonly status: 'review_controls';
+      readonly decision: Extract<ConversationDecision, { action: 'request_review_controls' }>;
+      readonly expected: ConversationStatePrecondition;
+    }
+  | {
+      readonly status: 'help_action';
+      readonly decision: ContextualHelpRequest;
+      readonly expected: ConversationStatePrecondition;
+    }
   | { readonly status: 'deterministic'; readonly reason: SemanticFallbackReason }
   | {
       readonly status: 'expense_action';
@@ -92,7 +143,8 @@ export type SemanticRoutingTurnOutcome =
         | 'ambiguous_reference'
         | 'not_found'
         | 'stale_context'
-        | 'unsupported_action';
+        | 'unsupported_action'
+        | 'router_failure';
     };
 
 export interface ResolveSemanticRoutingTurn {
@@ -100,6 +152,7 @@ export interface ResolveSemanticRoutingTurn {
     readonly userId: string;
     readonly externalMessageId: string;
     readonly rawMessage: string;
+    readonly channel?: 'telegram' | 'whatsapp';
     readonly conversationState: ConversationState;
     readonly deterministicDecision: DeterministicRoutingDecision;
   }): Promise<SemanticRoutingTurnOutcome>;
@@ -107,6 +160,12 @@ export interface ResolveSemanticRoutingTurn {
 
 export interface SemanticRoutingObservation {
   readonly event: 'semantic_router_observation';
+  readonly reviewControlIntent?: 'confirm' | 'cancel' | 'show' | undefined;
+  readonly helpTopic?: ContextualHelpTopic | undefined;
+  readonly helpContentVersion?: string | undefined;
+  readonly deliveryOutcome?: 'success' | 'failure' | undefined;
+  readonly toolDispatched?: boolean | undefined;
+  readonly toolResultCode?: string | undefined;
   readonly mode: SemanticRoutingMode;
   readonly state: ConversationState['currentState'];
   readonly substep: string | null;
@@ -130,6 +189,39 @@ export interface SemanticRoutingObservation {
 export const SemanticRoutingObservationSchema = z
   .object({
     event: z.literal('semantic_router_observation'),
+    reviewControlIntent: z.enum(['confirm', 'cancel', 'show']).optional(),
+    helpTopic: z.enum(['change_sheet', 'settings_overview']).optional(),
+    helpContentVersion: z
+      .string()
+      .regex(/^[a-zA-Z0-9._-]{1,80}$/)
+      .optional(),
+    deliveryOutcome: z.enum(['success', 'failure']).optional(),
+    toolDispatched: z.boolean().optional(),
+    toolResultCode: z
+      .enum([
+        'presented',
+        'current_controls',
+        'delivery_failed',
+        'stale',
+        'expired',
+        'operation_in_progress',
+        'review',
+        'conflict',
+        'clarification_required',
+        'available',
+        'setup_required',
+        'unsupported_topic',
+        'empty',
+        'missing_configuration',
+        'unavailable',
+        'stale_context',
+        'invalid_state_context',
+        'unsupported_action',
+        'dispatch_failed',
+        'oauth_rejected',
+        'lease_lost',
+      ])
+      .optional(),
     mode: z.enum(['off', 'shadow', 'enabled']),
     state: z.enum(FSM_STATES),
     substep: z.string().min(1).max(80).nullable(),
@@ -187,37 +279,217 @@ interface ObserveSemanticRoutingDeps {
   readonly snapshotValidator: Pick<ValidateConversationSnapshot, 'execute'>;
   readonly telemetry: SemanticRoutingTelemetryPort;
   readonly optionSelectionAvailable?: boolean;
+  readonly expenseChoiceSelectionAvailable?: boolean;
   readonly controlActionAvailable?: boolean;
+  readonly queryActionAvailable?: boolean;
 }
 
 export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
   private readonly pendingDispatchObservations = new WeakMap<
     Extract<
       SemanticRoutingTurnOutcome,
-      { status: 'expense_action' | 'option_selection' | 'control_action' }
+      {
+        status:
+          | 'expense_action'
+          | 'option_selection'
+          | 'control_action'
+          | 'help_action'
+          | 'review_controls'
+          | 'query_action'
+          | 'choice_controls'
+          | 'settings_action';
+      }
     >,
     SemanticRoutingObservation
   >();
 
   constructor(private readonly deps: ObserveSemanticRoutingDeps) {}
 
+  canOfferExpenseChoiceSelection(
+    userId: string,
+    kind: 'category' | 'subcategory' = 'category',
+  ): boolean {
+    return (
+      this.deps.router !== null &&
+      this.deps.expenseChoiceSelectionAvailable !== false &&
+      this.deps.policy.canOfferFreeText?.({
+        userId,
+        state: 'EXPENSE_CORRECTING',
+        substep: kind === 'category' ? 'category-choice' : 'subcategory-choice',
+      }) === true
+    );
+  }
+
+  recordAdmissionRejected(
+    turn: SemanticRoutingTurnOutcome | undefined,
+    reason: 'oauth_rejected' | 'lease_lost' | 'stale_context',
+  ): void {
+    if (!turn || !('expected' in turn)) return;
+    const observation = this.pendingDispatchObservations.get(turn);
+    if (!observation) return;
+    this.pendingDispatchObservations.delete(turn);
+    this.record({
+      ...observation,
+      policyOutcome: 'dispatch_rejected',
+      toolDispatched: false,
+      toolResultCode: reason,
+    });
+  }
+
+  recordSettingsDispatch(
+    turn: Extract<SemanticRoutingTurnOutcome, { status: 'settings_action' }>,
+    status: string,
+    deliveryOutcome?: 'success' | 'failure',
+  ): void {
+    const observation = this.pendingDispatchObservations.get(turn);
+    if (!observation) return;
+    this.pendingDispatchObservations.delete(turn);
+    this.record({
+      ...observation,
+      toolDispatched: true,
+      toolResultCode: status,
+      ...(deliveryOutcome ? { deliveryOutcome } : {}),
+      policyOutcome:
+        status === 'stale_context'
+          ? 'dispatch_rejected'
+          : status === 'delivery_failed' || status === 'unavailable'
+            ? 'dispatch_failed'
+            : 'allowed_enabled',
+    });
+  }
+
+  recordHelpDispatch(
+    turn: Extract<SemanticRoutingTurnOutcome, { status: 'help_action' }>,
+    result: ContextualHelpResult,
+    deliveryOutcome: 'success' | 'failure',
+  ): void {
+    const observation = this.pendingDispatchObservations.get(turn);
+    if (!observation) return;
+    this.pendingDispatchObservations.delete(turn);
+    this.record({
+      ...observation,
+      helpTopic: turn.decision.topic,
+      ...('guidance' in result ? { helpContentVersion: result.guidance.contentVersion } : {}),
+      toolDispatched: true,
+      toolResultCode: result.code,
+      deliveryOutcome,
+      policyOutcome:
+        result.code === 'available' || result.code === 'setup_required'
+          ? 'allowed_enabled'
+          : result.code === 'unavailable'
+            ? 'dispatch_failed'
+            : 'dispatch_rejected',
+    });
+  }
+
+  recordQueryDispatch(
+    turn: Extract<SemanticRoutingTurnOutcome, { status: 'query_action' }>,
+    result: { readonly code: string },
+    deliveryOutcome: 'success' | 'failure',
+    dispatched = true,
+  ): void {
+    const observation = this.pendingDispatchObservations.get(turn);
+    if (!observation) return;
+    this.pendingDispatchObservations.delete(turn);
+    this.record({
+      ...observation,
+      toolDispatched: dispatched,
+      toolResultCode: result.code,
+      deliveryOutcome,
+      policyOutcome:
+        result.code === 'unavailable'
+          ? 'dispatch_failed'
+          : ['stale_context', 'invalid_state_context', 'lease_lost'].includes(result.code)
+            ? 'dispatch_rejected'
+            : 'allowed_enabled',
+    });
+  }
+
+  recordReviewControlsDispatch(
+    turn: Extract<SemanticRoutingTurnOutcome, { status: 'review_controls' }>,
+    status: string,
+    deliveryOutcome?: 'success' | 'failure',
+  ): void {
+    const observation = this.pendingDispatchObservations.get(turn);
+    if (!observation) return;
+    this.pendingDispatchObservations.delete(turn);
+    this.record({
+      ...observation,
+      toolDispatched: true,
+      toolResultCode: status,
+      ...(deliveryOutcome ? { deliveryOutcome } : {}),
+      policyOutcome:
+        status === 'presented' || status === 'current_controls'
+          ? 'allowed_enabled'
+          : 'dispatch_rejected',
+    });
+  }
+
+  recordChoiceControlsDispatch(
+    turn: Extract<SemanticRoutingTurnOutcome, { status: 'choice_controls' }>,
+    status: string,
+    deliveryOutcome: 'success' | 'failure',
+    dispatched = true,
+  ): void {
+    const observation = this.pendingDispatchObservations.get(turn);
+    if (!observation) return;
+    this.pendingDispatchObservations.delete(turn);
+    const result = [
+      'current_controls',
+      'presented',
+      'delivery_failed',
+      'unavailable',
+      'stale',
+      'expired',
+      'operation_in_progress',
+      'lease_lost',
+    ].includes(status)
+      ? status
+      : 'unavailable';
+    this.record({
+      ...observation,
+      toolDispatched: dispatched,
+      toolResultCode: result,
+      deliveryOutcome,
+      policyOutcome:
+        status === 'presented' || status === 'current_controls'
+          ? 'allowed_enabled'
+          : 'dispatch_rejected',
+    });
+  }
+
   recordExpenseDispatch(
     turn: Extract<SemanticRoutingTurnOutcome, { status: 'expense_action' }>,
-    outcome: { readonly status: string; readonly reason?: string },
+    outcome: {
+      readonly status: string;
+      readonly reason?: string;
+      readonly result?: { readonly code: string };
+      readonly toolDispatched?: boolean | undefined;
+    },
   ): void {
     this.recordDispatch(turn, outcome);
   }
 
   recordOptionDispatch(
     turn: Extract<SemanticRoutingTurnOutcome, { status: 'option_selection' }>,
-    outcome: { readonly status: string; readonly reason?: string },
+    outcome: {
+      readonly status: string;
+      readonly reason?: string;
+      readonly result?: { readonly code: string };
+      readonly toolDispatched?: boolean | undefined;
+    },
   ): void {
     this.recordDispatch(turn, outcome);
   }
 
   recordControlDispatch(
     turn: Extract<SemanticRoutingTurnOutcome, { status: 'control_action' }>,
-    outcome: { readonly status: string; readonly reason?: string },
+    outcome: {
+      readonly status: string;
+      readonly reason?: string;
+      readonly result?: { readonly code: string };
+      readonly toolDispatched?: boolean | undefined;
+    },
   ): void {
     this.recordDispatch(turn, outcome);
   }
@@ -225,21 +497,52 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
   private recordDispatch(
     turn: Extract<
       SemanticRoutingTurnOutcome,
-      { status: 'expense_action' | 'option_selection' | 'control_action' }
+      {
+        status:
+          | 'expense_action'
+          | 'option_selection'
+          | 'control_action'
+          | 'help_action'
+          | 'review_controls'
+          | 'query_action'
+          | 'choice_controls'
+          | 'settings_action';
+      }
     >,
-    outcome: { readonly status: string; readonly reason?: string },
+    outcome: {
+      readonly status: string;
+      readonly reason?: string;
+      readonly result?: { readonly code: string };
+      readonly toolDispatched?: boolean | undefined;
+    },
   ): void {
     const observation = this.pendingDispatchObservations.get(turn);
     if (!observation) return;
     this.pendingDispatchObservations.delete(turn);
     this.record({
       ...observation,
+      ...(turn.status === 'option_selection' && turn.snapshot.state === 'EXPENSE_CORRECTING'
+        ? {
+            toolDispatched: true,
+            toolResultCode: [
+              'review',
+              'stale',
+              'conflict',
+              'unavailable',
+              'clarification_required',
+            ].includes(outcome.status)
+              ? outcome.status
+              : 'unavailable',
+          }
+        : {}),
       policyOutcome:
         outcome.status === 'clarification_required'
           ? outcome.reason === 'dispatch_failed'
             ? 'dispatch_failed'
             : 'dispatch_rejected'
-          : outcome.status === 'selection_rejected'
+          : ['selection_rejected', 'edit_rejected', 'stale', 'conflict', 'unavailable'].includes(
+                outcome.status,
+              )
             ? 'dispatch_rejected'
             : 'allowed_enabled',
     });
@@ -249,17 +552,25 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
     readonly userId: string;
     readonly externalMessageId: string;
     readonly rawMessage: string;
+    readonly channel?: 'telegram' | 'whatsapp';
     readonly conversationState: ConversationState;
     readonly deterministicDecision: DeterministicRoutingDecision;
   }): Promise<SemanticRoutingTurnOutcome> {
     const messageKind =
       input.deterministicDecision.kind === 'typed_callback'
         ? 'typed_callback'
-        : input.deterministicDecision.kind === 'sensitive_command'
-          ? 'sensitive_command'
-          : shouldBypassSemanticOptionSelection(input.conversationState, input.rawMessage)
+        : isExplicitReviewScope(input.conversationState, input.channel) ||
+            isExpenseChoiceScope(input.conversationState, input.channel) ||
+            isSettingsInteractionScope(input.conversationState, input.channel) ||
+            (input.channel === 'telegram' &&
+              input.deterministicDecision.kind === 'sensitive_command' &&
+              input.deterministicDecision.command === 'settings')
+          ? 'free_text'
+          : input.deterministicDecision.kind === 'sensitive_command'
             ? 'sensitive_command'
-            : 'free_text';
+            : shouldBypassSemanticOptionSelection(input.conversationState, input.rawMessage)
+              ? 'sensitive_command'
+              : 'free_text';
     const substep = this.deps.projector.substepFor(input.conversationState);
     const resolution = this.deps.policy.resolve({
       userId: input.userId,
@@ -301,6 +612,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       if (resolution.code === 'UNSUPPORTED_CONFIGURATION') {
         const projection = this.deps.projector.execute({
           rawMessage: input.rawMessage,
+          ...(input.channel ? { channel: input.channel } : {}),
           conversationState: input.conversationState,
         });
         if (projection.status === 'unsupported') {
@@ -331,6 +643,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
 
     const projection = this.deps.projector.execute({
       rawMessage: input.rawMessage,
+      ...(input.channel ? { channel: input.channel } : {}),
       conversationState: input.conversationState,
     });
     if (projection.status === 'unsupported') {
@@ -346,9 +659,15 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
     }
 
     const startedAt = performance.now();
+    const routerInput = {
+      ...projection.input,
+      allowedActions: projection.input.allowedActions.filter(
+        (action) => !isCurrentDataQueryAction(action) || this.deps.queryActionAvailable === true,
+      ),
+    };
     let result;
     try {
-      result = await this.deps.router!.decide(projection.input);
+      result = await this.deps.router!.decide(routerInput);
     } catch {
       if (!(await this.snapshotIsCurrent(input))) {
         this.record({
@@ -370,7 +689,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         errorCode: 'PROVIDER_ERROR',
       });
       return resolution.mode === 'enabled'
-        ? { status: 'clarification', reason: 'unsupported_action' }
+        ? { status: 'clarification', reason: 'router_failure' }
         : { status: 'deterministic', reason: 'shadow_only' };
     }
     const parsedResult = SemanticRouterResultSchema.safeParse(result);
@@ -383,7 +702,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         errorCode: 'INVALID_OUTPUT',
       });
       return resolution.mode === 'enabled'
-        ? { status: 'clarification', reason: 'unsupported_action' }
+        ? { status: 'clarification', reason: 'router_failure' }
         : { status: 'deterministic', reason: 'shadow_only' };
     }
     result = parsedResult.data;
@@ -406,7 +725,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         ? { status: 'clarification', reason: 'stale_context' }
         : { status: 'deterministic', reason: 'shadow_only' };
     }
-    const assessment = assessSemanticProposal(projection.input, result);
+    const assessment = assessSemanticProposal(routerInput, result);
     if (assessment.status === 'router_failure') {
       this.record({
         ...base,
@@ -416,7 +735,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         errorCode: assessment.code,
       });
       return resolution.mode === 'enabled'
-        ? { status: 'clarification', reason: 'unsupported_action' }
+        ? { status: 'clarification', reason: 'router_failure' }
         : { status: 'deterministic', reason: 'shadow_only' };
     }
 
@@ -426,6 +745,12 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         ...metadata,
         mode: 'shadow',
         proposedAction: assessment.decision.action,
+        ...(assessment.decision.action === 'request_review_controls'
+          ? { reviewControlIntent: assessment.decision.intent }
+          : {}),
+        ...(assessment.decision.action === 'request_contextual_help'
+          ? { helpTopic: assessment.decision.topic }
+          : {}),
         policyOutcome: assessment.status === 'allowed' ? 'allowed_shadow' : 'forbidden_action',
       });
       return { status: 'deterministic', reason: 'shadow_only' };
@@ -437,6 +762,12 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         ...metadata,
         mode: 'enabled',
         proposedAction: assessment.decision.action,
+        ...(assessment.decision.action === 'request_review_controls'
+          ? { reviewControlIntent: assessment.decision.intent }
+          : {}),
+        ...(assessment.decision.action === 'request_contextual_help'
+          ? { helpTopic: assessment.decision.topic }
+          : {}),
         policyOutcome: 'forbidden_action',
         errorCode: null,
       });
@@ -475,13 +806,64 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       ...metadata,
       mode: 'enabled',
       proposedAction: assessment.decision.action,
+      ...(assessment.decision.action === 'request_review_controls'
+        ? { reviewControlIntent: assessment.decision.intent }
+        : {}),
+      ...(assessment.decision.action === 'request_contextual_help'
+        ? { helpTopic: assessment.decision.topic }
+        : {}),
       policyOutcome: 'allowed_enabled',
     };
+
+    if (
+      assessment.decision.action === 'request_settings_entry' ||
+      (isSettingsInteractionScope(input.conversationState, input.channel) &&
+        isSettingsSemanticDecision(assessment.decision))
+    ) {
+      const turn = { status: 'settings_action', decision: assessment.decision, expected } as const;
+      this.pendingDispatchObservations.set(turn, observation);
+      return turn;
+    }
+    if (assessment.decision.action === 'request_choice_controls') {
+      const turn = { status: 'choice_controls', decision: assessment.decision, expected } as const;
+      this.pendingDispatchObservations.set(turn, observation);
+      return turn;
+    }
+    if (assessment.decision.action === 'request_review_controls') {
+      const turn = { status: 'review_controls', decision: assessment.decision, expected } as const;
+      this.pendingDispatchObservations.set(turn, observation);
+      return turn;
+    }
+
+    if (assessment.decision.action === 'request_contextual_help') {
+      const turn = { status: 'help_action', decision: assessment.decision, expected } as const;
+      this.pendingDispatchObservations.set(turn, observation);
+      return turn;
+    }
+
+    if (isCurrentDataQueryDecision(assessment.decision)) {
+      if (
+        this.deps.queryActionAvailable !== true ||
+        !isCurrentDataQueryScope(input.conversationState, input.channel ?? 'telegram')
+      ) {
+        this.record({
+          ...observation,
+          policyOutcome: 'enabled_capability_unavailable',
+          errorCode: 'ENABLED_CAPABILITY_UNAVAILABLE',
+        });
+        return { status: 'clarification', reason: 'unsupported_action' };
+      }
+      const turn = { status: 'query_action', decision: assessment.decision, expected } as const;
+      this.pendingDispatchObservations.set(turn, observation);
+      return turn;
+    }
 
     if (isOptionSelectionSemanticDecision(assessment.decision)) {
       const snapshot = projectOptionSelectionSnapshot(input.conversationState);
       if (
-        this.deps.optionSelectionAvailable === false ||
+        (snapshot?.state === 'EXPENSE_CORRECTING'
+          ? this.deps.expenseChoiceSelectionAvailable === false
+          : this.deps.optionSelectionAvailable === false) ||
         !isEnabledOptionSelectionState(input.conversationState) ||
         snapshot === null
       ) {

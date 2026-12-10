@@ -13,7 +13,11 @@ const options = [
   { position: 3, label: 'Gastos (España)!' },
 ] as const;
 
-function snapshot(overrides: Partial<OptionSelectionSnapshot> = {}): OptionSelectionSnapshot {
+function snapshot(
+  overrides: Partial<
+    Extract<OptionSelectionSnapshot, { state: 'ONBOARDING_FILE' | 'ONBOARDING_SHEET' }>
+  > = {},
+): OptionSelectionSnapshot {
   return {
     revision: '7',
     state: 'ONBOARDING_FILE',
@@ -141,7 +145,11 @@ describe('ResolveOptionReference', () => {
       resolver.execute({
         userReference: '1',
         expected: snapshot(),
-        current: snapshot(current as Partial<OptionSelectionSnapshot>),
+        current: snapshot(
+          current as Partial<
+            Extract<OptionSelectionSnapshot, { state: 'ONBOARDING_FILE' | 'ONBOARDING_SHEET' }>
+          >,
+        ),
       }),
     ).toEqual({ status: 'stale' });
   });

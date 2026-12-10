@@ -217,6 +217,75 @@ function buildDeps(
 }
 
 describe('CorrectExpenseUseCase', () => {
+  it.each([4, 5])(
+    'counts unresolved hierarchy at the five-cycle boundary (%s prior)',
+    async (cycles) => {
+      const { useCase, transitionMock } = buildDeps({
+        interpretCorrection: vi.fn<LLMPort['interpretCorrection']>().mockResolvedValue({
+          intent: 'correction',
+          changedFields: ['categoria', 'subcategoria'],
+          monto: null,
+          moneda: null,
+          categoriaRaw: 'Mascotas',
+          subcategoriaRaw: 'Supermercado',
+          fechaRaw: null,
+        }),
+      });
+      const state = buildCorrectionState(buildReviewPayload(), cycles);
+      const result = await useCase.execute({
+        userId: 'user-123',
+        channel: 'telegram',
+        intentMode: 'validated_correction',
+        state,
+        rawMessage: 'categoría Mascotas y subcategoría Supermercado',
+      });
+      if (cycles === 4)
+        expect(result).toMatchObject({
+          status: 'unresolved_category',
+          correctionCycles: 5,
+          payload: { correctionCycles: 5 },
+        });
+      else expect(result).toEqual({ status: 'cycle_limit', payload: state.payload });
+      expect(state.correctionCycles).toBe(cycles);
+      expect(transitionMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('persists explicit child intent and counts the originating multi-field correction once', async () => {
+    const { useCase, interpretCorrectionMock, transitionMock } = buildDeps({
+      interpretCorrection: vi.fn<LLMPort['interpretCorrection']>().mockResolvedValue({
+        intent: 'correction',
+        changedFields: ['monto', 'moneda', 'categoria', 'subcategoria', 'fecha', 'medio_pago'],
+        monto: 35,
+        moneda: 'USD',
+        categoriaRaw: 'AlimentosNuevos',
+        subcategoriaRaw: ' Supermercado ',
+        fechaRaw: '2026-12-03',
+        medioPago: 'tarjeta',
+      }),
+    });
+    expect(
+      await useCase.execute({
+        userId: 'user-123',
+        channel: 'telegram',
+        intentMode: 'validated_correction',
+        rawMessage:
+          'eran 35 USD el 2026-12-03 con tarjeta, categoría AlimentosNuevos y subcategoría Supermercado',
+        state: buildCorrectionState(),
+      }),
+    ).toMatchObject({
+      status: 'unresolved_category',
+      pendingHierarchy: { version: 1, requestedSubcategory: 'Supermercado' },
+      correctionCycles: 1,
+      payload: {
+        extracted: { monto: 35, moneda: 'USD', medioPago: 'tarjeta' },
+        resolvedDate: '2026-12-03',
+      },
+    });
+    expect(interpretCorrectionMock).toHaveBeenCalledTimes(1);
+    expect(transitionMock).not.toHaveBeenCalled();
+  });
+
   it('offers a named missing category without mutating the review, preserving other corrections', async () => {
     const { useCase, transitionMock } = buildDeps({
       interpretCorrection: vi.fn<LLMPort['interpretCorrection']>().mockResolvedValue({

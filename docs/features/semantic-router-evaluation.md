@@ -1,5 +1,21 @@
 # Feature: Semantic Router Evaluation
 
+## Catalog-consent evaluation boundary (2026-12-05)
+
+The catalog-consent tuple recorded on 2026-12-05 was contract v9, policy v10, runtime prompt v12, isolated evaluator prompt v11 and corpus/labels v14. The active file-change tuple is recorded below. The corpus adds 25 authored catalog language/protocol cases: 406 development and 59 historical held-out cases. Request-only confirm/choose intents are stage-narrowed; catalog creation, decline, cancellation and save are never semantic authority. The held-out split has no independent category-choice, subcategory-choice or catalog-confirmation language. Offline replay verifies fixture contracts and policy only; independent labels, real provider/chat trials, budgets, shadow evidence and rollout acceptance remain pending. Earlier version/count records below are historical.
+
+## Natural category and child choice boundary (2026-12-05)
+
+Current runtime versions are `semantic-contract-v8` / `semantic-policy-v9`, runtime prompt `semantic-router-v11`, isolated evaluator prompt `semantic-openai-v10` and resolver `option-reference-v3`. Corpus/labels v13 adds 33 development cases for parent-scoped child language, the complete proposal matrix and explicit parent/kind/duplicate/foreign-reference grounding. There are 381 development and 59 historical held-out cases. Earlier case bodies/splits/families remain unchanged apart from datasetVersion; fixture/manifest bytes are pinned by SHA-256. The resolver evidence schema validates kind/substep/parent consistency and never projects trusted binding fields to the model.
+
+Both `EXPENSE_CORRECTING/category-choice` and `subcategory-choice` lack independent held-out language acceptance; held-out coverage reports both scopes missing. Authored replay tests protocol/grounding, not provider accuracy. Independent labels, actual provider/chat trials, owner-approved budgets, shadow evidence and rollout acceptance remain pending. [Natural option selection](./natural-option-selection.md) defines delivered category and parent-scoped child behavior and the consent/WhatsApp deferrals. Older version/count records below are historical evidence rather than the current activation tuple.
+
+
+## Normal review controls (2026-12-02)
+
+Historical normal-review contracts were `semantic-contract-v5` / `semantic-policy-v6`, runtime prompt `semantic-router-v8` and isolated evaluator prompt `semantic-openai-v7`. Corpus `semantic-corpus-v10` / labels `semantic-labels-v10` adds eleven request-controls protocol scope cases and six Spanish development cases: 280 development and 59 held-out. Prior labels/held-out examples remain unchanged; old legacy allowlists without request-controls continue to represent their narrower protocol scope. New examples have no independent held-out language acceptance. See [review controls](./review-action-controls.md) and its implementation record for verification limits. Historical release reports below are not current activation evidence.
+
+
 ## Purpose
 
 Evaluate ADR-023's constrained proposals through reproducible offline checks and explicitly budgeted OpenAI calls, without enabling chatbot routing or business effects.
@@ -242,3 +258,27 @@ paired denominators, partial provider failures, missing usage and uncertainty;
 `corpus.spec.ts` verifies matrix/split contracts and the exact bank input;
 `semanticCorpusManifest.spec.ts` pins provenance artifacts. CLI tests run both
 splits, verify exclusion-before-budget, and prevent calls when output already exists.
+
+
+## Contextual-help contract update
+
+The active boundary is `semantic-contract-v4` / `semantic-policy-v5`, runtime prompt `semantic-router-v7` and isolated evaluator prompt `semantic-openai-v6`. Corpus `semantic-corpus-v9` / `semantic-labels-v9` contains 263 development and 59 held-out cases. It adds a closed help proposal column across eleven protocol scopes and 16 Spanish language examples; comparisons include the requested help topic. Fixtures establish protocol agreement, not live model accuracy. Independent human label review and live help trials remain pending. Earlier counts and release reports above are historical evidence. See [contextual help](./contextual-help.md) for implementation and promotion gates.
+
+
+The v9 follow-up appends two user-reported development regressions (`El importe era 12 euros`, `Taxi 20 euros TC`) and records `author-reviewed-with-observed-development-regressions` provenance. Diagnosis and prompt adjustment already observed candidate predictions for those messages; they are not held-out accuracy evidence. Existing held-out cases and historical reports remain unchanged. Small synthetic real-Groq proposal probes are recorded in the implementation plan; they are neither a scored benchmark nor a completed chat/save validation.
+
+## Current-data queries (2026-12-04)
+
+Current-data query scope uses contract v6, policy v7, runtime prompt v9 and isolated evaluator prompt v8. Corpus/labels v11 adds 28 development cases covering idle/review queries, zero/high context, mixed/negated requests and forbidden receiving scopes. All 339 earlier cases preserve inputs/decisions/splits/families apart from datasetVersion; 308 development and 59 held-out cases are now present. Manifest digests identify the actual corpus/response bytes. Replay remains authored protocol evidence; independent review, real provider/chat acceptance and promotion budgets remain pending.
+
+## Settings development coverage (2026-12-06)
+
+Corpus/labels v15 retain historical case bodies/families/splits apart from datasetVersion and add authored development language plus protocol coverage for new settings actions/scopes. There are 578 development and 59 historical held-out cases; settings scopes still lack independent held-out language. Contract v10/policy v11, runtime prompt v13 and evaluator prompt v12 are the new implementation tuple. Offline fixtures measure protocol agreement only; provider/chat quality and promotion remain pending. See the [implementation evidence](../../ai/plans/2026_12_06-contextual_settings_entry/2026_12_06-contextual_settings_entry-plan.md).
+
+## Contextual file evaluation tuple (2026-12-07)
+
+The active tuple is contract v11, policy v12, configured prompt v14, isolated structured prompt v13 and corpus/labels v16. V16 appends 75 authored development file discovery/search/link and protocol/resolution cases: 653 development and 59 historical held-out. Original case bodies/families/splits remain unchanged except datasetVersion. The evaluator compares discovery kind and literal reference and accepts bounded settings option snapshots. Controlled response replay checks contracts/policy; it establishes neither provider accuracy nor live completion, cost/latency budgets or promotion. Independent labels, new held-out settings language and real Spanish/operator trials remain pending.
+
+## Contextual column remapping, corpus v17 (2026-12-08)
+
+The active tuple is contract v12, policy v13, configured prompt v15 and isolated structured prompt v14. Corpus/labels v17 contains 682 authored development and 59 historical held-out cases. It adds 22 protocol action-matrix cases and seven contextual assignment/clarification examples, including the reported `Medio de pago culumna 1`. The 22 original development mapping cases are retained verbatim in `evals/semantic-router/archive/semantic-corpus-v16-mapping.json`; their current allowlists and retired-action assessment are explicitly migrated to the v12 contract. Held-out bodies, labels, families and splits remain unchanged except datasetVersion. The evaluator compares both mapping field and literal reference, and the manifest pins the actual artifact bytes. Controlled replay is protocol evidence, not provider accuracy. Independent labels, live Spanish/Telegram trials, budgets and promotion remain pending.

@@ -1,0 +1,18 @@
+# Opt-in local trial for expense review/correction and contextual settings.
+# Secrets and shared LLM settings remain in the existing local configuration.
+services:
+  app:
+    environment:
+      SEMANTIC_ROUTER_STATE_MODES: >-
+        IDLE=enabled,
+        EXPENSE_REVIEW=enabled,
+        EXPENSE_CORRECTING=enabled,
+        SETTINGS_MENU=enabled,
+        SETTINGS_FILE=enabled,
+        SETTINGS_SHEET=enabled,
+        SETTINGS_MAPPING=enabled,
+        SETTINGS_CATEGORIES=enabled
+      SEMANTIC_ROUTER_COHORT_PERCENT: "100"
+      SEMANTIC_ROUTER_SHADOW_SAMPLE_PERCENT: "100"
+      # Includes the reasoning and final JSON budget for the configured router.
+      SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS: "1024"

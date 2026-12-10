@@ -1,10 +1,20 @@
+import {
+  currentSettingsPresentation,
+  settingsSubstep,
+  isSettingsInteractionScope,
+} from '../settings-interactions';
 import { z } from 'zod';
 import {
   getFinancialExecutionClaim,
   type ConversationState,
 } from '../../../domain/entities/ConversationState';
 
-export const OPTION_REFERENCE_VERSION = 'option-reference-v1';
+import {
+  hasCurrentExpenseChoiceParent,
+  parseExpenseCategoryChoice,
+} from '../../use-cases/expense/ExpenseCategoryChoiceState';
+
+export const OPTION_REFERENCE_VERSION = 'option-reference-v3';
 
 export type OptionSelectionState = 'ONBOARDING_FILE' | 'ONBOARDING_SHEET';
 export type OptionSelectionSubstep = null | 'idk';
@@ -14,12 +24,33 @@ export interface DisplayedOptionReference {
   readonly label: string;
 }
 
-export interface OptionSelectionSnapshot {
+interface SpreadsheetOptionSelectionSnapshot {
   readonly revision: string;
   readonly state: OptionSelectionState;
   readonly substep: OptionSelectionSubstep;
   readonly options: readonly DisplayedOptionReference[];
 }
+
+export interface ExpenseOptionSelectionSnapshot {
+  readonly revision: string;
+  readonly state: 'EXPENSE_CORRECTING';
+  readonly substep: 'category-choice' | 'subcategory-choice';
+  readonly presentationId: string;
+  readonly choiceId: string;
+  readonly kind: 'category' | 'subcategory';
+  readonly parentCategoryId: string | null;
+  readonly options: readonly DisplayedOptionReference[];
+}
+export interface SettingsOptionSelectionSnapshot {
+  readonly revision: string;
+  readonly state: 'SETTINGS_MENU' | 'SETTINGS_FILE' | 'SETTINGS_SHEET' | 'SETTINGS_MAPPING';
+  readonly substep: string;
+  readonly options: readonly DisplayedOptionReference[];
+}
+export type OptionSelectionSnapshot =
+  | SettingsOptionSelectionSnapshot
+  | SpreadsheetOptionSelectionSnapshot
+  | ExpenseOptionSelectionSnapshot;
 
 export interface ResolveOptionReferenceInput {
   readonly userReference: string;
@@ -101,6 +132,51 @@ export function projectOptionSelectionSnapshot(
     getFinancialExecutionClaim(conversationState.statePayload) !== null
   )
     return null;
+
+  if (isSettingsInteractionScope(conversationState, 'telegram')) {
+    const presentation = currentSettingsPresentation(conversationState);
+    const state = conversationState.currentState;
+    if (
+      !presentation?.options.length ||
+      (state !== 'SETTINGS_MENU' &&
+        state !== 'SETTINGS_FILE' &&
+        state !== 'SETTINGS_SHEET' &&
+        state !== 'SETTINGS_MAPPING')
+    )
+      return null;
+    return {
+      revision: conversationState.revision,
+      state,
+      substep: settingsSubstep(conversationState)!,
+      options: presentation.options,
+    };
+  }
+
+  if (conversationState.currentState === 'EXPENSE_CORRECTING') {
+    const choice = parseExpenseCategoryChoice(conversationState.statePayload);
+    const presentation = choice?.presentation;
+    if (
+      (conversationState.statePayload?.executionClaim !== null &&
+        conversationState.statePayload?.executionClaim !== undefined) ||
+      !choice ||
+      !hasCurrentExpenseChoiceParent(choice, choice.baseline) ||
+      choice.stage !== 'choose' ||
+      !presentation?.presentedAt ||
+      !conversationState.expiresAt ||
+      !choice.sourceConfigVersion
+    )
+      return null;
+    return {
+      state: 'EXPENSE_CORRECTING',
+      substep: choice.kind === 'category' ? 'category-choice' : 'subcategory-choice',
+      revision: String(presentation.revision),
+      presentationId: presentation.presentationId,
+      choiceId: choice.choiceId,
+      kind: choice.kind,
+      parentCategoryId: choice.parentCategoryId,
+      options: presentation.options.map(({ position, label }) => ({ position, label })),
+    };
+  }
 
   if (conversationState.currentState === 'ONBOARDING_FILE') {
     const parsed = onboardingFilePayloadSchema.safeParse(conversationState.statePayload);
@@ -191,6 +267,12 @@ function snapshotsEqual(
   current: OptionSelectionSnapshot,
 ): boolean {
   return (
+    (expected.state !== 'EXPENSE_CORRECTING' ||
+      (current.state === 'EXPENSE_CORRECTING' &&
+        expected.presentationId === current.presentationId &&
+        expected.choiceId === current.choiceId &&
+        expected.kind === current.kind &&
+        expected.parentCategoryId === current.parentCategoryId)) &&
     expected.revision === current.revision &&
     expected.state === current.state &&
     expected.substep === current.substep &&
@@ -212,6 +294,13 @@ export class ResolveOptionReference {
     if (!reference) return { status: 'not_found' };
 
     const candidates = new Set<number>();
+    if (
+      input.current.state === 'SETTINGS_MAPPING' &&
+      input.current.substep === 'settings-columns'
+    ) {
+      if (reference === 'si') candidates.add(1);
+      if (reference === 'no') candidates.add(2);
+    }
     if (/^\d+$/.test(reference)) {
       const numericPosition = Number(reference);
       if (input.current.options.some((option) => option.position === numericPosition))

@@ -1,4 +1,7 @@
-import type { ConversationStatePrecondition } from '../../domain/entities/ConversationState';
+import type {
+  ConversationState,
+  ConversationStatePrecondition,
+} from '../../domain/entities/ConversationState';
 import type { GasttoField, SpreadsheetProvider } from '../../domain/entities/SpreadsheetConfig';
 
 export interface SettingsDestinationCandidate {
@@ -22,5 +25,14 @@ export interface SettingsConfigurationActivation {
     userId: string;
     expected: ConversationStatePrecondition;
     candidate: SettingsDestinationCandidate;
-  }): Promise<'activated' | 'stale'>;
+    /** Validated transport context, never a model proposal or candidate field. */
+    channel?: 'telegram' | 'whatsapp';
+    authorization?: {
+      readonly reference: string;
+      readonly receivedAt: string;
+      readonly sourceMessageId: string;
+    };
+  }): Promise<
+    { status: 'activated'; configurationId: string; state: ConversationState } | { status: 'stale' }
+  >;
 }

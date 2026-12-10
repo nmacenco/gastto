@@ -132,7 +132,10 @@ export class RouteIncomingMessage {
         rawMessage: text,
         hasCallback: false,
       });
-      if (decision.kind === 'expense_guidance' && text.trim() !== '/eliminar_cuenta') {
+      if (
+        decision.kind === 'expense_guidance' &&
+        !['/eliminar_cuenta', '/ajustes', '/cancelar'].includes(text.trim().toLowerCase())
+      ) {
         await this.deps.sendGuidance.execute(payload.chatId);
         return;
       }

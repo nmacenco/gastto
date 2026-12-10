@@ -103,6 +103,7 @@ function buildUseCase(
 }
 
 const authorization = {
+  kind: 'text' as const,
   receivedAt: '2026-09-13T10:00:00.000Z',
   sourceMessageId: 'message-1',
 };
@@ -453,3 +454,81 @@ function normalizedRetryExpense() {
     subcategoryEnabled: false,
   };
 }
+
+describe('RetryExpenseSaveUseCase typed retry control', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const binding = retryPayload.actionBinding;
+  const controlAuthorization = (operationId: string, revision: number) => ({
+    kind: 'control' as const,
+    operationId,
+    revision,
+    receivedAt: '2026-09-13T10:00:00.000Z',
+    sourceMessageId: 'callback-1',
+  });
+
+  it('retries once when a control names the exact presented authorization', async () => {
+    save.mockResolvedValue({ sheetName: 'Gastos', rowIndex: 9, expenseId: 'saved-a' });
+    advance.mockResolvedValue({ status: 'empty' });
+
+    await expect(
+      buildUseCase().execute({
+        userId: 'user-123',
+        chatId: 'chat-123',
+        channel: 'telegram',
+        authorization: controlAuthorization(binding.operationId, binding.revision),
+      }),
+    ).resolves.toEqual({ status: 'handled' });
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a control from a superseded authorization revision before any save', async () => {
+    await expect(
+      buildUseCase().execute({
+        userId: 'user-123',
+        chatId: 'chat-123',
+        channel: 'telegram',
+        authorization: controlAuthorization(binding.operationId, binding.revision + 1),
+      }),
+    ).resolves.toEqual({ status: 'stale' });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('presents the saved confirmation with an immediate undo control on Telegram', async () => {
+    save.mockResolvedValue({ sheetName: 'Gastos', rowIndex: 9, expenseId: 'saved-a' });
+    advance.mockResolvedValue({ status: 'empty' });
+    const presentImmediateUndo = vi.fn().mockResolvedValue({ status: 'success' });
+    const useCase = new RetryExpenseSaveUseCase({
+      registerExpense: { save } as unknown as RegisterExpenseUseCase,
+      transitionState: {
+        execute: transition,
+        currentState: vi.fn().mockReturnValue({
+          revision: '0',
+          currentState: 'EXPENSE_SAVING_RETRY',
+          statePayload: retryPayload,
+          expiresAt: new Date(Date.now() + 60_000),
+        }),
+        finalizeClaim: transition,
+      } as unknown as TransitionConversationState,
+      messagingPort: { sendMessage },
+      operationLogRepo: { create: createLog },
+      advancePendingExpense: { execute: advance } as unknown as AdvancePendingExpense,
+      financialControls: {
+        presentImmediateUndo,
+        presentUndoConfirmation: vi.fn(),
+        presentRetryAuthorization: vi.fn(),
+      },
+    });
+
+    await useCase.execute({
+      userId: 'user-123',
+      chatId: 'chat-123',
+      channel: 'telegram',
+      authorization: controlAuthorization(binding.operationId, binding.revision),
+    });
+
+    expect(presentImmediateUndo).toHaveBeenCalledWith('chat-123', expect.any(String), 'saved-a');
+  });
+});

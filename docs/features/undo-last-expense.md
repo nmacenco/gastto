@@ -65,3 +65,31 @@ Apply migration `0006_add_undo_confirming_state.sql` with `pnpm db:migrate` to e
 ## Expense message formatting (2026-11-16)
 
 Undo confirmation separates the record identity/time, the `sí` instruction, and optional cancellation footer. Failure guidance separates the outcome from the next action. Operation claims, confirmation binding, deletion rules, and timestamp/amount formatting are unchanged. See [conversational message formatting](./conversational-message-formatting.md).
+
+
+## Informational messages after a save
+
+An accepted [contextual-help](./contextual-help.md) question counts as the next inbound non-undo message. The worker consumes the one-message immediate-undo marker before the help snapshot in both idle and a queued expense review. A guarded self-transition removes only that field and increments the conversation row revision; review data, confirmation binding, expiry and pending queue are preserved. A later `deshacer` cannot delete the previous saved expense through the consumed grant. During another review, its normal active-flow restrictions still apply.
+
+## Current-data queries (2026-12-04)
+
+[Current data queries](./current-data-queries.md), like help, consume existing one-message immediate-undo eligibility through the guarded housekeeping step before snapshot capture. Only that grant is removed; an active review binding, deadline and queue remain unchanged. Reading data never authorizes deletion.
+
+## Telegram typed controls (2026-12-08)
+
+On Telegram, undo authority comes only from application-issued inline controls. Written `deshacer`, `sí` and `reintentar` do not delete or replay. WhatsApp keeps the written contract described above as temporary compatibility.
+
+- **Immediate undo.** A successful save on Telegram attaches a `Deshacer` control (`ud1:i:<expenseId>`). It deletes the latest expense only while the persisted immediate grant names that expense, and it is consumed by the next inbound message. The control is handled before grant consumption. A review that is open keeps its draft, binding, deadline and queue; only the grant is removed.
+- **Written undo on Telegram.** `deshacer` requests the delayed path. The application presents `Eliminar último` and `Cancelar` controls (`ud1:e|x:<operationId>:<revision>`) bound to the presented action binding. The text reply points to those controls and never deletes.
+- **Delayed confirmation.** The confirm control must match the exact presented operation and revision and must have a persisted `presentedAt`. Superseded or repeated controls are stale and have no effect. A valid confirm reaches the same claim, fence and `outcome_unknown` rules as before. Cancel returns to `IDLE` without a deletion.
+- **Written replies.** Written `sí` or other replies in `EXPENSE_UNDO_CONFIRMING` return guidance pointing to the pending controls, without deleting and without refreshing the deadline. Exact cancel words (`cancelar`, `salir`, `cancel`, `exit`) still cancel the pending confirmation without any deletion.
+- **Inferred requests.** A semantic undo request still follows the delayed, control-confirmed path.
+- **Failed delivery.** The delayed binding is `presentedAt` only after the controls are delivered. Without delivery, controls cannot authorize a deletion.
+
+Implementation: `src/domain/value-objects/financial-control-callback.ts`, `src/application/use-cases/expense/UndoLastExpense.ts` (`provenance: 'typed_control'` and `authorization.kind`), `src/application/use-cases/expense/PresentUndoConfirmation.ts`, `src/application/services/present-saved-expense.ts`, `src/infrastructure/adapters/telegram/TelegramFinancialControlPresenter.ts` and the undo handlers in `src/interfaces/workers/message.worker.ts`.
+
+Decision record: [ADR 2026-12-08](../adr/2026-12-08-bind-undo-and-retry-controls.md). Retry controls are described in [review action controls](./review-action-controls.md#save-retry-controls-2026-12-08).
+
+## Save-retry controls (2026-12-08)
+
+A failed save on Telegram presents `Reintentar` and `Reconfigurar` controls (`rt1:r|g:<operationId>:<revision>`) bound to the failed-save authorization. A valid `Reintentar` executes exactly one retry and cannot be repeated; `Reconfigurar` starts settings and leaves the failed state. On Telegram, written `reintentar`, `reconfigurar` or any other reply never retries: it resends the controls of the current presented authorization without changing state, revision or deadline. An authorization that was never delivered is re-presented under a new revision with the same deadline. WhatsApp keeps its written retry contract. Expired or stale controls have no effect.

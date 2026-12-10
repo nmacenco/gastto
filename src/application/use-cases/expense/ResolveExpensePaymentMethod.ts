@@ -109,6 +109,7 @@ export class ResolveExpensePaymentMethod {
       paymentMethodSelection: selection,
       reviewBinding: advanceExpenseReviewBinding(current.reviewBinding),
     };
+    await this.deps.transitionState.assertExecutionIsCurrent(input.userId);
     const result = await this.deps.commit.execute({
       userId: input.userId,
       expected: input.expected,

@@ -8,10 +8,12 @@ import { RedisUserProcessingLock } from './RedisUserProcessingLock';
 
 const mockSet = vi.fn();
 const mockEval = vi.fn();
+const mockGet = vi.fn();
 
 function buildMockRedis(): Redis {
   return {
     set: mockSet,
+    get: mockGet,
     eval: mockEval,
   } as unknown as Redis;
 }
@@ -38,6 +40,19 @@ describe('RedisUserProcessingLock', () => {
     const result = await lock.acquire('user-123', 5000);
 
     expect(result).toBeNull();
+  });
+
+  it('checks the live token without renewing or modifying a successor lease', async () => {
+    const lock = new RedisUserProcessingLock(buildMockRedis());
+    mockGet
+      .mockResolvedValueOnce('owner')
+      .mockResolvedValueOnce('successor')
+      .mockResolvedValueOnce(null);
+    expect(await lock.isOwned('user-123', 'owner')).toBe(true);
+    expect(await lock.isOwned('user-123', 'owner')).toBe(false);
+    expect(await lock.isOwned('user-123', 'owner')).toBe(false);
+    expect(mockSet).not.toHaveBeenCalled();
+    expect(mockEval).not.toHaveBeenCalled();
   });
 
   it('release runs the atomic delete-only-if-token-matches script', async () => {

@@ -1,6 +1,6 @@
 ---
 title: 'Configuration & Environment'
-last_updated: '2026-11-22'
+last_updated: '2026-11-29'
 source_of_truth: ['src/config/env.schema.ts', '.env.example', 'compose.local.yml']
 tags: ['architecture', 'config', 'env']
 ---
@@ -29,11 +29,11 @@ Telegram approval is opt-in with `ACCESS_APPROVAL_ENABLED=true`. When enabled, `
 | `ANTHROPIC_API_KEY`                            | Server | No       | Anthropic API key. Optional.                                                                                                                                                                                                                                                                   |
 | `NVIDIA_API_KEY`                               | Server | No       | NVIDIA API key for the `integrate.api.nvidia.com` OpenAI-compatible endpoint. Optional.                                                                                                                                                                                                        |
 | `GROQ_API_KEY`                                 | Server | No       | Groq API key for its OpenAI-compatible endpoint. Keep separate from `OPENAI_API_KEY`. Optional.                                                                                                                                                                                                |
-| `LLM_PROVIDER`                                 | Server | No       | Provider for the shared LLM port: `auto`, `nvidia`, `anthropic`, `openai`, or `groq`. Default `auto` retains NVIDIA → Anthropic → OpenAI precedence; Groq requires explicit selection in Phase 1. An explicit provider requires its API key. This is separate from `SEMANTIC_ROUTER_PROVIDER`. |
+| `LLM_PROVIDER`                                 | Server | No       | Provider for the shared LLM port: `auto`, `nvidia`, `anthropic`, `openai`, or `groq`. Default `auto` retains NVIDIA → Anthropic → OpenAI precedence; Groq requires explicit selection in Phase 1. An explicit provider requires its API key. The semantic router uses the same resolved provider, model and credential. |
 | `LLM_FALLBACK_PROVIDER`                        | Server | No       | Extraction backup: `auto`, `none`, `nvidia`, `anthropic`, `openai`, or `groq`. Default `auto` still prefers OpenAI then Anthropic then NVIDIA and does not select Groq in Phase 1. An explicit selection requires its key and must differ from the primary.                                    |
 | `LLM_EXTRACTION_TIMEOUT_MS`                    | Server | No       | Extraction-only provider deadline in milliseconds, integer 1000–60000, default 30000. Includes response-body consumption; SDK extraction retries are disabled.                                                                                                                                 |
-| `NVIDIA_MODEL`                                 | Server | No       | NVIDIA-only extraction/chat model ID. Defaults to `z-ai/glm-5.3-flash`; accepts a 1-128 character ID using letters, numbers, `.`, `_`, `-`, and `/`.                                                                                                                                           |
-| `GROQ_MODEL`                                   | Server | No       | Groq-only model ID for extraction, correction, and chat. Defaults to `openai/gpt-oss-20b`; accepts the same model ID character pattern as `NVIDIA_MODEL`.                                                                                                                                      |
+| `NVIDIA_MODEL`                                 | Server | No       | NVIDIA model ID for extraction, correction, chat and semantic routing. Defaults to `z-ai/glm-5.3-flash`; accepts a 1-128 character ID using letters, numbers, `.`, `_`, `-`, and `/`.                                                                                                                                           |
+| `GROQ_MODEL`                                   | Server | No       | Groq model ID for extraction, correction, chat and semantic routing. Defaults to `openai/gpt-oss-20b`; accepts the same model ID character pattern as `NVIDIA_MODEL`.                                                                                                                                      |
 | `TELEGRAM_WEBHOOK_SECRET`                      | Server | Yes      | Secret token for Telegram webhook origin validation. Required at startup.                                                                                                                                                                                                                      |
 | `TELEGRAM_BOT_TOKEN`                           | Server | Yes      | Telegram Bot API token. Required at startup.                                                                                                                                                                                                                                                   |
 | `SENTRY_DSN`                                   | Server | No       | Sentry error tracking DSN. Optional.                                                                                                                                                                                                                                                           |
@@ -43,10 +43,10 @@ Telegram approval is opt-in with `ACCESS_APPROVAL_ENABLED=true`. When enabled, `
 | `SEMANTIC_ROUTER_COHORT_PERCENT`               | Server | No       | Stable user-cohort percentage from 0 through 100. Defaults to `0`.                                                                                                                                                                                                                             |
 | `SEMANTIC_ROUTER_SHADOW_SAMPLE_PERCENT`        | Server | No       | Stable per-message sampling percentage from 0 through 100. Defaults to `0`.                                                                                                                                                                                                                    |
 | `SEMANTIC_ROUTER_COHORT_SEED`                  | Server | No       | Bounded non-secret identifier used for stable hashing. Never use a credential.                                                                                                                                                                                                                 |
-| `SEMANTIC_ROUTER_PROVIDER`                     | Server | No       | Runtime router provider. Only the validated `openai` snapshot is currently supported.                                                                                                                                                                                                          |
-| `SEMANTIC_ROUTER_MODEL`                        | Server | No       | Explicit supported runtime model snapshot; aliases are rejected.                                                                                                                                                                                                                               |
+| `SEMANTIC_ROUTER_PROVIDER`                     | Server | No       | Deprecated compatibility input, ignored at runtime. Use `LLM_PROVIDER` for every AI capability.                                                                                                                                                                                                          |
+| `SEMANTIC_ROUTER_MODEL`                        | Server | No       | Deprecated compatibility input, ignored at runtime. Routing uses the selected provider model.                                                                                                                                                                                                                               |
 | `SEMANTIC_ROUTER_TIMEOUT_MS`                   | Server | No       | Router deadline from 1 through 29,000 ms, below the 30-second lock-renewal interval. Defaults to `10000`.                                                                                                                                                                                      |
-| `SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS`            | Server | No       | Structured router output cap from 64 through 4,096. Defaults to `256`.                                                                                                                                                                                                                         |
+| `SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS`            | Server | No       | Structured router completion cap from 64 through 4,096, including reasoning for reasoning models. Defaults to `256`; the opt-in `compose.local.semantic.yml` trial explicitly sets `1024`.                                                                                                                                                                                                                         |
 
 **Security note**: All secrets are server-side only. No env var is exposed to the client.
 
@@ -72,8 +72,7 @@ while keeping `NVIDIA_API_KEY` available. The extraction-only fallback tries one
 different configured provider after a typed provider/output failure. It gives the
 primary half of `LLM_EXTRACTION_TIMEOUT_MS` and the backup the time remaining in
 the original deadline; cancellation does not trigger it. If only one provider key
-exists, `auto` has no backup. `none` disables fallback. This does not change
-semantic routing. Validate both extraction and correction with the chosen provider
+exists, `auto` has no backup. `none` disables fallback. This changes the semantic router primary provider too; the configured extraction backup still applies only to initial extraction. Validate both extraction and correction with the chosen provider
 in development before promotion.
 
 ## Environment files
@@ -200,8 +199,8 @@ files or print key values to run evaluations.
 
 ## Runtime semantic routing modes
 
-Runtime routing is independent from the extraction-provider preference and the
-standalone evaluator. All states, cohorting, and sampling default off. `shadow`
+Runtime routing shares primary AI selection with extraction and keeps its own
+rollout, deadlines and the isolated standalone evaluator. All states, cohorting, and sampling default off. `shadow`
 may spend provider capacity but cannot change the deterministic route. `enabled`
 can execute the delivered expense capability matrix in `IDLE`,
 `EXPENSE_RECEIVING`, `EXPENSE_CLARIFYING`, `EXPENSE_REVIEW`, `EXPENSE_CORRECTING`,
@@ -233,3 +232,22 @@ The runtime now targets Node 24. `TELEGRAM_WEBHOOK_SECRET` requires 32–256 Tel
 Builds pin pnpm 10.34.9. The production runtime contains Node and application dependencies, without package-manager CLIs; dependency installation belongs to build stages.
 
 Security CI runs both `pnpm security:audit` (production) and `pnpm security:audit:all` (including build/test tools). Reports are sanitized and retained for 14 days; a registry or parser failure blocks the gate.
+
+
+## Shared runtime AI selection
+
+`resolvePrimaryLLM` supplies one primary provider, model and credential to the shared LLM port and semantic router. `LLM_PROVIDER=groq` uses `GROQ_API_KEY` and `GROQ_MODEL` for both; it requires no OpenAI credential for routing. NVIDIA uses `NVIDIA_MODEL`, OpenAI uses the shared `gpt-4o` default, and Anthropic uses the shared `claude-sonnet-4-20250514` default. Auto precedence is unchanged. Legacy `SEMANTIC_ROUTER_PROVIDER` and `SEMANTIC_ROUTER_MODEL` values remain accepted but cannot override the selected primary.
+
+Task-specific prompts, token budgets, deadlines and validators remain separate. The existing `LLM_FALLBACK_PROVIDER` remains an extraction-only backup; routing fails closed on primary-provider errors and does not silently switch credentials. State/cohort/sample flags still control whether routing runs. Bootstrap emits `semantic_router_provider_selection` with provider/model only; decision telemetry uses the actual provider/model and runtime prompt version `semantic-router-v7`. The standalone OpenAI evaluator still requires its explicit OpenAI snapshot and does not configure application runtime selection. See [shared AI selection ADR](../adr/2026-11-29-shared-llm-provider-selection.md).
+
+
+## Contextual help rollout
+
+Help reuses the shared primary AI selection and current semantic state/cohort/sample controls; no new provider setting or fallback is added. `IDLE/default` and presented `EXPENSE_REVIEW/default` can dispatch the read-only help action when enabled. After identity, approval and financial barriers, informational proposals may run before OAuth admission; only validated help replies bypass that admission. Off/shadow keep deterministic replies, and state-level rollback also disables other semantic capabilities in the same state. See [contextual help](../features/contextual-help.md). No rollout setting is enabled by the implementation.
+
+
+For semantic routing, the exact Groq models `openai/gpt-oss-20b` and `openai/gpt-oss-120b` receive `reasoning_effort: low`. The adapter honors `SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS` without silently raising it. Other Groq models do not receive that option. This is a protocol profile of the shared selected model, not provider selection per task; extraction settings are unaffected. Generation-validation errors remain failed proposals, without retry, output salvage or fallback. See the [provider-profile ADR](../adr/2026-11-30-bound-groq-semantic-reasoning.md).
+
+## Groq correction profile (2026-12-05)
+
+The correction call has its own `groq-correction-v2` profile: exact GPT-OSS 20b/120b use low reasoning, strict JSON-schema output and 1,024 completion tokens; other Groq models retain JSON-object mode, 512 tokens and no reasoning override. Correction uses a fixed 30-second SDK timeout and no retries. Neither `SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS` nor `LLM_EXTRACTION_TIMEOUT_MS` controls correction. See [the scoped decision](../adr/2026-12-05-bound-groq-correction-output.md). Failed correction diagnostics exclude prompts, names, response bodies and credentials.

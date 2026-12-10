@@ -138,7 +138,12 @@ describePostgres('expense payment resolution (PostgreSQL)', () => {
           userId,
           chatId: 'chat-1',
           currentState: 'EXPENSE_REVIEW',
-          source: 'text',
+          source: 'formal',
+          expected: transitionState.precondition(
+            transitionState.currentState(userId)!,
+            'unexpired',
+          ),
+          rawMessage: '/cancelar',
         }),
       ),
     ).resolves.toEqual({ status: 'cancelled' });

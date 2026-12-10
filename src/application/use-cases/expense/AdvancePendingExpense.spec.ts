@@ -1,3 +1,4 @@
+import { StaleConversationStateError } from '../../../domain/errors/StaleConversationStateError';
 import { ExpenseDateInvalidError } from '../../services/ExpenseDateInvalidError';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdvancePendingExpense } from './AdvancePendingExpense';
@@ -97,39 +98,76 @@ describe('AdvancePendingExpense', () => {
       payload: hierarchyReview,
     });
     sendMessage.mockResolvedValue({ status: 'success' });
-    generateSummary.mockResolvedValue(undefined);
+    generateSummary.mockResolvedValue({ status: 'presented', payload: hierarchyReview });
     dequeueFirst.mockResolvedValue({ id: 'queue-1' });
   });
 
-  it('dequeues the oldest expense, then sends the notice before its review summary', async () => {
-    const useCase = buildUseCase();
-
+  it('transfers a committed successor once even when both notice and button delivery fail', async () => {
+    sendMessage.mockRejectedValue(new Error('delivery unavailable'));
+    generateSummary.mockResolvedValue({ status: 'delivery_failed' });
     await expect(
-      useCase.execute({
+      buildUseCase().execute({
         userId: 'user-1',
         chatId: 'chat-1',
         channel: 'telegram',
         reason: 'confirmed',
         completedCount: 1,
       }),
-    ).resolves.toEqual({ status: 'advanced', pendingCount: 2 });
-
-    expect(interpret).toHaveBeenCalledWith({
-      userId: 'user-1',
-      rawMessage: 'Taxi 12 EUR',
-      channel: 'telegram',
-      queueRegisteredCount: 1,
-    });
-    expect(sendMessage).toHaveBeenCalledWith('chat-1', expenseCopies.expenseQueueNotice(2));
-    expect(sendMessage.mock.invocationCallOrder[0]).toBeLessThan(
-      generateSummary.mock.invocationCallOrder[0]!,
-    );
+    ).resolves.toEqual({ status: 'advanced', pendingCount: 1 });
     expect(interpret).toHaveBeenCalledOnce();
-    expect(generateSummary).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user-1', payload: hierarchyReview }),
-    );
-    expect(dequeueFirst).toHaveBeenCalledWith('user-1', 'queue-1');
+    expect(dequeueFirst).toHaveBeenCalledExactlyOnceWith('user-1', 'queue-1');
   });
+
+  it('does not remove an item after a stale successor presentation', async () => {
+    generateSummary.mockResolvedValue({ status: 'stale' });
+    await expect(
+      buildUseCase().execute({
+        userId: 'user-1',
+        chatId: 'chat-1',
+        channel: 'telegram',
+        reason: 'confirmed',
+        completedCount: 1,
+      }),
+    ).rejects.toBeInstanceOf(StaleConversationStateError);
+    expect(dequeueFirst).not.toHaveBeenCalled();
+  });
+
+  it.each([1, 2] as const)(
+    'reports %s still-pending expenses without recounting the next FIFO item',
+    async (pendingCount) => {
+      countByUserId.mockResolvedValue(pendingCount);
+      const useCase = buildUseCase();
+
+      await expect(
+        useCase.execute({
+          userId: 'user-1',
+          chatId: 'chat-1',
+          channel: 'telegram',
+          reason: 'confirmed',
+          completedCount: 1,
+        }),
+      ).resolves.toEqual({ status: 'advanced', pendingCount });
+
+      expect(interpret).toHaveBeenCalledWith({
+        userId: 'user-1',
+        rawMessage: 'Taxi 12 EUR',
+        channel: 'telegram',
+        queueRegisteredCount: 1,
+      });
+      expect(sendMessage).toHaveBeenCalledWith(
+        'chat-1',
+        expenseCopies.expenseQueueNotice(pendingCount),
+      );
+      expect(sendMessage.mock.invocationCallOrder[0]).toBeLessThan(
+        generateSummary.mock.invocationCallOrder[0]!,
+      );
+      expect(interpret).toHaveBeenCalledOnce();
+      expect(generateSummary).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-1', payload: hierarchyReview }),
+      );
+      expect(dequeueFirst).toHaveBeenCalledWith('user-1', 'queue-1');
+    },
+  );
 
   it('presents the next queued review with the saved expense available for immediate undo', async () => {
     await buildUseCase().execute({

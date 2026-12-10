@@ -1,39 +1,18 @@
 ---
 name: execute-plan
-description: Execute the plan specified by the user.
+description: Execute the approved phases of a repository implementation plan using the shared project quality policy and evidence-based completion.
 disable-model-invocation: true
 user-invocable: true
 ---
 
-IMPORTANT: Perform only the to-do actions of the current phase.
+# Execute an approved plan
 
-# How to execute a plan
+1. Read the selected plan, repository `AGENTS.md`, [plan conventions](../../../docs/plans/plan-conventions.md) and applicable sections of the [quality policy](../../../docs/engineering/quality-rules.md). Ask for a plan only when it is not identifiable from the request/context.
+2. Resolve the authorized phases. Work through one phase at a time; when the user explicitly requests the full plan or continuation without stops, continue through those phases without repeating approval questions. Otherwise follow the plan's phase-review checkpoints. Authorization to implement does not authorize Git publication, rollout or unrelated work.
+3. Before editing, identify the phase's contracts, applicable rule IDs, feature/ADR sources, risks, acceptance evidence and existing local changes. Preserve unrelated edits and the index. Use the repository's graph discovery/coverage procedure when discovering code; known paths may be read directly.
+4. Implement the phase's vertical slice using those contracts. Reclassify the work if its behavior/security/data impact expands. Keep a single source of requirements in the policy rather than copying rules into this skill.
+5. Run relevant checks and capture the actual source/workspace, outcomes and limitations under TEST-01/02. Do not auto-fix unrelated code. Separate implementation completion from missing live/manual/integration or release acceptance. Never infer provider quality from fixtures or treat skipped checks as passed.
+6. Check off only tasks supported by evidence; record exceptions and remaining acceptance. Update the plan's next step. A user's explicit full-plan instruction satisfies intermediate continuation questions, not unperformed acceptance tests.
+7. At final delivery, report changes, validation and remaining risks. Offer the next action without staging, committing, pushing or creating a PR automatically. Use the [commit skill](../commit/SKILL.md) only on an explicit version-control request within the user's authorized scope.
 
-1. Read `docs/plans/plan-conventions.md` to understand the plan structure and conventions.
-2. Ask the user for the plan to execute if not already specified.
-3. Execute the to-do actions of the current phase.
-4. Check the checkboxes of the current phase to-do list that have been completed.
-5. Update the plan next step section with the next phase to be completed.
-6.  Ask user to choose if they want to commit the changes done in the current phase. If they do, make another question to the user asking them to select a commit message between 3-5 alternatives following the commit message convention defined in the @../../docs/git/commit-messages.md file.
-
-## When the last phase is completed
-
-When all phases are done, suggest the user to export the conversation (using their IDE) and store it as a `.md` file alongside the related plan. Example: if the plan is `ai/plans/2026_02_11-sync_cbd_with_stripe/2026_02_11-sync_cbd_with_stripe-plan.md`, suggest storing the conversation as `ai/plans/2026_02_11-sync_cbd_with_stripe/2026_02_11-sync_cbd_with_stripe-conversation.md`.
-
-## ☝️ Considerations
-
-## 🎨 UI code rules (read before writing any component or JSX)
-
-Before writing or modifying any component, verify these rules from `docs/design/ui.md`:
-- Use Tailwind classes instead of `style={{}}`. Inline styles are only allowed for runtime-computed values with no static CSS equivalent (e.g. dynamic colors with opacity, runtime CSS variable overrides).
-- Even if the surrounding file already uses inline styles, new code must use Tailwind.
-
-## 🧠 Logical reasoning
-
-- Use AGENTS.md file as a reference while:
-  - Proposing application services, domain events, tests, etc.
-  - Following code conventions and architecture decisions (all inside the docs/ directory).
-  - Determining the test suites and tests cases to be created/modified/deleted.
-- Use available agent tools while offering different alternatives for the user to choose from:
-  - `AskQuestion` tool if you are Cursor and have this tool available (only available in certain models such as Opus 4.5, not in others such as Composer 1).
-  - `AskUserQuestion` tool if you are Claude Code.
+After the final phase, suggest saving an exported conversation beside the plan when useful; do not export private content or create that artifact automatically.

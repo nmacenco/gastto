@@ -201,3 +201,32 @@ describe('OpenAI semantic router boundary', () => {
     },
   );
 });
+
+it.each([
+  '¿Qué categorías tengo?',
+  '¿Con qué categorías puedo clasificar este gasto?',
+  'Mostrame las categorías disponibles',
+])(
+  'passes the original category query and accepts a parameterless tool proposal: %s',
+  async (rawMessage) => {
+    const completion = buildRouterCompletion();
+    completion.choices[0]!.message.content = JSON.stringify({
+      decision: { action: 'list_expense_categories' },
+    });
+    const transport = vi.fn<CompletionTransport>().mockResolvedValue(completion);
+    const result = await new OpenAISemanticRouterAdapter(transport, settings).decide({
+      ...buildSemanticInput(),
+      rawMessage,
+      state: 'EXPENSE_REVIEW',
+      allowedActions: ['list_expense_categories', 'request_clarification'],
+    });
+    expect(result).toMatchObject({
+      status: 'proposed',
+      decision: { action: 'list_expense_categories' },
+    });
+    expect(JSON.parse(transport.mock.calls[0]![0].messages[1]!.content as string)).toMatchObject({
+      rawMessage,
+      allowedActions: ['list_expense_categories', 'request_clarification'],
+    });
+  },
+);

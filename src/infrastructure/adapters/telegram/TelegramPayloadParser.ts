@@ -1,11 +1,20 @@
+import {
+  parseExpenseChoiceCallback,
+  parseExpenseCatalogCallback,
+} from '../../../domain/value-objects/expense-choice-callback';
 // LAYER: Infrastructure
 // Telegram payload parser adapter.
 // Maps raw Telegram Update JSON to the domain NormalizedPayload contract.
 // Never throws; always returns a NormalizedPayload so the route layer can
 // respond 200 to Telegram without propagating exceptions.
 
+import { parseSettingsCallback } from '../../../domain/value-objects/settings-callback';
 import type { NormalizedPayload } from '../../../domain/ports/messaging';
 import { parseExpenseReviewCallback } from '../../../domain/value-objects/expense-review-callback';
+import {
+  isFinancialControlCallbackData,
+  parseFinancialControlCallback,
+} from '../../../domain/value-objects/financial-control-callback';
 
 export type TelegramChatScope = 'private' | 'non-private' | 'unknown' | 'not-applicable';
 
@@ -209,7 +218,20 @@ export function parseTelegramPayload(payload: unknown): NormalizedPayload {
     // Telegram callbacks do not carry their occurrence time. Use receipt time,
     // never the timestamp of the older message that owns the keyboard.
     const timestamp = new Date();
-    const callbackData = parseExpenseReviewCallback(callbackQuery.data as string);
+    const rawCallback = callbackQuery.data as string;
+    const callbackData = rawCallback.startsWith('st')
+      ? parseSettingsCallback(rawCallback)
+        ? { settings: rawCallback }
+        : { invalid: true as const }
+      : rawCallback.startsWith('ec1:') || rawCallback.startsWith('eca')
+        ? parseExpenseChoiceCallback(rawCallback) || parseExpenseCatalogCallback(rawCallback)
+          ? { choice: rawCallback }
+          : { invalid: true as const }
+        : isFinancialControlCallbackData(rawCallback)
+          ? parseFinancialControlCallback(rawCallback)
+            ? { financialControl: rawCallback }
+            : { invalid: true as const }
+          : parseExpenseReviewCallback(rawCallback);
 
     if (callbackData === null) {
       return {

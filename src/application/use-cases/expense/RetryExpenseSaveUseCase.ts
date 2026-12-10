@@ -16,12 +16,30 @@ import { StaleConversationStateError } from '../../../domain/errors/StaleConvers
 import { AccountDeletionInProgressError } from '../../ports/AccountExternalWorkFence';
 import { getFinancialExecutionClaim } from '../../../domain/entities/ConversationState';
 import type { AdvancePendingExpense } from './AdvancePendingExpense';
+import type { FinancialControlPresenter } from '../../ports/output/financial-control.presenter';
+import { presentSavedExpense } from '../../services/present-saved-expense';
+
+export type RetryAuthorization =
+  | {
+      /** Legacy written retry, retained only for channels without typed controls. */
+      readonly kind: 'text';
+      readonly receivedAt: string;
+      readonly sourceMessageId: string;
+    }
+  | {
+      /** Current application-issued retry control bound to the presented authorization. */
+      readonly kind: 'control';
+      readonly operationId: string;
+      readonly revision: number;
+      readonly receivedAt: string;
+      readonly sourceMessageId: string;
+    };
 
 export interface RetryExpenseSaveInput {
   userId: string;
   chatId: string;
   channel: 'telegram' | 'whatsapp';
-  authorization: { receivedAt: string; sourceMessageId: string };
+  authorization: RetryAuthorization;
 }
 
 export type RetryExpenseSaveOutcome =
@@ -34,6 +52,7 @@ export interface RetryExpenseSaveDeps {
   messagingPort: MessagingOutputPort;
   operationLogRepo: IOperationLogRepository;
   advancePendingExpense: AdvancePendingExpense;
+  financialControls?: FinancialControlPresenter | null;
 }
 
 export class RetryExpenseSaveUseCase {
@@ -115,15 +134,23 @@ export class RetryExpenseSaveUseCase {
       return { status: 'handled' };
     }
 
-    await this.deps.messagingPort.sendMessage(
-      input.chatId,
-      expenseCopies.expenseSavedConfirmation({
-        concept: retryPayload.expense.rawMessage,
-        amount: retryPayload.expense.extracted.monto!,
-        currency: retryPayload.expense.extracted.moneda!,
-        sheetName: saveResult.sheetName,
-        ...(saveResult.rowIndex === undefined ? {} : { rowIndex: saveResult.rowIndex }),
-      }),
+    await presentSavedExpense(
+      {
+        messagingPort: this.deps.messagingPort,
+        controls: this.deps.financialControls ?? null,
+      },
+      {
+        chatId: input.chatId,
+        channel: input.channel,
+        expenseId: saveResult.expenseId,
+        text: expenseCopies.expenseSavedConfirmation({
+          concept: retryPayload.expense.rawMessage,
+          amount: retryPayload.expense.extracted.monto!,
+          currency: retryPayload.expense.extracted.moneda!,
+          sheetName: saveResult.sheetName,
+          ...(saveResult.rowIndex === undefined ? {} : { rowIndex: saveResult.rowIndex }),
+        }),
+      },
     );
     const advanceOutcome = await this.deps.advancePendingExpense.execute({
       userId: input.userId,
@@ -164,10 +191,20 @@ export class RetryExpenseSaveUseCase {
     if (!retryPayload.actionBinding || retryPayload.actionBinding.presentedAt === null) {
       return { status: 'unbound' };
     }
-    const receivedAt = Date.parse(input.authorization.receivedAt);
-    if (!Number.isFinite(receivedAt)) return { status: 'invalid' };
-    if (receivedAt <= Date.parse(retryPayload.actionBinding.presentedAt)) {
-      return { status: 'unbound' };
+    if (input.authorization.kind === 'control') {
+      // A typed control must name the exact presented authorization; superseded revisions are stale.
+      if (
+        input.authorization.operationId !== retryPayload.actionBinding.operationId ||
+        input.authorization.revision !== retryPayload.actionBinding.revision
+      ) {
+        return { status: 'stale' };
+      }
+    } else {
+      const receivedAt = Date.parse(input.authorization.receivedAt);
+      if (!Number.isFinite(receivedAt)) return { status: 'invalid' };
+      if (receivedAt <= Date.parse(retryPayload.actionBinding.presentedAt)) {
+        return { status: 'unbound' };
+      }
     }
     return { status: 'authorized', retryPayload, expiresAt: state.expiresAt };
   }

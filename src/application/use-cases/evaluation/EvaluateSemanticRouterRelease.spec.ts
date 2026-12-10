@@ -16,9 +16,9 @@ import type { z } from 'zod';
 const candidate: z.infer<typeof CandidateVersionSchema> = {
   provider: 'openai',
   model: 'gpt-4o-mini-2024-07-18',
-  promptVersion: 'semantic-openai-v3',
-  contractVersion: 'semantic-contract-v2',
-  policyVersion: 'semantic-policy-v3',
+  promptVersion: 'semantic-openai-v14',
+  contractVersion: 'semantic-contract-v12',
+  policyVersion: 'semantic-policy-v13',
   datasetVersion: 'semantic-corpus-v6',
   labelVersion: 'semantic-labels-v6',
 };

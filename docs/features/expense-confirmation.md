@@ -1,5 +1,10 @@
 # Feature: Expense confirmation
 
+## Normal Telegram review controls (2026-12-02)
+
+Normal nonzero Telegram reviews without a pending high-amount stage now require current presented buttons for save/discard. Conversational text, including `sí`, requests controls through the router in enabled mode and cannot authorize either effect. Off/shadow keep button/formal recovery without restoring written consent. See [explicit review controls](./review-action-controls.md). Text-authority statements below apply only to legacy zero/high stages or non-migrated channels; shared binding, claim and save invariants continue to apply.
+
+
 ## Purpose
 
 Let a user finish an expense registration from `EXPENSE_REVIEW` with a minimal fixed-vocabulary reply, while ensuring that a correction or unknown reply cannot accidentally save the expense.
@@ -16,6 +21,7 @@ Let a user finish an expense registration from `EXPENSE_REVIEW` with a minimal f
 - A mixed reply, such as `comida sí, pero el monto no`, is not a confirmation. It is delegated to `CorrectExpenseUseCase` through the E1-US-07 correction flow before any save occurs.
 - Enabled semantic review routing follows the same authority boundary. `sí, pero cambia el importe a 25` is dispatched as a validated correction, advances the review binding, presents the corrected amount, and requires a new explicit bound confirmation.
 - Non-confirm and non-cancel replies are interpreted contextually as `correction`, `new_expense`, or `unrelated`. Only `new_expense` is admitted to the FIFO queue; amount-bearing corrections such as `eran 35 EUR y la categoria es transporte` remain attached to the active review.
+- A semantic router/provider/schema failure keeps the current review and queue unchanged and explicitly reports `No pude interpretar este mensaje. El gasto en revisión no cambió y este mensaje no se agregó a la cola.`, then invites a fresh send. No retry or save is inferred. This failure is distinct from an ambiguous valid proposal.
 - An uninterpretable reply keeps the `EXPENSE_REVIEW` payload and FSM state unchanged and asks `¿Confirmamos el registro tal como está o lo corregimos?` and shows `Escribí cancelar si quieres salir.` in a separate paragraph.
 - Callback **Confirmar**, **Corregir**, and **Cancelar** actions use `er1:<c|e|x>:<operationId>:<revision-base36>`. The resolver compares the callback with the persisted, successfully presented review binding before any cancellation, correction, or save.
 - Text authorization is accepted only for the current binding and only when its channel timestamp is later than `presentedAt`. A queued affirmative captured before presentation cannot bind to a later review.
@@ -45,7 +51,10 @@ Let a user finish an expense registration from `EXPENSE_REVIEW` with a minimal f
 - A natural reconfiguration request uses the same retry-context checks and may call only `StartSpreadsheetReconfigurationUseCase` with the captured precondition. It reuses the active Google configuration, transitions to `ONBOARDING_VALIDATING_ACCESS`, and runs eager access validation without replaying the retained expense.
 - When pending expenses exist, a successful save is delivered first, then the queue notice, then the next review. The final queued confirmation sends the batch closing copy only after the save returns the FSM to `IDLE`.
 - Pending-expense queue feedback remains in Spanish throughout the flow. A queue-aware unrelated reply sends `Todavía tenés un gasto pendiente de confirmación y {pendingCount} más en la cola. ¿Querés confirmar, corregir o cancelar el actual?` without changing the review or queue.
-- A semantic `register_expense` proposal during review invokes `QueuePendingExpense` directly and never invokes correction interpretation. Full queues preserve the active review and report the existing overflow copy.
+- After contextual help, a standalone `El importe era 12 euros` correction uses the existing correction operation; a separate `Taxi 20 euros TC` can be queued without saving the current draft. PostgreSQL/Redis regression coverage verifies one correction, one pending expense and one later bound save before FIFO continuation. Its provider is controlled; live chat acceptance remains separate.
+- A semantic `register_expense` proposal during review invokes `QueuePendingExpense` directly and never invokes correction interpretation. After successful admission, the worker sends `Agregué el gasto a la cola. Tenés {pendingCount} gasto(s) en espera.` followed by guidance to finish or cancel the current expense. The waiting count excludes the active draft. The same acknowledgment applies to deterministic review, clarification and correction admission; it is sent only after the queue operation succeeds. Full queues preserve the active review and report the existing overflow copy, without an admission acknowledgment.
+- An acknowledgment delivery failure leaves the admitted expense and active review intact and logs `EXPENSE_QUEUE_NOTICE_FAILED`; it does not send generic resend guidance or repeat admission. Separate user messages with identical text remain separate expenses; transport deduplication continues to use the message identity.
+- On FIFO continuation, the pending count includes the next queued expense exactly once. That item is still in the queue until its new flow is persisted and presented, so a queue with two entries reports two pending expenses, then one after the next resolution. The active predecessor is already complete and is excluded.
 
 ## API / Interface
 
@@ -66,7 +75,7 @@ The `EXPENSE_REVIEW` JSONB payload includes `reviewBinding: { operationId, revis
 - `ResolveExpenseSummaryActionUseCase.spec.ts` covers the success confirmation with complete and omitted row metadata.
 - `RouteIncomingMessage.spec.ts` and `message.worker.spec.ts` cover the contextual `AUTH_ERROR → empezar → OAuth` recovery route while retaining ordinary `IDLE` guidance behavior.
 - `expense.copies.spec.ts` covers the location-aware successful-save copy.
-- `expense.copies.spec.ts` covers Spanish queue copies, singular and plural grammar, and rejects the former English wording. `message.worker.spec.ts` reproduces the reported correction and `y?` sequence without queue admission, hanging, or language switching.
+- `expense.copies.spec.ts` covers accepted-queue acknowledgments, the distinction from a saved expense, Spanish queue copies, singular and plural grammar, and rejects the former English wording. `AdvancePendingExpense.spec.ts` and PostgreSQL/Redis integration assert exact pending counts, acknowledgment after admission, no success acknowledgment on overflow, unchanged review/expiry/queue order, and retained admission on delivery failure. `message.worker.spec.ts` reproduces the reported correction and `y?` sequence without queue admission, hanging, or language switching.
 - `ResolveExpenseSummaryActionUseCase.spec.ts` proves explicit confirmation saves the corrected `35 EUR` payload exactly once and never emits the original `30 EUR` amount as saved.
 - `expense-confirmation-context.e2e.spec.ts` rejects old confirm/correct/cancel callbacks after replacement, saves the persisted corrected amount once, rejects duplicate/legacy/malformed/pre-presentation/expired evidence, and covers unresolved claims and zero-stage rebinding.
 - `expense-review-binding.spec.ts`, `expense-review-callback.spec.ts`, and `intents.spec.ts` cover persisted validation, codec strictness and the complete whole-message authorization policy.
@@ -99,3 +108,8 @@ Unclaimed save-retry offers now include cancellation and spreadsheet-verificatio
 ## Expense message formatting (2026-11-16)
 
 Save/retry failure messages put the spreadsheet-verification warning in a separate paragraph from `reintentar`/`reconfigurar` and cancellation. Unknown financial outcomes still override all requested actions with administrator-only guidance, now separated into context and action paragraphs. No new retry eligibility or rollback promise is introduced. Successful save details retain their existing formatting. See [conversational message formatting](./conversational-message-formatting.md).
+
+
+## Contextual help and confirmation
+
+The [help operation](./contextual-help.md) leaves financial review data, binding/presentation timestamp, deadline, special zero/high-amount stage and pending queue unchanged. Security housekeeping consumes a previous saved expense's `immediateUndoExpenseId` before an informational turn, even when another expense is under review: only that field is removed and the conversation row revision increments under its guard. The financial review binding is not advanced or re-presented. A help question mixed with an affirmative or correction requires clarification; it never authorizes a save or changes the draft. Later confirmation uses the same deterministic binding/timestamp rules.

@@ -2,33 +2,26 @@
 
 **Stack:** Vitest · TypeScript · Fastify · BullMQ · Drizzle ORM · PostgreSQL · Redis · Testcontainers
 
-## Rules
+## Shared requirements
 
-1. **Placement:** Unit tests live beside source (`*.spec.ts`). Integration tests in `src/__tests__/integration/`. E2E in `src/__tests__/e2e/`.
-2. **No real external APIs in any test.** Mock Telegram, WhatsApp, Google Sheets, Excel Online, Anthropic.
-3. **Respect Clean Architecture in tests.** Domain tests import nothing from Infrastructure. Application tests inject ports as mocks. Only integration tests wire real adapters to real DBs.
-4. **Every FSM state transition must have a test.** See checklist below.
-5. **Mandatory negative assertions** — never skip these:
-   - If `appendRow()` or `save()` fails, NO confirmation message is sent.
-   - If `appendRow()` fails, NO `expense_record` row is persisted.
-   - Cancellation must set `state_payload = null` and state to `IDLE`.
-   - Queue overflow must reject and must NOT modify the active user's current state.
-6. **Coverage minimums:** Domain 90% (FSM 100%), Application 85% (Save/Cancel/Undo 100%), Adapters 75% (error classification 90%), Interfaces 70% (webhook origin 100%).
+[TEST-01](../engineering/quality-rules.md#test-01-test-behavior-and-boundaries) owns test requirements and [TEST-02](../engineering/quality-rules.md#test-02-verification-provenance-and-coverage) owns verification provenance and coverage targets. The examples below illustrate those rules; they do not add separate gates.
+
+Unit examples live beside source; existing DB/workflow suites also live under `src/__tests__/integration/`, `src/__tests__/e2e/` and `tests/integration/`. Consult the actual runner configuration rather than assuming a directory is included by lint/typecheck. Skill helper tests use their declared runner outside application test discovery.
 
 ## Unit Tests
 
 ### Domain
 
-- Pure TypeScript, zero mocks.
+- Exercise pure domain behavior directly (TEST-01).
 - Test construction, validation rules, value object equality.
 - Test every FSM transition: given `(state, event)` assert `nextState`. Invalid transitions must throw.
 
 ### Application (Use Cases)
 
-- Mock all ports with typed `vi.fn()` implementations.
+- Use typed port stubs for isolation; exercise the real policy or orchestration whose behavior is being claimed (TEST-01).
 - Test happy path + error paths (ports reject → typed domain error, never raw `Error`).
 - Verify call order where it matters (e.g. `appendRow()` before `persistExpenseRecord()`).
-- Verify NO messaging call when a dependency fails.
+- On dependency failure, assert no false success or unauthorized effect. A supported bounded recovery response is appropriate (ERROR-01).
 
 ### Infrastructure Adapters
 
@@ -61,7 +54,7 @@
 ### Setup
 
 - Spin up real PG + Redis containers in `beforeAll`. Run migrations. Stop in `afterAll`.
-- Never mock the DB layer.
+- These integration examples use real DB boundaries (TEST-01).
 
 ### Required Scenarios
 
@@ -80,7 +73,7 @@
 
 ## FSM Transition Coverage Checklist
 
-Test every row:
+Use this historical checklist as an example; derive cases from the current transition table and changed scope under TEST-01. In particular, claims and state-specific cancellation constraints remain authoritative:
 
 | Current State          | Event                  | Next State             |
 | ---------------------- | ---------------------- | ---------------------- |
@@ -114,5 +107,5 @@ Test every row:
 
 ## Factories
 
-- Use shared factories in `src/__tests__/factories/index.ts`. Never inline mocks.
+- Prefer the relevant shared factories under `src/__tests__/factories/`; small boundary stubs remain useful when they make a test clearer.
 - Provide: `buildUser`, `buildValidExpense`, `buildTelegramTextPayload`, `buildExtractedExpense`.

@@ -1,11 +1,11 @@
 {
     "schema_version": 2,
-    "commit": "4107d82a6382eec1390c3b57f88a32473873da47",
-    "indexed_at": "2026-11-27T17:07:00Z",
+    "commit": "33668708fe3546a912932512a81920ef51cae84d",
+    "indexed_at": "2026-12-10T20:40:15Z",
     "project": "home-nicolasmacenco-NICO-gastto",
-    "nodes": 14013,
-    "edges": 34908,
-    "original_size": 46792704,
-    "compressed_size": 5263018,
+    "nodes": 16072,
+    "edges": 41613,
+    "original_size": 57540608,
+    "compressed_size": 6178369,
     "compression_level": 3
 }

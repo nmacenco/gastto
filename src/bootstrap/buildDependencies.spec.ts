@@ -18,7 +18,7 @@ import { ExtractionFallbackLLMPort } from '../infrastructure/adapters/llm/Extrac
 import { SpreadsheetCategoryHierarchyReaderFactory } from '../infrastructure/adapters/sheets/SpreadsheetCategoryHierarchyReaderFactory';
 import { ClassifyExpenseCategory } from '../application/use-cases/expense/ClassifyExpenseCategory';
 import { SubcategoryFallbackMatcher } from '../infrastructure/adapters/category/SubcategoryFallbackMatcher';
-import { OpenAISemanticRouterAdapter } from '../infrastructure/adapters/llm/OpenAISemanticRouterAdapter';
+import { StructuredSemanticRouterAdapter } from '../infrastructure/adapters/llm/StructuredSemanticRouterAdapter';
 
 vi.mock('bullmq', () => ({
   Queue: vi.fn(),
@@ -103,7 +103,7 @@ describe('buildDependencies', () => {
     expect(deps.getConversationState).toBeDefined();
     expect(deps.transitionState).toBeDefined();
     expect(deps.recoverCorruptedState).toBeDefined();
-    expect(deps.semanticRouter).toBeInstanceOf(OpenAISemanticRouterAdapter);
+    expect(deps.semanticRouter).toBeInstanceOf(StructuredSemanticRouterAdapter);
     expect(deps.observeSemanticRouting).toBeDefined();
     expect(deps.registerExpense).toBeDefined();
     expect(deps.correctExpense).toBeDefined();
@@ -251,7 +251,7 @@ describe('buildDependencies', () => {
     const deps = buildDependencies(env, buildInfra());
 
     expect(deps.llmPort).toBeInstanceOf(NvidiaAdapter);
-    expect(deps.semanticRouter).toBeNull();
+    expect(deps.semanticRouter).toBeInstanceOf(StructuredSemanticRouterAdapter);
   });
 
   it('passes the configured NVIDIA model to the adapter', () => {
@@ -269,14 +269,17 @@ describe('buildDependencies', () => {
     expect((deps.llmPort as unknown as { model: string }).model).toBe('z-ai/custom-model');
   });
 
-  it('composes the OpenAI semantic router independently from NVIDIA extraction precedence', () => {
+  it('shares NVIDIA primary selection with the semantic router even when OpenAI is configured', () => {
     const deps = buildDependencies(
       { ...baseEnv, NVIDIA_API_KEY: 'nvidia-key', OPENAI_API_KEY: 'openai-key' },
       buildInfra(),
     );
 
     expect(deps.llmPort).toBeInstanceOf(ExtractionFallbackLLMPort);
-    expect(deps.semanticRouter).toBeInstanceOf(OpenAISemanticRouterAdapter);
+    expect(deps.semanticRouter).toMatchObject({
+      provider: 'nvidia',
+      settings: { model: 'z-ai/glm-5.3-flash' },
+    });
   });
 
   it('selects Claude when its API key is configured', () => {
@@ -319,6 +322,10 @@ describe('buildDependencies', () => {
     );
     expect(deps.llmPort).toBeInstanceOf(GroqAdapter);
     expect((deps.llmPort as unknown as { model: string }).model).toBe('openai/gpt-oss-120b');
+    expect(deps.semanticRouter).toMatchObject({
+      provider: 'groq',
+      settings: { model: 'openai/gpt-oss-120b' },
+    });
   });
 
   it('uses Groq only as an explicitly selected fallback', () => {

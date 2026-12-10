@@ -223,14 +223,15 @@ describe.skipIf(!isDockerAvailable())('Account deletion database barrier', () =>
     const waitForRelease = new Promise<void>((resolve) => {
       releaseCacheWrite = resolve;
     });
+    const setex = vi.fn(async (key: string, _ttl: number, value: string) => {
+      reportWriteStarted?.();
+      await waitForRelease;
+      cache.set(key, value);
+      return 'OK';
+    });
     const redis = {
       get: vi.fn((key: string) => Promise.resolve(cache.get(key) ?? null)),
-      setex: vi.fn(async (key: string, _ttl: number, value: string) => {
-        reportWriteStarted?.();
-        await waitForRelease;
-        cache.set(key, value);
-        return 'OK';
-      }),
+      setex,
       del: vi.fn((key: string) => Promise.resolve(cache.delete(key) ? 1 : 0)),
     } as unknown as Redis;
     const users = new DrizzleUserRepository(db, redis);
@@ -252,7 +253,7 @@ describe.skipIf(!isDockerAvailable())('Account deletion database barrier', () =>
     expect(await users.findByMessagingIdentity('telegram', 'cache-race-owner')).toBeNull();
     await redis.del('identity:telegram:cache-race-owner');
     expect(await users.findByMessagingIdentity('telegram', 'cache-race-owner')).toBeNull();
-    expect(redis.setex).toHaveBeenCalledTimes(1);
+    expect(setex).toHaveBeenCalledTimes(1);
   });
 
   it('serializes queued message admission with the deletion barrier', async () => {
@@ -287,14 +288,16 @@ describe.skipIf(!isDockerAvailable())('Account deletion database barrier', () =>
     expect(await admitted).toBe('admitted');
     expect(await begin).toBe(true);
     expect(
-      await repo.admitIdentityDelivery('telegram', 'admission-owner', async () => {
+      await repo.admitIdentityDelivery('telegram', 'admission-owner', () => {
         enqueueStarted();
+        return Promise.resolve();
       }),
     ).toBe('deleting');
     expect(enqueueStarted).toHaveBeenCalledTimes(1);
     expect(
-      await repo.admitIdentityDelivery('telegram', 'unknown', async () => {
+      await repo.admitIdentityDelivery('telegram', 'unknown', () => {
         enqueueStarted();
+        return Promise.resolve();
       }),
     ).toBe('unknown');
   });

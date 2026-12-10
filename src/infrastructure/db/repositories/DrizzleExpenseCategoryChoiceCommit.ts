@@ -1,8 +1,16 @@
+import { hasPresentedCatalogConsent } from '../../../application/services/expense-catalog-consent';
+import { prepareExpenseChoiceSuccessor } from '../../../application/services/prepareExpenseChoiceSuccessor';
+import { expenseChoiceConfigVersion } from '../../../application/services/expense-choice-controls';
 import { isDeepStrictEqual } from 'node:util';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type * as schema from '../schema';
-import { conversationStates, spreadsheetConfigs } from '../schema';
+import {
+  conversationStates,
+  spreadsheetConfigs,
+  userCategories,
+  userSubcategories,
+} from '../schema';
 import type { ExpenseCategoryChoiceCommit } from '../../../application/ports/ExpenseCategoryChoiceCommit';
 import { parseExpenseCategoryChoice } from '../../../application/use-cases/expense/ExpenseCategoryChoiceState';
 import { normalizeExpenseReviewPayload } from '../../../domain/value-objects/expense-review-payload';
@@ -56,7 +64,15 @@ export class DrizzleExpenseCategoryChoiceCommit implements ExpenseCategoryChoice
           (state.statePayload as Record<string, unknown> | null)?.executionClaim !== undefined
         )
           throw new StaleChoice();
-        if (input.selected.add && stored.stage !== 'confirm') throw new StaleChoice();
+        if (
+          input.selected.add &&
+          (stored.stage !== 'confirm' ||
+            (input.channel !== 'whatsapp' &&
+              (!input.catalogEvidence ||
+                input.catalogEvidence.kind !== 'presented_catalog' ||
+                !hasPresentedCatalogConsent(stored, input.catalogEvidence, state.expiresAt))))
+        )
+          throw new StaleChoice();
         if (!input.selected.add && stored.stage !== 'choose') throw new StaleChoice();
         const [config] = await tx
           .select()
@@ -66,6 +82,38 @@ export class DrizzleExpenseCategoryChoiceCommit implements ExpenseCategoryChoice
           )
           .for('update');
         if (!config || config.id !== stored.sourceConfigId) throw new StaleChoice();
+        if (
+          stored.sourceConfigVersion &&
+          expenseChoiceConfigVersion(config) !== stored.sourceConfigVersion
+        )
+          throw new ConflictingChoice();
+        if (
+          !input.selected.add &&
+          input.channel !== 'whatsapp' &&
+          (!stored.presentation?.presentedAt ||
+            !stored.presentation.options.some(
+              (option) => option.id === input.selected.id && option.label === input.selected.name,
+            ))
+        )
+          throw new StaleChoice();
+        // Configuration writers take the same config lock. Lock existing catalog rows as well,
+        // so a selected parent/child cannot be renamed, moved or deactivated during this commit.
+        const lockedParents = await tx
+          .select({ id: userCategories.id })
+          .from(userCategories)
+          .where(eq(userCategories.spreadsheetId, config.id))
+          .for('update');
+        if (lockedParents.length)
+          await tx
+            .select({ id: userSubcategories.id })
+            .from(userSubcategories)
+            .where(
+              inArray(
+                userSubcategories.categoryId,
+                lockedParents.map((row) => row.id),
+              ),
+            )
+            .for('update');
         const current = await loadVocabularySnapshot(tx, config.id);
         if (!sameSnapshot(current, stored.baseline)) throw new ConflictingChoice();
         const normalized = input.selected.name.trim().toLowerCase();
@@ -85,6 +133,7 @@ export class DrizzleExpenseCategoryChoiceCommit implements ExpenseCategoryChoice
                 (row) => row.categoryId === parent!.id && row.normalizedName === normalized,
               )
             : current.categories.find((row) => row.normalizedName === normalized);
+        let successorBaseline = current;
         if (input.selected.add) {
           if (
             normalized !== stored.attemptedName.trim().toLowerCase() ||
@@ -127,37 +176,57 @@ export class DrizzleExpenseCategoryChoiceCommit implements ExpenseCategoryChoice
                       ],
                   subcategories: current.subcategories,
                 };
+          await input.assertExecutionCurrent?.();
           await persistVocabularySnapshot(tx, config.id, current, draft);
+          successorBaseline = draft;
         } else if (!existing?.isActive || existing.id !== input.selected.id)
           throw new ConflictingChoice();
-        const next = normalizeExpenseReviewPayload(input.next);
-        const priorBinding = stored.original.reviewBinding;
+        const next =
+          input.next.kind === 'review'
+            ? normalizeExpenseReviewPayload(input.next.payload)
+            : parseExpenseCategoryChoice(input.next.payload);
+        if (!next) throw new ConflictingChoice();
+        const candidateBinding =
+          input.next.kind === 'review'
+            ? normalizeExpenseReviewPayload(input.next.payload).reviewBinding
+            : undefined;
+        const expected = prepareExpenseChoiceSuccessor(
+          stored,
+          input.selected,
+          successorBaseline,
+          input.next.kind === 'choice' ? input.next.payload.choiceId : stored.choiceId,
+          candidateBinding ?? undefined,
+        );
+        const normalizedExpected =
+          expected.kind === 'review'
+            ? { kind: 'review', payload: normalizeExpenseReviewPayload(expected.payload) }
+            : { kind: 'choice', payload: parseExpenseCategoryChoice(expected.payload) };
+        if (!isDeepStrictEqual(normalizedExpected, { kind: input.next.kind, payload: next }))
+          throw new ConflictingChoice();
         if (
-          (stored.kind === 'category'
-            ? next.resolvedCategoryId !== input.selected.id ||
-              next.resolvedCategory !== (existing?.name ?? input.selected.name.trim()) ||
-              next.categoryStatus !== 'confirmed'
-            : next.resolvedCategoryId !== parent!.id ||
-              next.resolvedCategory !== parent!.name ||
-              next.resolvedSubcategoryId !== input.selected.id ||
-              next.resolvedSubcategory !== (existing?.name ?? input.selected.name.trim()) ||
-              next.subcategoryStatus !== 'confirmed' ||
-              next.subcategoryEnabled !== true) ||
-          next.reviewBinding?.presentedAt !== null ||
-          next.reviewBinding?.revision !==
-            (priorBinding && priorBinding.revision !== Number.MAX_SAFE_INTEGER
-              ? priorBinding.revision + 1
-              : 1) ||
-          (priorBinding &&
-            priorBinding.revision !== Number.MAX_SAFE_INTEGER &&
-            next.reviewBinding?.operationId !== priorBinding.operationId)
+          input.next.kind === 'choice' &&
+          (input.next.payload.choiceId === stored.choiceId || input.next.payload.presentation)
         )
           throw new ConflictingChoice();
+        const priorBinding = stored.original.reviewBinding;
+        if (
+          input.next.kind === 'review' &&
+          (candidateBinding?.presentedAt !== null ||
+            candidateBinding?.revision !==
+              (priorBinding && priorBinding.revision !== Number.MAX_SAFE_INTEGER
+                ? priorBinding.revision + 1
+                : 1) ||
+            (priorBinding &&
+              priorBinding.revision !== Number.MAX_SAFE_INTEGER &&
+              candidateBinding?.operationId !== priorBinding.operationId))
+        )
+          throw new ConflictingChoice();
+        await input.assertExecutionCurrent?.();
         const [updated] = await tx
           .update(conversationStates)
           .set({
-            currentState: 'EXPENSE_REVIEW',
-            statePayload: next,
+            currentState: input.next.kind === 'choice' ? 'EXPENSE_CORRECTING' : 'EXPENSE_REVIEW',
+            statePayload: { ...next },
             revision: sql`${conversationStates.revision} + 1`,
             updatedAt: new Date(),
           })

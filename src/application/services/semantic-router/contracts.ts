@@ -6,13 +6,29 @@ import type {
   SemanticRouterResult,
 } from '../../../domain/ports/SemanticRouterPort';
 import type { ConversationDecision } from '../../../domain/value-objects/conversation-decision';
+import { CONTEXTUAL_HELP_TOPICS } from '../../../domain/value-objects/contextual-help';
 import { allowedActionsFor } from './policy';
+import {
+  settingsMappingDecisionSchema,
+  settingsMappingContextSchema,
+} from '../settings-mapping-context';
 
-export const CONTRACT_VERSION = 'semantic-contract-v2';
+export const CONTRACT_VERSION = 'semantic-contract-v12';
+export const helpTopicSchema = z.enum(CONTEXTUAL_HELP_TOPICS);
 export const actionSchema = z.enum([
+  'request_settings_entry',
+  'request_settings_controls',
+  'find_settings_file',
+  'edit_settings_draft',
+  'edit_settings_mapping',
+  'request_choice_controls',
+  'request_review_controls',
   'register_expense',
   'cancel_current_flow',
   'correct_expense',
+  'list_expense_categories',
+  'get_current_destination',
+  'request_contextual_help',
   'provide_missing_expense_data',
   'undo_last_expense',
   'select_option',
@@ -22,9 +38,45 @@ export const actionSchema = z.enum([
   'out_of_scope',
 ]);
 export const ConversationDecisionSchema = z.discriminatedUnion('action', [
+  settingsMappingDecisionSchema,
+  z.object({ action: z.literal('request_settings_entry') }).strict(),
+  z
+    .object({
+      action: z.literal('find_settings_file'),
+      kind: z.enum(['search', 'link']),
+      userReference: z.string().trim().min(1).max(2048),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('request_settings_controls'),
+      intent: z.enum(['show', 'confirm', 'cancel', 'back']),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('edit_settings_draft'),
+      kind: z.enum(['mapping', 'categories', 'payment_methods']),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('request_choice_controls'),
+      intent: z.enum(['show', 'back', 'cancel', 'add', 'next', 'previous', 'confirm', 'choose']),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('request_review_controls'),
+      intent: z.enum(['confirm', 'cancel', 'show']),
+    })
+    .strict(),
   z.object({ action: z.literal('register_expense') }).strict(),
   z.object({ action: z.literal('cancel_current_flow') }).strict(),
   z.object({ action: z.literal('correct_expense') }).strict(),
+  z.object({ action: z.literal('list_expense_categories') }).strict(),
+  z.object({ action: z.literal('get_current_destination') }).strict(),
+  z.object({ action: z.literal('request_contextual_help'), topic: helpTopicSchema }).strict(),
   z.object({ action: z.literal('provide_missing_expense_data') }).strict(),
   z.object({ action: z.literal('undo_last_expense') }).strict(),
   z.object({ action: z.literal('request_save_retry') }).strict(),
@@ -68,6 +120,12 @@ export const SemanticRouterInputSchema = z
     allowedActions: z.array(actionSchema).min(1).max(10),
     context: z
       .object({
+        settingsMapping: settingsMappingContextSchema.optional(),
+        help: z
+          .object({ topics: z.array(helpTopicSchema).min(1).max(2) })
+          .strict()
+          .nullable()
+          .optional(),
         pendingQuestion: z.string().min(1).max(1000).nullable(),
         missingFields: z.array(z.enum(['monto', 'moneda'])).max(2),
         expense: z
@@ -106,8 +164,31 @@ export const SemanticRouterInputSchema = z
     ) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Duplicate values' });
     }
+    if (
+      input.context.help &&
+      (!input.allowedActions.includes('request_contextual_help') ||
+        new Set(input.context.help.topics).size !== input.context.help.topics.length)
+    )
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['context', 'help'],
+        message: 'Unsupported or duplicate help topics',
+      });
     if (JSON.stringify(input).length > 20000)
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Input too large' });
+    if (
+      input.context.settingsMapping &&
+      (input.state !== 'SETTINGS_MAPPING' || input.substep !== 'settings-mapping')
+    )
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Mapping context outside mapping review',
+      });
+    if (input.allowedActions.includes('edit_settings_mapping') && !input.context.settingsMapping)
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Mapping action requires reviewed columns',
+      });
   }) satisfies z.ZodType<SemanticRouterInput>;
 
 export const errorCodeSchema = z.enum([
@@ -158,9 +239,20 @@ export function assessSemanticProposal(
   if (!parsed.success) return { status: 'router_failure', code: 'INVALID_OUTPUT' };
   if (parsed.data.status === 'failed') return { status: 'router_failure', code: parsed.data.code };
   return {
-    status: input.allowedActions.includes(parsed.data.decision.action)
-      ? 'allowed'
-      : 'forbidden_action',
+    status:
+      input.allowedActions.includes(parsed.data.decision.action) &&
+      (parsed.data.decision.action !== 'edit_settings_mapping' ||
+        input.context.settingsMapping !== undefined) &&
+      (parsed.data.decision.action !== 'request_choice_controls' ||
+        (input.substep === 'catalog-confirmation'
+          ? ['show', 'confirm', 'choose', 'back', 'cancel'].includes(parsed.data.decision.intent)
+          : ['show', 'back', 'cancel', 'add', 'next', 'previous'].includes(
+              parsed.data.decision.intent,
+            ))) &&
+      (parsed.data.decision.action !== 'request_contextual_help' ||
+        input.context.help?.topics.includes(parsed.data.decision.topic) === true)
+        ? 'allowed'
+        : 'forbidden_action',
     decision: parsed.data.decision,
   };
 }

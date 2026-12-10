@@ -1,3 +1,11 @@
+import {
+  currentSettingsPresentation,
+  isSettingsInteractionScope,
+  settingsSubstep,
+} from '../settings-interactions';
+import { parseExpenseCategoryChoice } from '../../use-cases/expense/ExpenseCategoryChoiceState';
+import { isCurrentDataQueryScope } from '../current-data-query';
+import { isExplicitReviewScope } from '../expense-review-controls';
 // LAYER: Application. Allowlisted projection of persisted state into untrusted model input.
 import {
   getFinancialExecutionClaim,
@@ -13,7 +21,9 @@ import { ExpenseCorrectionState } from '../../../domain/value-objects/expense-co
 import { normalizeExpenseReviewPayload } from '../../../domain/value-objects/expense-review-payload';
 import { parseExpenseSaveRetryPayload } from '../../../domain/value-objects/expense-save-retry-payload';
 import { parseExpenseUndoPayload } from '../../../domain/value-objects/expense-undo-payload';
+import { CONTEXTUAL_HELP_TOPICS } from '../../../domain/value-objects/contextual-help';
 import { expenseCopies } from '../../copies/expense.copies';
+import { projectSettingsMapping } from '../settings-mapping-context';
 import { SemanticRouterInputSchema } from './contracts';
 import { allowedActionsFor, STATE_ACTION_POLICY } from './policy';
 import {
@@ -45,12 +55,22 @@ function expenseContext(input: {
 
 export class ProjectSemanticRouterInput {
   substepFor(conversationState: ConversationState): string | null {
+    if (isSettingsInteractionScope(conversationState, 'telegram'))
+      return settingsSubstep(conversationState) ?? 'invalid-settings';
+    const choice = parseExpenseCategoryChoice(conversationState.statePayload);
+    if (conversationState.currentState === 'EXPENSE_CORRECTING' && choice)
+      return choice.stage === 'choose'
+        ? choice.kind === 'category'
+          ? 'category-choice'
+          : 'subcategory-choice'
+        : 'catalog-confirmation';
     const step = conversationState.statePayload?.step;
     return typeof step === 'string' && step.length > 0 ? step : null;
   }
 
   execute(input: {
     readonly rawMessage: string;
+    readonly channel?: 'telegram' | 'whatsapp';
     readonly conversationState: ConversationState;
   }): SemanticInputProjection {
     const { conversationState } = input;
@@ -74,15 +94,60 @@ export class ProjectSemanticRouterInput {
       return { status: 'unsupported', code: 'INVALID_STATE_CONTEXT' };
     }
 
-    const context = this.projectContext(state, substep, conversationState);
+    if (
+      (substep === 'category-choice' ||
+        substep === 'subcategory-choice' ||
+        substep === 'catalog-confirmation') &&
+      input.channel === 'whatsapp'
+    )
+      return { status: 'unsupported', code: 'UNSUPPORTED_STATE' };
+    if (state.startsWith('SETTINGS_') && input.channel !== 'telegram')
+      return { status: 'unsupported', code: 'UNSUPPORTED_STATE' };
+    const settings = isSettingsInteractionScope(conversationState, input.channel)
+      ? currentSettingsPresentation(conversationState)
+      : null;
+    const mapping =
+      settings?.screen === 'mapping' ? projectSettingsMapping(conversationState) : null;
+    if (settings?.screen === 'mapping' && (!mapping || !settings.actions.includes('c')))
+      return { status: 'unsupported', code: 'INVALID_STATE_CONTEXT' };
+    const context = state.startsWith('SETTINGS_')
+      ? settings
+        ? {
+            ...emptyContext(),
+            ...(mapping ? { settingsMapping: mapping } : {}),
+            pendingQuestion:
+              settings.screen === 'file-search'
+                ? 'Escribí el nombre literal de la planilla que querés buscar (2 a 200 caracteres), o un enlace HTTPS de Google Sheets/Drive.'
+                : settings.screen === 'file'
+                  ? 'Elegí un archivo presentado, escribí buscar o buscar seguido del nombre, o enviá un enlace HTTPS de Google Sheets/Drive.'
+                  : settings.screen === 'columns'
+                    ? '¿Las columnas conservan las mismas posiciones? Sí reutiliza; no vuelve a mapear.'
+                    : `Paso de configuración: ${settings.screen}. Las confirmaciones requieren el botón vigente.`,
+            options: settings.options,
+          }
+        : null
+      : this.projectContext(state, substep, conversationState);
     if (!context) return { status: 'unsupported', code: 'INVALID_STATE_CONTEXT' };
 
+    const scope = isExplicitReviewScope(conversationState, input.channel);
+    const scopedActions = allowedActions.filter(
+      (action) =>
+        (action !== 'request_settings_entry' || input.channel === 'telegram') &&
+        (scope ? action !== 'cancel_current_flow' : action !== 'request_review_controls') &&
+        ((action !== 'list_expense_categories' && action !== 'get_current_destination') ||
+          isCurrentDataQueryScope(conversationState, input.channel ?? 'telegram')),
+    );
     const projected: SemanticRouterInput = {
       rawMessage: input.rawMessage,
       state,
       substep,
-      allowedActions,
-      context,
+      allowedActions: scopedActions,
+      context: {
+        ...context,
+        help: allowedActions.includes('request_contextual_help')
+          ? { topics: CONTEXTUAL_HELP_TOPICS }
+          : null,
+      },
     };
     const parsed = SemanticRouterInputSchema.safeParse(projected);
     return parsed.success
@@ -98,7 +163,7 @@ export class ProjectSemanticRouterInput {
     const payload = conversationState.statePayload;
     switch (state) {
       case 'IDLE':
-        return emptyContext();
+        return payload?.screen !== null && payload?.screen !== undefined ? null : emptyContext();
       case 'EXPENSE_RECEIVING':
         return typeof payload?.raw_message === 'string' && payload.raw_message.trim().length > 0
           ? emptyContext()
@@ -107,8 +172,32 @@ export class ProjectSemanticRouterInput {
         return this.projectClarification(payload);
       case 'EXPENSE_REVIEW':
         return this.projectReview(payload);
-      case 'EXPENSE_CORRECTING':
+      case 'EXPENSE_CORRECTING': {
+        if (substep === 'catalog-confirmation') {
+          const choice = parseExpenseCategoryChoice(payload);
+          return choice?.catalogPresentation?.presentedAt
+            ? {
+                ...emptyContext(),
+                pendingQuestion:
+                  'Usá Agregar para autorizar la incorporación nombrada al catálogo o Elegir otra opción. El gasto necesita confirmación independiente.',
+              }
+            : null;
+        }
+        if (substep === 'category-choice' || substep === 'subcategory-choice') {
+          const snapshot = projectOptionSelectionSnapshot(conversationState);
+          return snapshot
+            ? {
+                ...emptyContext(),
+                pendingQuestion:
+                  substep === 'subcategory-choice'
+                    ? 'Elegí una subcategoría de la lista presentada para el padre actual.'
+                    : 'Elegí una categoría de la lista presentada.',
+                options: snapshot.options,
+              }
+            : null;
+        }
         return this.projectCorrection(payload);
+      }
       case 'EXPENSE_SAVING_RETRY':
         return this.projectRetry(payload);
       case 'EXPENSE_UNDO_CONFIRMING':

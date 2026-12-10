@@ -10,6 +10,10 @@ Telegram email requests live in `access_requests`, outside the FSM, so cancellat
 
 ---
 
+## Delivered expense choices (2026-12-05)
+
+Within `EXPENSE_CORRECTING`, valid `ExpenseCategoryChoice` choose payloads project to synthetic `category-choice` or `subcategory-choice` for Telegram semantic selection. The persisted state remains `EXPENSE_CORRECTING`; no new FSM state is added. Child lists require the exact active reviewed parent. Both kinds allow only `select_option`, request-only `request_choice_controls`, clarification and out-of-scope proposals. Text/button selection returns to `EXPENSE_REVIEW` with an advanced unpresented binding, retaining the original deadline and independent amount-stage/final confirmation. Show/navigation stays in choose, add enters independent catalog confirm, back restores review and guarded cancel advances FIFO. Telegram confirm projects `catalog-confirmation`, allowing only request-only controls plus clarification/out-of-scope. Its `eca1` callbacks require successfully delivered catalog evidence. WhatsApp lexical compatibility remains phase 7. See [natural option selection](../features/natural-option-selection.md).
+
 ## State table
 
 | State                          | Description                                                 | Valid outgoing transitions                                                                              | Timeout |
@@ -136,7 +140,7 @@ Save, retry, and undo execution may additionally carry `executionClaim: { claimI
 ## Semantic observation by state
 
 Semantic routing does not add a state or transition. Runtime projection supports
-only the state/substep pairs enumerated by `semantic-policy-v3`; unsupported states,
+only the state/substep pairs enumerated by `semantic-policy-v5`; unsupported states,
 unknown substeps, malformed payloads, expired snapshots, and unresolved financial
 claims produce metadata-only failure/stale observations. Projection allowlists the
 current question, missing amount/currency fields, bounded expense summary, and
@@ -215,8 +219,26 @@ Every `ONBOARDING_*` state has an explicit transition to `IDLE`. Generic onboard
 
 Release measurement does not add an FSM state or transition. Expense eligibility starts at the same application-owned admission boundary for deterministic and candidate cohorts. Clarification, correction, queue advancement, and retry continue the original task; they do not create a second denominator entry. Save is the only completed-expense terminal. Cancellation, timeout, failure, and unknown outcome are distinct non-completed terminals. Displayed-option selection and control actions are measured under separate capabilities, so neither can count as a completed expense.
 
-> **Never add conditional conversational flow logic outside the FSM.**
+The normative ownership requirement is [ARCH-02](../engineering/quality-rules.md#arch-02-business-ownership-and-composition). Application policies and use cases interpret validated state and own guarded transitions. Transport entrypoints adapt and orchestrate without duplicating business authorization. The earlier reference to a single `ConversationFSM.ts` was conceptual; it is not a requirement to invent that file or prohibit legitimate state-aware application policies.
 
-All branching based on "what the user said" or "what step we are in" must be expressed as a state transition inside the FSM. If you find yourself writing an `if` in a service that checks `user.status === 'onboarding'` or `if (message.includes('cancelar'))`, that logic belongs inside the FSM transition table, not in the service layer.
 
-The only place where branching on state is allowed is the **FSM engine** (`src/application/services/ConversationFSM.ts` or equivalent). Everywhere else, the code receives a state and executes the action associated with that state, without deciding what the next state should be.
+## Contextual help eligibility
+
+`request_contextual_help` is allowed only in `IDLE/default` and valid presented `EXPENSE_REVIEW/default` under `semantic-policy-v5`. It starts no additional flow and preserves review data, financial confirmation binding, expiry and pending queue. A non-undo help message consumes any previous-save immediate-undo marker in `IDLE` or `EXPENSE_REVIEW` before its snapshot. This guarded same-state security write increments the conversation row revision once and removes only that marker. One execution context spans admission and dispatch, and an invalidated same-user context cannot be reopened by a nested scope. Other states/substeps remain outside help. See [contextual help](../features/contextual-help.md).
+
+
+## Multi-turn correction continuation (2026-12-05)
+
+Parent resolution commits either `EXPENSE_CORRECTING` with a fresh child `choose`, or the complete `EXPENSE_REVIEW` with an advanced unpresented review binding. The persisted state remains authoritative; no intermediate parent-only review or new FSM state is introduced. Root back restores the pre-correction review, cancellation advances FIFO, and continuation retains the original deadline, amount-stage obligations and exactly-once originating correction count. See [correction recovery](../features/expense-correction.md#multi-turn-correction-continuation-2026-12-05).
+
+## Independent catalog consent (2026-12-05)
+
+Telegram confirm projects synthetic `catalog-confirmation`. Only request-only `show | confirm | choose | back | cancel` controls and clarification/out-of-scope are eligible. `eca1:c` commits one catalog target plus its child/review successor; `r` returns to a fresh choose, `b` restores root review and `x` delegates guarded cancellation/FIFO. All require current successful presentation; text cannot execute those actions. Exact `/opciones` and `/cancelar` and typed callbacks remain model-independent. WhatsApp lexical compatibility remains master phase 7. See [catalog controls](../features/natural-option-selection.md#independent-catalog-consent-2026-12-05).
+
+## Contextual settings scopes (2026-12-06)
+
+Eligible Telegram idle `request_settings_entry` enters `SETTINGS_MENU`; active processes receive current-stage guidance without retaining a request. Root and sheet-origin candidates project synthetic `settings-root`, `settings-sheet`, `settings-columns`, `settings-mapping`, `settings-categories` or `settings-payment`. The current delivered control owns each continuation/activation. Back permits `SETTINGS_MAPPING -> SETTINGS_SHEET` and `SETTINGS_CATEGORIES -> SETTINGS_MAPPING`; claims, versioned destinations and FIFO remain protected. See [settings](../features/contextual-settings-entry.md).
+
+## Contextual file scopes (2026-12-07)
+
+Ordinary Telegram `SETTINGS_FILE` projects `settings-file` or `settings-file-search`. Discovery/selection remains reversible; selecting a sheet starts fresh mapping review without a column-reuse question. V2 file presentations cover file/search/sheet/mapping/categories/payment. Guarded back adds `SETTINGS_SHEET -> SETTINGS_FILE` and `SETTINGS_FILE -> SETTINGS_MENU`; search-input returns to its list. Review back clears downstream data and consent. Root/sheet v1, unmarked WhatsApp and account replacement retain compatibility. See [file interaction](../features/contextual-settings-entry.md#file-destination-interaction-2026-12-07).

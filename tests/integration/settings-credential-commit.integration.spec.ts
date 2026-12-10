@@ -141,7 +141,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: settings credential commit
     );
     try {
       await expect(commit.execute(input)).rejects.toMatchObject({
-        cause: expect.objectContaining({ message: 'forced settings exit failure' }),
+        cause: expect.objectContaining({ message: 'forced settings exit failure' }) as Error,
       });
       expect((await tokens.findByUserAndProvider(input.userId, 'google'))?.accessTokenEnc).toEqual(
         Buffer.from('old-access'),
@@ -172,7 +172,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: settings credential commit
     );
     try {
       await expect(commit.execute(input)).rejects.toMatchObject({
-        cause: expect.objectContaining({ message: 'forced token failure' }),
+        cause: expect.objectContaining({ message: 'forced token failure' }) as Error,
       });
       expect((await tokens.findByUserAndProvider(input.userId, 'google'))?.accessTokenEnc).toEqual(
         Buffer.from('old-access'),

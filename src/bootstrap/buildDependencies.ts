@@ -1,3 +1,9 @@
+import { RequestExpenseChoiceControls } from '../application/use-cases/expense/RequestExpenseChoiceControls';
+import { DispatchExpenseChoiceSelection } from '../application/use-cases/expense/DispatchExpenseChoiceSelection';
+import { TelegramExpenseChoicePresenter } from '../infrastructure/adapters/telegram/TelegramExpenseChoicePresenter';
+import { RequestExpenseReviewControls } from '../application/use-cases/expense/RequestExpenseReviewControls';
+import { GetContextualHelp } from '../application/use-cases/conversation/GetContextualHelp';
+import { GetSpreadsheetSettings } from '../application/use-cases/spreadsheet/GetSpreadsheetSettings';
 // LAYER: Bootstrap
 // Wires repositories, use cases, queues and optional feature bundles.
 
@@ -56,9 +62,9 @@ import {
   ExtractionFallbackLLMPort,
   type ExtractionProvider,
 } from '../infrastructure/adapters/llm/ExtractionFallbackLLMPort';
-import OpenAI from 'openai';
-import { OpenAISemanticRouterAdapter } from '../infrastructure/adapters/llm/OpenAISemanticRouterAdapter';
-import type { SemanticRouterPort } from '../domain/ports/SemanticRouterPort';
+import { resolvePrimaryLLM, configuredLLMKeys } from './llm-provider';
+import { createConfiguredSemanticRouter } from '../infrastructure/adapters/llm/createConfiguredSemanticRouter';
+import type { LLMProviderConfiguration } from '../infrastructure/adapters/llm/provider-models';
 import { Sha256SemanticRoutingPolicy } from '../application/services/semantic-router/runtime-policy';
 import { CurrentDeterministicRoutingPolicy } from '../application/services/semantic-router/deterministic-routing';
 import { ProjectSemanticRouterInput } from '../application/services/semantic-router/ProjectSemanticRouterInput';
@@ -79,6 +85,8 @@ import { RedisUserProcessingLock } from '../infrastructure/redis/RedisUserProces
 import { RegisterExpenseUseCase } from '../application/use-cases/expense/RegisterExpense';
 import { ResolveExpensePaymentMethod } from '../application/use-cases/expense/ResolveExpensePaymentMethod';
 import { ResolveExpenseCategoryChoice } from '../application/use-cases/expense/ResolveExpenseCategoryChoice';
+import { ListExpenseCategories } from '../application/use-cases/expense/ListExpenseCategories';
+import { GetCurrentSpreadsheetDestination } from '../application/use-cases/conversation/GetCurrentSpreadsheetDestination';
 import { DispatchExpenseSemanticAction } from '../application/use-cases/expense/DispatchExpenseSemanticAction';
 import { DispatchControlSemanticAction } from '../application/use-cases/expense/DispatchControlSemanticAction';
 import { PresentUndoConfirmation } from '../application/use-cases/expense/PresentUndoConfirmation';
@@ -93,6 +101,7 @@ import { RetryExpenseSaveUseCase } from '../application/use-cases/expense/RetryE
 import { QueuePendingExpense } from '../application/use-cases/expense/QueuePendingExpense';
 import { AdvancePendingExpense } from '../application/use-cases/expense/AdvancePendingExpense';
 import { ClassifyExpenseCategory } from '../application/use-cases/expense/ClassifyExpenseCategory';
+import { TelegramFinancialControlPresenter } from '../infrastructure/adapters/telegram/TelegramFinancialControlPresenter';
 import { TelegramExpenseSummaryPresenter } from '../infrastructure/adapters/telegram/TelegramExpenseSummaryPresenter';
 import { ResolveUserIdentityUseCase } from '../application/use-cases/user/ResolveUserIdentity';
 import { InitiateCloudConnection } from '../application/use-cases/spreadsheet/InitiateCloudConnection';
@@ -143,24 +152,14 @@ export interface BuildDependenciesInfra {
   rootLogger: Logger;
 }
 
-function createLLMPort(env: Env, logger: BuildDependenciesInfra['rootLogger']): LLMPort {
+function createLLMPort(
+  env: Env,
+  logger: BuildDependenciesInfra['rootLogger'],
+  primaryConfig: LLMProviderConfiguration,
+): LLMPort {
   const settings = { timeoutMs: env.LLM_EXTRACTION_TIMEOUT_MS, logger };
-  const keys = {
-    nvidia: env.NVIDIA_API_KEY,
-    anthropic: env.ANTHROPIC_API_KEY,
-    openai: env.OPENAI_API_KEY,
-    groq: env.GROQ_API_KEY,
-  };
-  const primaryProvider =
-    env.LLM_PROVIDER === 'auto'
-      ? ((['nvidia', 'anthropic', 'openai'] as const).find((provider) => keys[provider]?.trim()) ??
-        null)
-      : env.LLM_PROVIDER;
-  if (!primaryProvider) {
-    throw new Error(
-      'At least one LLM provider API key must be configured: NVIDIA_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, or GROQ_API_KEY.',
-    );
-  }
+  const keys = configuredLLMKeys(env);
+  const primaryProvider = primaryConfig.provider;
   const createAdapter = (provider: ExtractionProvider): LLMPort => {
     const apiKey = keys[provider];
     if (!apiKey?.trim()) {
@@ -208,24 +207,6 @@ function createLLMPort(env: Env, logger: BuildDependenciesInfra['rootLogger']): 
     fallbackProvider,
     env.LLM_EXTRACTION_TIMEOUT_MS,
     logger,
-  );
-}
-
-function createRuntimeSemanticRouter(env: Env): SemanticRouterPort | null {
-  if (!env.OPENAI_API_KEY?.trim()) return null;
-  const client = new OpenAI({
-    apiKey: env.OPENAI_API_KEY,
-    baseURL: 'https://api.openai.com/v1',
-    maxRetries: 0,
-    timeout: env.SEMANTIC_ROUTER_TIMEOUT_MS,
-  });
-  return new OpenAISemanticRouterAdapter(
-    (body, requestOptions) => client.chat.completions.create(body, requestOptions),
-    {
-      model: env.SEMANTIC_ROUTER_MODEL,
-      timeoutMs: env.SEMANTIC_ROUTER_TIMEOUT_MS,
-      maxOutputTokens: env.SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS,
-    },
   );
 }
 
@@ -335,7 +316,7 @@ function buildGoogleOAuthFeature(
   }
 
   const adapter = core.oauthAdapter;
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const candidateTokenRepo = new DrizzleCandidateOAuthTokenRepository(infra.db);
   const candidateTokens = new CandidateOAuthTokenService(
     candidateTokenRepo,
@@ -351,7 +332,7 @@ function buildGoogleOAuthFeature(
     core.reminderQueue,
     infra.rootLogger,
   );
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const settingsCredentialCommit = new DrizzleSettingsCredentialCommit(infra.db);
 
   const startSettingsReauthorization = new StartSettingsReauthorization({
@@ -404,13 +385,26 @@ function buildGoogleOAuthFeature(
     sheetsAdapterFactory,
   );
   const mappingCorrectionStateRepository = new RedisMappingCorrectionStateRepository(infra.redis);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
-  const settingsActivation = new DrizzleSettingsConfigurationActivation(infra.db);
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
+  const settingsActivation = new DrizzleSettingsConfigurationActivation(infra.db, (userId) =>
+    core.transitionState.isExecutionCurrent(userId),
+  );
   const detectPaymentMethods = new DetectPaymentMethods({
     tokenService: core.oauthAccessTokenService,
     spreadsheetPortFactory: sheetsAdapterFactory,
   });
   const settingsDestinationFlow = new SettingsDestinationFlow({
+    logger: infra.rootLogger,
+    authorizeFileInteraction: async ({ userId, externalId, channel }) => {
+      await core.transitionState.assertExecutionIsCurrent(userId);
+      if (await core.accountDeletionRepo.isDeleting(userId)) return false;
+      const user = await core.userRepo.findByMessagingIdentity(channel, externalId);
+      if (user?.userId !== userId || user.status === 'suspended') return false;
+      if (env.ACCESS_APPROVAL_ENABLED && !(await core.accessRequests.findApproved(userId)))
+        return false;
+      await core.transitionState.assertExecutionIsCurrent(userId);
+      return true;
+    },
     configRepository: core.spreadsheetConfigRepo,
     cloudStorage: driveFileDiscovery,
     mappingRepository: core.columnMappingRepo,
@@ -422,6 +416,9 @@ function buildGoogleOAuthFeature(
     categoryHierarchyReaderFactory,
     tokenService: core.oauthAccessTokenService,
     activation: settingsActivation,
+    snapshotValidator: new ValidateConversationSnapshot(core.conversationRepo, (userId) =>
+      core.transitionState.isExecutionCurrent(userId),
+    ),
     transitionState: core.transitionState,
     messaging: messagingPort,
     detectPaymentMethods,
@@ -546,7 +543,7 @@ function buildGoogleOAuthFeature(
     transitionState: core.transitionState,
     columnMappingRepository: core.columnMappingRepo,
     detectPaymentMethods,
-    // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+    // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
     onboardingCommit: new DrizzleOnboardingVocabularyCommit(infra.db),
   });
 
@@ -592,21 +589,21 @@ function buildGoogleOAuthFeature(
  * `googleOAuth: null` when Google OAuth credentials are missing.
  */
 export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Dependencies {
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const userRepo = new DrizzleUserRepository(infra.db, infra.redis);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const conversationRepo = new DrizzleConversationStateRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const operationLogRepo = new DrizzleOperationLogRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const tokenRepo = new DrizzleOAuthTokenRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const accountDeletionRepo = new DrizzleAccountDeletionRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const startReplayGuard = new DrizzleStartReplayGuard(infra.db, env.ENCRYPTION_KEY);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const accountExternalWorkFence = new DrizzleAccountExternalWorkFence(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const accessRequests = new DrizzleAccessRequestRepository(infra.db, infra.rootLogger);
   const requestAccess = new RequestAccess(accessRequests);
   const operatorMail =
@@ -627,21 +624,21 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
   if (env.ACCESS_APPROVAL_ENABLED && !operatorMail) {
     throw new Error('Access approval requires operator Gmail configuration');
   }
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const spreadsheetConfigRepo = new DrizzleSpreadsheetConfigRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const columnMappingRepo = new DrizzleColumnMappingRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const categoryVocabularyRepo = new DrizzleCategoryVocabularyRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const paymentCatalogRepo = new DrizzlePaymentMethodCatalogRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const settingsVocabularyCommit = new DrizzleSettingsVocabularyCommit(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const userCategoryRepo = new DrizzleUserCategoryRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const expenseRecordRepo = new DrizzleExpenseRecordRepository(infra.db);
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const expenseQueueRepo = new DrizzleExpenseQueueRepository(infra.db);
 
   const tokenEncryption = new TokenEncryptionAdapter(env.ENCRYPTION_KEY);
@@ -686,10 +683,18 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
   const deterministicRoutingPolicy = new CurrentDeterministicRoutingPolicy(
     new ClassifyFreeTextExpenseIntent(),
   );
-  const semanticRouter = createRuntimeSemanticRouter(env);
-  const semanticSnapshotValidator = new ValidateConversationSnapshot(
-    conversationRepo,
-    (userId) => transitionState.currentState(userId) !== null,
+  const primaryLLM = resolvePrimaryLLM(env);
+  const semanticRouter = createConfiguredSemanticRouter(primaryLLM, {
+    timeoutMs: env.SEMANTIC_ROUTER_TIMEOUT_MS,
+    maxOutputTokens: env.SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS,
+  });
+  infra.rootLogger.info({
+    event: 'semantic_router_provider_selection',
+    provider: primaryLLM.provider,
+    model: primaryLLM.model,
+  });
+  const semanticSnapshotValidator = new ValidateConversationSnapshot(conversationRepo, (userId) =>
+    transitionState.isExecutionCurrent(userId),
   );
   const observeSemanticRouting = new ObserveSemanticRouting({
     policy: semanticRoutingPolicy,
@@ -704,7 +709,9 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
       env.TELEGRAM_BOT_TOKEN &&
       env.TELEGRAM_WEBHOOK_SECRET,
     ),
+    expenseChoiceSelectionAvailable: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET),
     controlActionAvailable: true,
+    queryActionAvailable: true,
   });
 
   // process-message jobs run side-effectful FSM handlers that send
@@ -762,7 +769,7 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     resourceKind: 'queue',
   });
 
-  const llmPort = createLLMPort(env, infra.rootLogger);
+  const llmPort = createLLMPort(env, infra.rootLogger, primaryLLM);
   const llmHeaderDetectionAdapter = new LLMHeaderDetectionAdapter(llmPort, infra.rootLogger);
   const llmColumnInferenceAdapter = new LLMColumnInferenceAdapter(llmPort, infra.rootLogger);
 
@@ -808,7 +815,9 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     env.ACCESS_APPROVAL_ENABLED ? accessRequests : undefined,
     accountExternalWorkFence,
   );
-  const queuePendingExpense = new QueuePendingExpense(expenseQueueRepo);
+  const queuePendingExpense = new QueuePendingExpense(expenseQueueRepo, (userId) =>
+    transitionState.assertExecutionIsCurrent(userId),
+  );
   const completeExpenseClarification = new CompleteExpenseClarification(registerExpense);
 
   const generateExpenseSummary = new GenerateExpenseSummaryUseCase(
@@ -839,7 +848,21 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     },
     env.EXPENSE_REVIEW_TIMEOUT_MINUTES,
   );
+  const listExpenseCategories = new ListExpenseCategories({
+    users: userRepo,
+    configs: spreadsheetConfigRepo,
+    categories: userCategoryRepo,
+    snapshotValidator: semanticSnapshotValidator,
+    logger: infra.rootLogger,
+  });
+  const getCurrentSpreadsheetDestination = new GetCurrentSpreadsheetDestination({
+    users: userRepo,
+    configs: spreadsheetConfigRepo,
+    snapshotValidator: semanticSnapshotValidator,
+    logger: infra.rootLogger,
+  });
   const dispatchExpenseSemanticAction = new DispatchExpenseSemanticAction({
+    resolvePayment: { execute: (input) => resolveExpensePaymentMethod.execute(input) },
     snapshotValidator: semanticSnapshotValidator,
     transitionState,
     registerExpense,
@@ -909,9 +932,32 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
       spreadsheetPortFactory,
     }),
   });
+  const getContextualHelp = new GetContextualHelp({
+    users: userRepo,
+    configs: spreadsheetConfigRepo,
+    settings: new GetSpreadsheetSettings(tokenRepo, spreadsheetConfigRepo),
+    snapshotValidator: semanticSnapshotValidator,
+    capabilities: {
+      googleSettings: googleOAuth !== null,
+      catalogs: true,
+      emailReplacement: env.ACCESS_APPROVAL_ENABLED,
+      accountDeletion: env.NODE_ENV !== 'production' || env.ACCOUNT_DELETION_ENABLED === 'true',
+      accessApproval: env.ACCESS_APPROVAL_ENABLED,
+    },
+    logger: infra.rootLogger,
+  });
   const expenseSummaryPresenterFactory = (messaging: MessagingOutputPort, chatId: string) =>
     new TelegramExpenseSummaryPresenter(messaging, telegram!.adapter, chatId);
+  const requestExpenseReviewControls = new RequestExpenseReviewControls({
+    users: userRepo,
+    snapshotValidator: semanticSnapshotValidator,
+    generateSummary: generateExpenseSummary,
+    presenter: (externalId) =>
+      telegram ? expenseSummaryPresenterFactory(messagingPort, externalId) : null,
+  });
   const advancePendingExpense = new AdvancePendingExpense({
+    logger: infra.rootLogger,
+    assertCurrent: (userId) => transitionState.assertExecutionIsCurrent(userId),
     expenseQueueRepository: expenseQueueRepo,
     registerExpense,
     generateExpenseSummary,
@@ -923,9 +969,13 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     messagingPort,
     advancePendingExpense,
   });
+  const financialControlPresenter = telegram
+    ? new TelegramFinancialControlPresenter(telegram.adapter)
+    : null;
   const presentUndoConfirmation = new PresentUndoConfirmation({
     transitionState,
     messagingPort,
+    controls: financialControlPresenter,
   });
   const dispatchControlSemanticAction = new DispatchControlSemanticAction({
     snapshotValidator: semanticSnapshotValidator,
@@ -940,16 +990,19 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     messagingPort,
     operationLogRepo,
     advancePendingExpense,
+    financialControls: financialControlPresenter,
   });
   const resolveExpenseSummaryAction = new ResolveExpenseSummaryActionUseCase({
+    logger: infra.rootLogger,
     registerExpense,
     transitionState,
     messagingPort,
     cancelExpenseRegistration,
     operationLogRepo,
     advancePendingExpense,
+    financialControls: financialControlPresenter,
   });
-  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
   const paymentResolutionCommit = new DrizzleExpensePaymentResolutionCommit(infra.db);
   const resolveExpensePaymentMethod = new ResolveExpensePaymentMethod({
     authorization: resolveExpenseSummaryAction,
@@ -959,8 +1012,30 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
   });
   const resolveExpenseCategoryChoice = new ResolveExpenseCategoryChoice({
     transitionState,
-    // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema
+    configs: spreadsheetConfigRepo,
+    snapshotValidator: semanticSnapshotValidator,
+    // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
     commit: new DrizzleExpenseCategoryChoiceCommit(infra.db),
+  });
+  // @ts-expect-error TODO: schema type mismatch until all tables are defined in drizzle schema (ai/plans/2026_12_09-audit_high_priority_fixes)
+  const expenseChoiceCommit = new DrizzleExpenseCategoryChoiceCommit(infra.db);
+  const requestExpenseChoiceControls = new RequestExpenseChoiceControls({
+    users: userRepo,
+    configs: spreadsheetConfigRepo,
+    snapshotValidator: semanticSnapshotValidator,
+    transitionState,
+    commit: expenseChoiceCommit,
+    presenter: telegram ? new TelegramExpenseChoicePresenter(telegram.adapter) : null,
+    resolveChoice: resolveExpenseCategoryChoice,
+    cancelExpense: cancelExpenseRegistration,
+    naturalSelectionAvailable: (userId, kind) =>
+      observeSemanticRouting.canOfferExpenseChoiceSelection(userId, kind),
+  });
+  const dispatchExpenseChoiceSelection = new DispatchExpenseChoiceSelection({
+    users: userRepo,
+    snapshotValidator: semanticSnapshotValidator,
+    resolver: new ResolveOptionReference(),
+    resolveChoice: resolveExpenseCategoryChoice,
   });
   const resolveExpenseReviewReply = new ResolveExpenseReviewReplyUseCase({
     resolveExpenseSummaryAction,
@@ -987,6 +1062,8 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     settingsVocabularyFlow,
     resolveExpensePaymentMethod,
     resolveExpenseCategoryChoice,
+    requestExpenseChoiceControls,
+    dispatchExpenseChoiceSelection,
     userCategoryRepo,
     expenseRecordRepo,
     expenseQueueRepo,
@@ -1000,6 +1077,9 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     deterministicRoutingPolicy,
     semanticRouter,
     observeSemanticRouting,
+    getContextualHelp,
+    listExpenseCategories,
+    getCurrentSpreadsheetDestination,
     dispatchExpenseSemanticAction,
     dispatchControlSemanticAction,
     dispatchOptionSelection,
@@ -1027,8 +1107,10 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     resolveExpenseReviewReply,
     undoLastExpense,
     presentUndoConfirmation,
+    financialControlPresenter,
     retryExpenseSave,
     expenseSummaryPresenterFactory,
+    requestExpenseReviewControls,
     telegram,
     googleOAuth,
   };

@@ -185,9 +185,9 @@ describe('TelegramExpenseSummaryPresenter', () => {
         '• Medio de pago: Sin medio de pago',
         '• Fecha: 2026-07-25',
         '',
-        '¿Confirmamos? Responde *sí* o *corregir campo: valor*.',
+        'Para guardar, tocá Confirmar. Podés usar Corregir o Cancelar.',
         '',
-        'Escribí cancelar si quieres salir.',
+        'Si no ves los botones, enviá /revisar. Para descartar este gasto, enviá /cancelar.',
       ].join('\n'),
     );
   });

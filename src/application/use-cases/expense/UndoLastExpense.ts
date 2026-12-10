@@ -38,12 +38,35 @@ export interface UndoLastExpenseOutput {
   errorType?: 'NETWORK_ERROR' | 'AUTH_ERROR' | 'STRUCTURE_ERROR';
 }
 
+export type UndoConfirmationAuthorization =
+  | {
+      /** Legacy written confirmation, retained only for channels without typed controls. */
+      readonly kind: 'text';
+      readonly receivedAt: string;
+      readonly sourceMessageId: string;
+    }
+  | {
+      /** Current application-issued control bound to the presented confirmation. */
+      readonly kind: 'control';
+      readonly operationId: string;
+      readonly revision: number;
+      readonly receivedAt: string;
+      readonly sourceMessageId: string;
+    };
+
 export type UndoLastExpenseInput =
   | {
       readonly userId: string;
       readonly action: 'request';
       readonly provenance: 'deterministic_command';
       readonly immediateExpenseId?: string;
+    }
+  | {
+      /** Typed immediate-undo control; deletes only the exact current immediate grant. */
+      readonly userId: string;
+      readonly action: 'request';
+      readonly provenance: 'typed_control';
+      readonly immediateExpenseId: string;
     }
   | {
       readonly userId: string;
@@ -54,7 +77,7 @@ export type UndoLastExpenseInput =
       readonly userId: string;
       readonly action: 'confirm';
       readonly pendingExpenseId: string;
-      readonly authorization: { readonly receivedAt: string; readonly sourceMessageId: string };
+      readonly authorization: UndoConfirmationAuthorization;
     };
 
 export class UndoLastExpenseUseCase {
@@ -258,10 +281,20 @@ export class UndoLastExpenseUseCase {
     if (!payload.actionBinding || payload.actionBinding.presentedAt === null) {
       return { status: 'unbound' };
     }
-    const receivedAt = Date.parse(input.authorization.receivedAt);
-    if (!Number.isFinite(receivedAt)) return { status: 'invalid' };
-    if (receivedAt <= Date.parse(payload.actionBinding.presentedAt)) return { status: 'unbound' };
     if (input.pendingExpenseId !== payload.pendingExpenseId) return { status: 'stale' };
+    if (input.authorization.kind === 'control') {
+      // A typed control must name the exact presented binding. Superseded revisions are stale.
+      if (
+        input.authorization.operationId !== payload.actionBinding.operationId ||
+        input.authorization.revision !== payload.actionBinding.revision
+      ) {
+        return { status: 'stale' };
+      }
+    } else {
+      const receivedAt = Date.parse(input.authorization.receivedAt);
+      if (!Number.isFinite(receivedAt)) return { status: 'invalid' };
+      if (receivedAt <= Date.parse(payload.actionBinding.presentedAt)) return { status: 'unbound' };
+    }
     return {
       status: 'authorized',
       pendingExpenseId: payload.pendingExpenseId,

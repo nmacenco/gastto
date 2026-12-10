@@ -15,6 +15,7 @@ const state: ConversationState = {
 
 function buildDeps() {
   return {
+    queryActionAvailable: true,
     policy: {
       admitsForObservation: vi.fn().mockReturnValue(true),
       resolve: vi.fn().mockReturnValue({ mode: 'shadow', cohortBucket: 1, sampleBucket: 2 }),
@@ -27,8 +28,8 @@ function buildDeps() {
         metadata: {
           provider: 'openai',
           model: 'gpt-4o-mini-2024-07-18',
-          promptVersion: 'semantic-openai-v3',
-          contractVersion: 'semantic-contract-v2',
+          promptVersion: 'semantic-openai-v14',
+          contractVersion: 'semantic-contract-v12',
           latencyMs: 12,
           inputTokens: 10,
           outputTokens: 3,
@@ -60,6 +61,94 @@ describe('ProjectSemanticRouterInput', () => {
 });
 
 describe('ObserveSemanticRouting', () => {
+  it('requires an available router, wired choice handler and policy capability before offering natural examples', () => {
+    const deps = {
+      ...buildDeps(),
+      policy: { ...buildDeps().policy, canOfferFreeText: vi.fn().mockReturnValue(true) },
+      expenseChoiceSelectionAvailable: true,
+    };
+    const observer = new ObserveSemanticRouting(deps);
+    expect(observer.canOfferExpenseChoiceSelection('owner')).toBe(true);
+    expect(observer.canOfferExpenseChoiceSelection('owner', 'subcategory')).toBe(true);
+    expect(deps.policy.canOfferFreeText).toHaveBeenLastCalledWith({
+      userId: 'owner',
+      state: 'EXPENSE_CORRECTING',
+      substep: 'subcategory-choice',
+    });
+    expect(new ObserveSemanticRouting(buildDeps()).canOfferExpenseChoiceSelection('owner')).toBe(
+      false,
+    );
+    expect(deps.router.decide).not.toHaveBeenCalled();
+    expect(
+      new ObserveSemanticRouting({ ...deps, router: null }).canOfferExpenseChoiceSelection('owner'),
+    ).toBe(false);
+    expect(
+      new ObserveSemanticRouting({
+        ...deps,
+        expenseChoiceSelectionAvailable: false,
+      }).canOfferExpenseChoiceSelection('owner'),
+    ).toBe(false);
+    deps.policy.canOfferFreeText.mockReturnValue(false);
+    expect(observer.canOfferExpenseChoiceSelection('owner')).toBe(false);
+  });
+
+  it('does not offer or dispatch queries when their handler is unavailable', async () => {
+    const deps = buildDeps();
+    deps.queryActionAvailable = false;
+    deps.policy.resolve.mockReturnValue({ mode: 'enabled', cohortBucket: 1, sampleBucket: 2 });
+    const observer = new ObserveSemanticRouting(deps);
+    await observer.execute({
+      userId: state.userId,
+      externalMessageId: 'unavailable-query',
+      rawMessage: '¿Qué categorías tengo?',
+      channel: 'telegram',
+      conversationState: state,
+      deterministicDecision: { kind: 'expense_guidance' },
+    });
+    const supplied = deps.router.decide.mock.calls[0]?.[0] as { allowedActions: string[] };
+    expect(supplied.allowedActions).not.toContain('list_expense_categories');
+    expect(supplied.allowedActions).not.toContain('get_current_destination');
+  });
+  it('hands a category query to one read-only owner and records dispatch separately', async () => {
+    const deps = buildDeps();
+    deps.policy.resolve.mockReturnValue({ mode: 'enabled', cohortBucket: 1, sampleBucket: 2 });
+    deps.router.decide.mockResolvedValue({
+      status: 'proposed',
+      decision: { action: 'list_expense_categories' },
+      metadata: {
+        provider: 'openai',
+        model: 'test',
+        promptVersion: 'test',
+        contractVersion: 'semantic-contract-v12',
+        latencyMs: 1,
+        inputTokens: 1,
+        outputTokens: 1,
+      },
+    });
+    const observer = new ObserveSemanticRouting(deps);
+    const turn = await observer.execute({
+      userId: state.userId,
+      externalMessageId: 'query',
+      rawMessage: '¿Qué categorías tengo?',
+      channel: 'telegram',
+      conversationState: state,
+      deterministicDecision: { kind: 'expense_guidance' },
+    });
+    expect(turn.status).toBe('query_action');
+    expect(deps.telemetry.record).not.toHaveBeenCalled();
+    if (turn.status !== 'query_action') throw new Error('Expected query');
+    observer.recordQueryDispatch(turn, { code: 'available' }, 'failure');
+    observer.recordQueryDispatch(turn, { code: 'available' }, 'success');
+    expect(deps.telemetry.record).toHaveBeenCalledOnce();
+    expect(deps.telemetry.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        proposedAction: 'list_expense_categories',
+        toolDispatched: true,
+        toolResultCode: 'available',
+        deliveryOutcome: 'failure',
+      }),
+    );
+  });
   it('records an allowed shadow proposal and performs no business effect', async () => {
     const deps = buildDeps();
     const observer = new ObserveSemanticRouting(deps);
@@ -119,8 +208,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v3',
-        contractVersion: 'semantic-contract-v2',
+        promptVersion: 'semantic-openai-v14',
+        contractVersion: 'semantic-contract-v12',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -164,8 +253,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v3',
-        contractVersion: 'semantic-contract-v2',
+        promptVersion: 'semantic-openai-v14',
+        contractVersion: 'semantic-contract-v12',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -278,8 +367,8 @@ describe('ObserveSemanticRouting', () => {
         metadata: {
           provider: 'openai',
           model: 'gpt-4o-mini-2024-07-18',
-          promptVersion: 'semantic-openai-v3',
-          contractVersion: 'semantic-contract-v2',
+          promptVersion: 'semantic-openai-v14',
+          contractVersion: 'semantic-contract-v12',
           latencyMs: 12,
           inputTokens: 10,
           outputTokens: 3,
@@ -359,8 +448,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v3',
-        contractVersion: 'semantic-contract-v2',
+        promptVersion: 'semantic-openai-v14',
+        contractVersion: 'semantic-contract-v12',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -489,8 +578,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v3',
-        contractVersion: 'semantic-contract-v2',
+        promptVersion: 'semantic-openai-v14',
+        contractVersion: 'semantic-contract-v12',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -521,8 +610,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v3',
-        contractVersion: 'semantic-contract-v2',
+        promptVersion: 'semantic-openai-v14',
+        contractVersion: 'semantic-contract-v12',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -633,8 +722,8 @@ describe('ObserveSemanticRouting', () => {
       metadata: {
         provider: 'openai',
         model: 'gpt-4o-mini-2024-07-18',
-        promptVersion: 'semantic-openai-v3',
-        contractVersion: 'semantic-contract-v2',
+        promptVersion: 'semantic-openai-v14',
+        contractVersion: 'semantic-contract-v12',
         latencyMs: 12,
         inputTokens: 10,
         outputTokens: 3,
@@ -694,8 +783,8 @@ describe('ObserveSemanticRouting', () => {
         metadata: {
           provider: 'openai',
           model: 'gpt-4o-mini-2024-07-18',
-          promptVersion: 'semantic-openai-v3',
-          contractVersion: 'semantic-contract-v2',
+          promptVersion: 'semantic-openai-v14',
+          contractVersion: 'semantic-contract-v12',
           latencyMs: 12,
           inputTokens: 10,
           outputTokens: 3,

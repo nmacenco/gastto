@@ -171,7 +171,7 @@ describe('expense confirmation context', () => {
           sourceMessageId: 'queued-before-presentation',
         },
       }),
-    ).resolves.toEqual({ status: 'unbound' });
+    ).resolves.toEqual({ status: 'invalid' });
     expect(save).not.toHaveBeenCalled();
   });
 

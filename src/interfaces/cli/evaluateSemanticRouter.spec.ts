@@ -156,8 +156,8 @@ describe('expanded corpus CLI evidence', () => {
     'evals/semantic-router/corpus-responses.json',
   ];
   it.each([
-    ['development', 224],
-    ['held_out', 53],
+    ['development', 682],
+    ['held_out', 59],
   ])('replays %s with versions, coverage and no financial text', async (split, count) => {
     const emit = vi.fn<(text: string) => void>();
     expect(
@@ -169,7 +169,23 @@ describe('expanded corpus CLI evidence', () => {
     expect(report.counts.total).toBe(count);
     expect(report.artifactDigests?.dataset).toMatch(/^[a-f0-9]{64}$/);
     expect(report.datasetProvenance?.heldOutStatus).toBe('frozen-before-candidate-evaluation');
-    expect(report.coverage.missingEligibleScopes).toEqual([]);
+    expect(report.coverage.missingEligibleScopes).toEqual(
+      split === 'held_out'
+        ? [
+            'SETTINGS_MENU/settings-root',
+            'SETTINGS_FILE/settings-file',
+            'SETTINGS_FILE/settings-file-search',
+            'SETTINGS_SHEET/settings-sheet',
+            'SETTINGS_MAPPING/settings-columns',
+            'SETTINGS_MAPPING/settings-mapping',
+            'SETTINGS_CATEGORIES/settings-categories',
+            'SETTINGS_CATEGORIES/settings-payment',
+            'EXPENSE_CORRECTING/category-choice',
+            'EXPENSE_CORRECTING/catalog-confirmation',
+            'EXPENSE_CORRECTING/subcategory-choice',
+          ]
+        : [],
+    );
     expect(report.measurements.modelAccuracy).toBeNull();
     expect(report.measurements.taskCompletion).toBeNull();
     expect(report.baseline.notEvaluated).toBeGreaterThan(0);
@@ -197,10 +213,10 @@ describe('expanded corpus CLI evidence', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     expect((JSON.parse(emit.mock.calls[0]![0]) as EvaluationReport).selection).toEqual({
       split: 'development',
-      available: 224,
-      excludedProtocol: 123,
+      available: 682,
+      excludedProtocol: 456,
       excludedDeterministic: 4,
-      omittedByLimit: 96,
+      omittedByLimit: 221,
     });
   });
   it('refuses existing live output before invoking the SDK', async () => {

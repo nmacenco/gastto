@@ -18,6 +18,7 @@ While in plan mode:
 
 1. Read `docs/plans/plan-conventions.md` to understand the plan structure and conventions.
 2. Read the `AGENTS.md` file and the relevant documentation referenced in that file.
+   Read the applicable sections of `docs/engineering/quality-rules.md`. Select rule IDs per phase, identify architecture/contract boundaries, risks, acceptance evidence and justified exceptions; reference the policy instead of duplicating its requirements. Pin the approved scope and distinguish future behavior from current contracts.
 3. Ask the user for the task to create a plan for if not specified.
 4. Explore the codebase thoroughly to understand the current state of the code related to the task.
 5. Define task phases. Let the user choose between different alternatives for the amount of phases suggesting the tasks that will be implemented in each phase:
@@ -25,6 +26,7 @@ While in plan mode:
    - Intermediate (1-3).
    - Very granular (+3).
 6. Specify public contracts to be created/modified/deleted on each phase task (see `docs/plans/plan-conventions.md` for the types of public contracts to consider). If the user does not provide them, make suggestions based on the task description.
+   Map each material requirement to its implementation boundary and verification evidence. Include dependency, concurrency, compatibility and failure cases when applicable. Distinguish implementation completion from pending manual/live/release acceptance. Apply SCOPE-01 and DOC-01 proportionally to documentation-only tasks.
 7. Propose the plan to the user for approval. IMPORTANT: Do not proceed to Phase 2 until the user has agreed on the specific contracts and the implementation phases.
 
 ## Phase 2: Write the plan
@@ -35,11 +37,7 @@ While in plan mode:
 - **Cursor/VS Code**: You can now write files.
 
 1. Save the plan following the conventions in `docs/plans/plan-conventions.md`. **Path on disk**: `ai/plans/{plan-name}/{plan-name}-plan.md` (see that document for `{plan-name}`: date + semantic slug). This is the canonical location for this repository; see `AGENTS.md`.
-2. Suggest next steps. Ask the user what they want to do:
-   - Do not do anything else.
-   - Commit the plan file to the repository by executing the `/git-commit` skill. Consider plan file only changes as `docs` type.
-   - Execute the plan by executing the `/execute-plan @plan-file-path` skill.
-   - Commit the plan file and execute it.
+2. Report the saved plan and its validation. Offer review or execution as next steps. Git operations require an explicit request; use the existing `commit` skill only within that authorization. Approval of a plan or its phases is not an implementation, staging, commit or publication request.
 
 ## ☝️ Considerations
 

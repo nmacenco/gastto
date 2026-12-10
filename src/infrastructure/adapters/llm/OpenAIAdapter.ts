@@ -3,6 +3,7 @@
 // Default implementation — swappable with ClaudeAdapter without modifying
 // any use case (ADR-002, dependency inversion principle).
 
+import { DEFAULT_LLM_MODELS } from './provider-models';
 import OpenAI from 'openai';
 import type {
   LLMPort,
@@ -36,42 +37,48 @@ export class OpenAIAdapter implements LLMPort {
     userContext: UserContext,
     options?: ExtractionExecutionOptions,
   ): Promise<ExtractedExpense> {
-    return runExtraction('openai', 'gpt-4o', this.extractionSettings, options, async (signal) => {
-      const completion = await this.client.chat.completions.create(
-        {
-          model: 'gpt-4o',
-          temperature: 0, // maximum determinism for structured extraction
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: buildExtractionSystemPrompt() },
-            {
-              role: 'user',
-              content: serializeUntrustedData({
-                userMessage,
-                defaultCurrency: userContext.defaultCurrency,
-                categories: userContext.categories,
-                categoryHierarchy: userContext.categoryHierarchy,
-                subcategoryEnabled: userContext.subcategoryEnabled,
-                paymentMethods: userContext.paymentMethods ?? [],
-                paymentCatalogConfigured: userContext.paymentCatalogConfigured ?? false,
-              }),
-            },
-          ],
-        },
-        {
-          signal,
-          maxRetries: 0,
-          timeout: options?.timeoutMs ?? this.extractionSettings.timeoutMs ?? 30_000,
-        },
-      );
+    return runExtraction(
+      'openai',
+      DEFAULT_LLM_MODELS.openai,
+      this.extractionSettings,
+      options,
+      async (signal) => {
+        const completion = await this.client.chat.completions.create(
+          {
+            model: DEFAULT_LLM_MODELS.openai,
+            temperature: 0, // maximum determinism for structured extraction
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: buildExtractionSystemPrompt() },
+              {
+                role: 'user',
+                content: serializeUntrustedData({
+                  userMessage,
+                  defaultCurrency: userContext.defaultCurrency,
+                  categories: userContext.categories,
+                  categoryHierarchy: userContext.categoryHierarchy,
+                  subcategoryEnabled: userContext.subcategoryEnabled,
+                  paymentMethods: userContext.paymentMethods ?? [],
+                  paymentCatalogConfigured: userContext.paymentCatalogConfigured ?? false,
+                }),
+              },
+            ],
+          },
+          {
+            signal,
+            maxRetries: 0,
+            timeout: options?.timeoutMs ?? this.extractionSettings.timeoutMs ?? 30_000,
+          },
+        );
 
-      return {
-        content: completion.choices?.[0]?.message?.content,
-        finishReason: completion.choices?.[0]?.finish_reason,
-        inputTokens: completion.usage?.prompt_tokens,
-        outputTokens: completion.usage?.completion_tokens,
-      };
-    });
+        return {
+          content: completion.choices?.[0]?.message?.content,
+          finishReason: completion.choices?.[0]?.finish_reason,
+          inputTokens: completion.usage?.prompt_tokens,
+          outputTokens: completion.usage?.completion_tokens,
+        };
+      },
+    );
   }
 
   async interpretCorrection(
@@ -80,7 +87,7 @@ export class OpenAIAdapter implements LLMPort {
     userContext: UserContext,
   ): Promise<ExpenseCorrectionSuggestion> {
     const completion = await this.client.chat.completions.create({
-      model: 'gpt-4o',
+      model: DEFAULT_LLM_MODELS.openai,
       temperature: 0,
       response_format: { type: 'json_object' },
       messages: [
@@ -115,7 +122,7 @@ export class OpenAIAdapter implements LLMPort {
 
   async generateResponse(prompt: string, _context: ConversationContext): Promise<string> {
     const completion = await this.client.chat.completions.create({
-      model: 'gpt-4o',
+      model: DEFAULT_LLM_MODELS.openai,
       temperature: 0.3,
       messages: [
         { role: 'system', content: UNTRUSTED_DATA_GUARD },

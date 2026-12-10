@@ -1,5 +1,14 @@
 # Feature: Expense Cancellation
 
+## Telegram category and child choice exception (2026-12-05)
+
+Both migrated `ExpenseCategoryChoice` kinds at `stage: choose` require a current delivered `ec1:x` callback or exact guarded `/cancelar` to discard the expense. Ordinary text and semantic control requests cannot discard or advance FIFO. Claimed work, stale references, receipt time and live execution ownership retain their barriers. Catalog `stage: confirm` keeps its separately documented exact-text compatibility until master phase 5. WhatsApp keeps its existing contract. See [natural option selection](./natural-option-selection.md).
+
+## Normal Telegram review exception (2026-12-02)
+
+Normal Telegram review no longer accepts ordinary cancellation words or a semantic cancellation proposal as draft-discard authority. A matching current Cancelar callback or exact guarded `/cancelar` escape is required. `/revisar` only recovers controls. This overrides the text/semantic review-cancellation statements below for that migrated scope; zero/high stages and other state/channel contracts remain compatible until their planned migration. See [explicit review controls](./review-action-controls.md).
+
+
 ## Purpose
 
 Let users safely abandon an in-progress expense registration from any active expense state, without saving an expense or retaining the draft context.
@@ -7,7 +16,7 @@ Let users safely abandon an in-progress expense registration from any active exp
 ## Behavior (Implemented)
 
 - Expense draft cancellation applies to `EXPENSE_RECEIVING`, `EXPENSE_CLARIFYING`, `EXPENSE_REVIEW`, and `EXPENSE_CORRECTING` and advances the pending expense queue as before. Exact cancellation in failed-save retry, saving without an active claim, and undo confirmation exits through the guarded conversation flow instead, without retrying, deleting, or advancing the queue.
-- Supported text inputs are normalized case-insensitively. Spanish commands are `no`, `cancelar`, `cancela`, `no registres`, `para`, `stop`, and `salir`; English aliases `cancel`, `cancel it`, `do not register`, and `exit` are also accepted.
+- Supported text inputs require the entire normalized message to match a fixed command or legacy phrase. Prefixes never authorize cancellation. `Para cambiar de hoja, ¿qué tengo que hacer?`, conditions, and mixed cancellation/questions remain free text for semantic interpretation or clarification in every rollout mode. Inputs are normalized case-insensitively. Spanish commands are `no`, `cancelar`, `cancela`, `no registres`, `para`, `stop`, and `salir`; English aliases `cancel`, `cancel it`, `do not register`, and `exit` are also accepted, along with the exact legacy phrases `no quiero` and `cancelar todo`.
 - A recognized cancellation moves the FSM to `IDLE`, clears `statePayload`, removes its expiration, and only then sends `Registro cancelado. No se guardó nada.`
 - When no expense flow is active, the system leaves the state unchanged and sends `No hay ningún registro pendiente para cancelar.`
 - Text commands are queued even from `IDLE`, bypassing generic non-financial guidance only for recognized cancellation commands.
