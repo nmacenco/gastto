@@ -1,3 +1,10 @@
+import {
+  isMigratedSettingsCandidate,
+  fileChangeEvidence,
+  currentSettingsPresentation,
+  settingsTargetHash,
+  settingsSourceHash,
+} from '../../../application/services/settings-interactions';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { SettingsConfigurationActivation } from '../../../application/ports/SettingsConfigurationActivation';
@@ -7,11 +14,14 @@ import { normalizePaymentMethodName } from '../../../domain/entities/PaymentMeth
 class StaleSettingsConfiguration extends Error {}
 
 export class DrizzleSettingsConfigurationActivation implements SettingsConfigurationActivation {
-  constructor(private readonly db: PostgresJsDatabase<typeof schema>) {}
+  constructor(
+    private readonly db: PostgresJsDatabase<typeof schema>,
+    private readonly isExecutionCurrent?: (userId: string) => Promise<boolean>,
+  ) {}
 
   async execute(
     input: Parameters<SettingsConfigurationActivation['execute']>[0],
-  ): Promise<'activated' | 'stale'> {
+  ): ReturnType<SettingsConfigurationActivation['execute']> {
     const { candidate, expected, userId } = input;
     if (
       expected.expiry !== 'unexpired' ||
@@ -21,9 +31,9 @@ export class DrizzleSettingsConfigurationActivation implements SettingsConfigura
       candidate.mappings.length === 0 ||
       candidate.categories.length === 0
     )
-      return 'stale';
+      return { status: 'stale' };
     try {
-      await this.db.transaction(async (tx) => {
+      const result = await this.db.transaction(async (tx) => {
         const [state] = await tx
           .select()
           .from(schema.conversationStates)
@@ -43,12 +53,63 @@ export class DrizzleSettingsConfigurationActivation implements SettingsConfigura
           payload.fileId !== candidate.fileId ||
           payload.sheetName !== candidate.sheetName ||
           payload.stage !== 'payment_methods' ||
-          JSON.stringify(payload.categories) !== JSON.stringify(candidate.categories) ||
-          JSON.stringify(payload.mappings) !== JSON.stringify(candidate.mappings) ||
-          JSON.stringify(payload.paymentMethods) !== JSON.stringify(candidate.paymentMethods) ||
+          settingsTargetHash({ value: payload.categories }) !==
+            settingsTargetHash({ value: candidate.categories }) ||
+          settingsTargetHash({ value: payload.mappings }) !==
+            settingsTargetHash({ value: candidate.mappings }) ||
+          settingsTargetHash({ value: payload.paymentMethods }) !==
+            settingsTargetHash({ value: candidate.paymentMethods }) ||
           payload.executionClaim !== undefined
         )
           throw new StaleSettingsConfiguration();
+
+        const migrated =
+          payload.settingsInteractionVersion !== undefined ||
+          payload.settingsPresentation !== undefined ||
+          payload.settingsFileChange !== undefined ||
+          isMigratedSettingsCandidate(
+            {
+              ...state,
+              currentState: 'SETTINGS_CATEGORIES',
+              statePayload: payload,
+              revision: state.revision.toString(),
+            },
+            input.channel,
+          );
+        if (migrated) {
+          const presentation = currentSettingsPresentation({
+            ...state,
+            currentState: 'SETTINGS_CATEGORIES',
+            statePayload: payload,
+            revision: state.revision.toString(),
+          });
+          const authorization = input.authorization;
+          if (
+            !['file', 'sheet'].includes(String(payload.origin)) ||
+            candidate.accountChangeRequestId !== undefined ||
+            (payload.origin === 'file' &&
+              (input.channel !== 'telegram' || !fileChangeEvidence(payload))) ||
+            (payload.origin === 'sheet' && payload.settingsInteractionVersion !== 1) ||
+            candidate.provider !== 'google' ||
+            payload.fileName !== candidate.fileName ||
+            payload.headerRowIndex !== candidate.headerRowIndex ||
+            payload.accessVerifiedAt !== candidate.accessVerifiedAt.toISOString() ||
+            !presentation ||
+            presentation.screen !== 'payment' ||
+            !presentation.actions.includes('a') ||
+            !authorization ||
+            authorization.reference !== presentation.reference ||
+            !authorization.sourceMessageId ||
+            authorization.sourceMessageId.length > 200 ||
+            !Number.isFinite(Date.parse(authorization.receivedAt)) ||
+            Date.parse(authorization.receivedAt) < Date.parse(presentation.presentedAt!) ||
+            Date.parse(authorization.receivedAt) >= Date.parse(presentation.expiresAt) ||
+            presentation.sourceConfigId !== candidate.sourceConfigId ||
+            !this.isExecutionCurrent ||
+            !(await this.isExecutionCurrent(userId))
+          )
+            throw new StaleSettingsConfiguration();
+        }
 
         const [current] = await tx
           .select()
@@ -63,8 +124,20 @@ export class DrizzleSettingsConfigurationActivation implements SettingsConfigura
         if (
           !current ||
           current.id !== candidate.sourceConfigId ||
-          current.provider !== candidate.provider
+          current.provider !== candidate.provider ||
+          (migrated &&
+            ((payload.origin === 'sheet' && current.fileId !== candidate.fileId) ||
+              candidate.accountChangeRequestId !== undefined ||
+              currentSettingsPresentation({
+                ...state,
+                currentState: 'SETTINGS_CATEGORIES',
+                statePayload: payload,
+                revision: state.revision.toString(),
+              })?.sourceConfigHash !== settingsSourceHash(current)))
         )
+          throw new StaleSettingsConfiguration();
+
+        if (migrated && !(await this.isExecutionCurrent!(userId)))
           throw new StaleSettingsConfiguration();
 
         let accountChange: typeof schema.accessRequests.$inferSelect | null = null;
@@ -155,6 +228,8 @@ export class DrizzleSettingsConfigurationActivation implements SettingsConfigura
           });
         }
 
+        if (migrated && !(await this.isExecutionCurrent!(userId)))
+          throw new StaleSettingsConfiguration();
         const [deactivated] = await tx
           .update(schema.spreadsheetConfigs)
           .set({ isActive: false, updatedAt: new Date() })
@@ -225,11 +300,21 @@ export class DrizzleSettingsConfigurationActivation implements SettingsConfigura
             .delete(schema.candidateOAuthTokens)
             .where(eq(schema.candidateOAuthTokens.requestId, accountChange.id));
         }
+        const receiptPayload = migrated
+          ? {
+              settingsActivationReceipt: {
+                reference: input.authorization!.reference,
+                flowId: candidate.flowId,
+                configurationId: replacement.id,
+                committedAt: new Date().toISOString(),
+              },
+            }
+          : null;
         const [updated] = await tx
           .update(schema.conversationStates)
           .set({
             currentState: 'IDLE',
-            statePayload: null,
+            statePayload: receiptPayload,
             expiresAt: null,
             revision: sql`${schema.conversationStates.revision} + 1`,
             updatedAt: new Date(),
@@ -242,12 +327,24 @@ export class DrizzleSettingsConfigurationActivation implements SettingsConfigura
               gt(schema.conversationStates.expiresAt, sql`now()`),
             ),
           )
-          .returning({ userId: schema.conversationStates.userId });
+          .returning();
         if (!updated) throw new StaleSettingsConfiguration();
+        if (migrated && !(await this.isExecutionCurrent!(userId)))
+          throw new StaleSettingsConfiguration();
+        return {
+          status: 'activated' as const,
+          configurationId: replacement.id,
+          state: {
+            ...updated,
+            currentState: 'IDLE' as const,
+            statePayload: receiptPayload,
+            revision: updated.revision.toString(),
+          },
+        };
       });
-      return 'activated';
+      return result;
     } catch (error) {
-      if (error instanceof StaleSettingsConfiguration) return 'stale';
+      if (error instanceof StaleSettingsConfiguration) return { status: 'stale' };
       throw error;
     }
   }

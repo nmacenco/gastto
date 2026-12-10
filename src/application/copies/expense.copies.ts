@@ -1,3 +1,4 @@
+import { reviewControlsGuidance } from '../services/expense-review-controls';
 import { CANCEL_EXIT_HINT, composeMessage, type MessageBlocks } from './compose-message';
 import type { RecoveryContext } from '../services/recovery-context';
 function formatCategoryLabel(
@@ -40,6 +41,12 @@ export const expenseGuidanceBlocks = {
       'Escribí la corrección en lenguaje natural.\n\nPor ejemplo:\n• "no, fueron 15"\n• "ponlo en transporte"\n• "es comida, subcategoría restaurante"\n• "la subcategoría es supermercado"\n• "lo pagué con Visa" o "sin medio de pago"\n• "fue ayer"\n• "no, fueron 15 y es transporte" (varios campos en un solo mensaje).',
     exit: CANCEL_EXIT_HINT,
   }),
+  interpretationUnavailableReview: (): MessageBlocks => ({
+    explanation:
+      'No pude interpretar este mensaje. El gasto en revisión no cambió y este mensaje no se agregó a la cola.',
+    action: 'Volvé a enviar tu consulta, corrección o nuevo gasto.',
+    exit: CANCEL_EXIT_HINT,
+  }),
   ambiguousReview: (): MessageBlocks => ({
     action: '¿Confirmamos el registro tal como está o lo corregimos?',
     exit: CANCEL_EXIT_HINT,
@@ -52,15 +59,19 @@ export const expenseCopies = {
       explanation: highAmount
         ? 'Este monto supera notablemente tu gasto promedio. ¿Confirmamos que es correcto?'
         : '',
-      action: '¿Confirmamos? Responde *sí* o *corregir campo: valor*.',
-      exit: CANCEL_EXIT_HINT,
+      action: highAmount
+        ? '¿Confirmamos? Responde *sí* o *corregir campo: valor*.'
+        : reviewControlsGuidance,
+      exit: highAmount ? CANCEL_EXIT_HINT : '',
     }),
 
-  paymentUnresolved: () =>
+  paymentUnresolved: (explicitControls = false) =>
     composeMessage({
       explanation: 'Antes de guardar, elegí una opción:',
       action: '• medio de pago: Nombre\n• agregar medio de pago\n• sin medio de pago',
-      exit: CANCEL_EXIT_HINT,
+      exit: explicitControls
+        ? 'Podés tocar Corregir o Cancelar. Para recuperar los botones, enviá /revisar; para descartar, /cancelar.'
+        : CANCEL_EXIT_HINT,
     }),
   clarificationAmount: () => composeMessage(expenseGuidanceBlocks.clarificationAmount()),
   clarificationCurrency: () => composeMessage(expenseGuidanceBlocks.clarificationCurrency()),
@@ -76,6 +87,14 @@ export const expenseCopies = {
       explanation:
         'No pude confirmar el guardado por un problema de conexión.\n\nVerificá tu planilla antes de registrar el gasto nuevamente.',
       action: 'Respondé *reintentar* dentro de los próximos 10 minutos.',
+      exit: CANCEL_EXIT_HINT,
+    }),
+  saveNetworkFailureWithControls: () =>
+    composeMessage({
+      explanation:
+        'No pude confirmar el guardado por un problema de conexión.\n\nVerificá tu planilla antes de registrar el gasto nuevamente.',
+      action:
+        'Usá los botones de este mensaje para reintentar o reconfigurar dentro de los próximos 10 minutos.',
       exit: CANCEL_EXIT_HINT,
     }),
   financialOutcomeUnknown: () =>
@@ -139,6 +158,11 @@ export const expenseCopies = {
       explanation: 'Ya tenés 3 gastos en curso.',
       action: 'Confirmá o cancelá el actual antes de agregar otro.',
     }),
+  expenseQueued: (pendingCount: 1 | 2) =>
+    composeMessage({
+      explanation: `Agregué el gasto a la cola. Tenés ${pendingCount} gasto${pendingCount === 1 ? '' : 's'} en espera.`,
+      action: 'Primero terminá o cancelá el gasto actual. Después seguimos con el siguiente.',
+    }),
   expenseQueueNotice: (pendingCount: 1 | 2) =>
     `Tenés ${pendingCount} gasto${pendingCount === 1 ? '' : 's'} pendiente${pendingCount === 1 ? '' : 's'}. Vamos con el siguiente:`,
   expenseQueueNonFinancialReminder: (pendingCount: number) =>
@@ -193,7 +217,8 @@ export const expenseCopies = {
       | 'correction_not_interpretable'
       | 'invalid_subcategory'
       | 'correction_cycle_limit'
-      | 'dispatch_failed',
+      | 'dispatch_failed'
+      | 'router_failure',
   ) =>
     reason === 'ambiguous_intent' || reason === 'mixed_intents'
       ? composeMessage({
@@ -229,6 +254,28 @@ export const expenseCopies = {
     composeMessage({
       explanation: `¿Querés eliminar '${concept.slice(0, 80)}, ${amount} ${currency}' registrado a las ${savedAt.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}?`,
       action: 'Respondé sí.',
+      exit: CANCEL_EXIT_HINT,
+    }),
+  undoConfirmationWithControls: (
+    concept: string,
+    amount: number,
+    currency: string,
+    savedAt: Date,
+  ) =>
+    composeMessage({
+      explanation: `¿Querés eliminar '${concept.slice(0, 80)}, ${amount} ${currency}' registrado a las ${savedAt.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}?`,
+      action: 'Usá los botones de este mensaje para confirmar o cancelar.',
+    }),
+  undoControlsGuidance: () =>
+    composeMessage({
+      explanation: 'Escribir una respuesta no elimina ningún registro.',
+      action:
+        'Para deshacer el último gasto usá el botón Deshacer de su mensaje, o escribí deshacer para recibir una confirmación con botones.',
+    }),
+  undoPendingGuidance: () =>
+    composeMessage({
+      explanation: 'Hay una eliminación pendiente de confirmación.',
+      action: 'Usá los botones de su mensaje para eliminarla o cancelarla.',
       exit: CANCEL_EXIT_HINT,
     }),
   undoCancelled: () => 'No se eliminó ningún registro.',

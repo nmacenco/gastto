@@ -46,7 +46,7 @@ Telegram approval is opt-in with `ACCESS_APPROVAL_ENABLED=true`. When enabled, `
 | `SEMANTIC_ROUTER_PROVIDER`                     | Server | No       | Deprecated compatibility input, ignored at runtime. Use `LLM_PROVIDER` for every AI capability.                                                                                                                                                                                                          |
 | `SEMANTIC_ROUTER_MODEL`                        | Server | No       | Deprecated compatibility input, ignored at runtime. Routing uses the selected provider model.                                                                                                                                                                                                                               |
 | `SEMANTIC_ROUTER_TIMEOUT_MS`                   | Server | No       | Router deadline from 1 through 29,000 ms, below the 30-second lock-renewal interval. Defaults to `10000`.                                                                                                                                                                                      |
-| `SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS`            | Server | No       | Structured router output cap from 64 through 4,096. Defaults to `256`.                                                                                                                                                                                                                         |
+| `SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS`            | Server | No       | Structured router completion cap from 64 through 4,096, including reasoning for reasoning models. Defaults to `256`; the opt-in `compose.local.semantic.yml` trial explicitly sets `1024`.                                                                                                                                                                                                                         |
 
 **Security note**: All secrets are server-side only. No env var is exposed to the client.
 
@@ -199,8 +199,8 @@ files or print key values to run evaluations.
 
 ## Runtime semantic routing modes
 
-Runtime routing is independent from the extraction-provider preference and the
-standalone evaluator. All states, cohorting, and sampling default off. `shadow`
+Runtime routing shares primary AI selection with extraction and keeps its own
+rollout, deadlines and the isolated standalone evaluator. All states, cohorting, and sampling default off. `shadow`
 may spend provider capacity but cannot change the deterministic route. `enabled`
 can execute the delivered expense capability matrix in `IDLE`,
 `EXPENSE_RECEIVING`, `EXPENSE_CLARIFYING`, `EXPENSE_REVIEW`, `EXPENSE_CORRECTING`,
@@ -238,4 +238,16 @@ Security CI runs both `pnpm security:audit` (production) and `pnpm security:audi
 
 `resolvePrimaryLLM` supplies one primary provider, model and credential to the shared LLM port and semantic router. `LLM_PROVIDER=groq` uses `GROQ_API_KEY` and `GROQ_MODEL` for both; it requires no OpenAI credential for routing. NVIDIA uses `NVIDIA_MODEL`, OpenAI uses the shared `gpt-4o` default, and Anthropic uses the shared `claude-sonnet-4-20250514` default. Auto precedence is unchanged. Legacy `SEMANTIC_ROUTER_PROVIDER` and `SEMANTIC_ROUTER_MODEL` values remain accepted but cannot override the selected primary.
 
-Task-specific prompts, token budgets, deadlines and validators remain separate. The existing `LLM_FALLBACK_PROVIDER` remains an extraction-only backup; routing fails closed on primary-provider errors and does not silently switch credentials. State/cohort/sample flags still control whether routing runs. Bootstrap emits `semantic_router_provider_selection` with provider/model only; decision telemetry uses the actual provider/model and runtime prompt version `semantic-router-v5`. The standalone OpenAI evaluator still requires its explicit OpenAI snapshot and does not configure application runtime selection. See [shared AI selection ADR](../adr/2026-11-29-shared-llm-provider-selection.md).
+Task-specific prompts, token budgets, deadlines and validators remain separate. The existing `LLM_FALLBACK_PROVIDER` remains an extraction-only backup; routing fails closed on primary-provider errors and does not silently switch credentials. State/cohort/sample flags still control whether routing runs. Bootstrap emits `semantic_router_provider_selection` with provider/model only; decision telemetry uses the actual provider/model and runtime prompt version `semantic-router-v7`. The standalone OpenAI evaluator still requires its explicit OpenAI snapshot and does not configure application runtime selection. See [shared AI selection ADR](../adr/2026-11-29-shared-llm-provider-selection.md).
+
+
+## Contextual help rollout
+
+Help reuses the shared primary AI selection and current semantic state/cohort/sample controls; no new provider setting or fallback is added. `IDLE/default` and presented `EXPENSE_REVIEW/default` can dispatch the read-only help action when enabled. After identity, approval and financial barriers, informational proposals may run before OAuth admission; only validated help replies bypass that admission. Off/shadow keep deterministic replies, and state-level rollback also disables other semantic capabilities in the same state. See [contextual help](../features/contextual-help.md). No rollout setting is enabled by the implementation.
+
+
+For semantic routing, the exact Groq models `openai/gpt-oss-20b` and `openai/gpt-oss-120b` receive `reasoning_effort: low`. The adapter honors `SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS` without silently raising it. Other Groq models do not receive that option. This is a protocol profile of the shared selected model, not provider selection per task; extraction settings are unaffected. Generation-validation errors remain failed proposals, without retry, output salvage or fallback. See the [provider-profile ADR](../adr/2026-11-30-bound-groq-semantic-reasoning.md).
+
+## Groq correction profile (2026-12-05)
+
+The correction call has its own `groq-correction-v2` profile: exact GPT-OSS 20b/120b use low reasoning, strict JSON-schema output and 1,024 completion tokens; other Groq models retain JSON-object mode, 512 tokens and no reasoning override. Correction uses a fixed 30-second SDK timeout and no retries. Neither `SEMANTIC_ROUTER_MAX_OUTPUT_TOKENS` nor `LLM_EXTRACTION_TIMEOUT_MS` controls correction. See [the scoped decision](../adr/2026-12-05-bound-groq-correction-output.md). Failed correction diagnostics exclude prompts, names, response bodies and credentials.

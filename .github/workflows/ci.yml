@@ -41,6 +41,18 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Typecheck tests
+        run: pnpm typecheck:tests
+
+      - name: Architecture boundaries (ARCH-01)
+        run: pnpm arch:check
+
+      - name: Quality script tests
+        run: pnpm quality:test
+
+      - name: File size ratchet (MAINT-02)
+        run: pnpm quality:file-size
+
       - name: Build
         run: pnpm build
 

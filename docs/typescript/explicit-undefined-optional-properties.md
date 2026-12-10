@@ -2,7 +2,7 @@
 
 ## Convention
 
-When `exactOptionalPropertyTypes` is enabled in `tsconfig.json`, optional properties (`?:`) must explicitly include `| undefined` in their type if the property can be assigned `undefined` at runtime. This ensures optional properties are assignable from expressions of type `string | undefined`.
+The normative optional-property requirement is [TS-01](../engineering/quality-rules.md#ts-01-honest-typescript-contracts). The examples below illustrate a contract that accepts an explicit undefined value; a contract that accepts omission only may intentionally use `username?: string`.
 
 ## Benefits
 
@@ -21,7 +21,7 @@ export interface HandleStartCommandInput {
 }
 ```
 
-### Bad: Missing `| undefined`
+### Omission-only contract: not assignable from explicit undefined
 
 ```typescript
 export interface HandleStartCommandInput {

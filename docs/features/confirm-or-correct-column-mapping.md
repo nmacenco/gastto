@@ -2,6 +2,8 @@
 
 ## Settings destination changes
 
+Migrated Telegram sheet/file changes follow [contextual settings](./contextual-settings-entry.md) and [the typed column assignment decision](../adr/2026-12-08-validate-contextual-settings-column-assignments.md). They accept a single contextual assignment such as `medio de pago columna 1` or `medio_pago=1`, including omitted fields. The application resolves the literal reference against the reviewed headers and rejects occupied targets without displacement. Invalid edits preserve current controls and produce one explanation. Mapping/category continuations and final activation each require their own current button. The legacy written confirmation and displacement behavior below remains scoped to unmarked WhatsApp/account replacement.
+
 The `SETTINGS_MAPPING` path keeps its candidate mapping in the guarded conversation payload, scoped by flow ID and proposal ID. It asks whether column positions are unchanged. For a sheet change within the same file, “Sí” reuses saved positions only when the recorded header row and normalized headers match the new sheet; otherwise it infers a fresh proposal. A different file always gets fresh inference. “No” also starts fresh inference. The user may correct a field with `campo=número` and confirm with `confirmar`. Corrections replace ownership of the selected column within the candidate; they never write the active configuration or the onboarding correction cache. The confirmed candidate advances to `SETTINGS_CATEGORIES`, where activation persists the full new version.
 
 ## Overview

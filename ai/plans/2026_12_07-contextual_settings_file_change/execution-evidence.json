@@ -1,0 +1,208 @@
+{
+  "recordVersion": 1,
+  "date": "2026-12-07",
+  "source": {
+    "head": "091bdb3139eadb720aac1ccc21d6887adcd65cce",
+    "workspace": "/home/nicolasmacenco/NICO/gastto",
+    "trackedPatchCommand": "git diff --binary -- src tests compose.local.semantic.yml evals",
+    "trackedPatchSha256": "956831ea796385386998dc86ef1804d4bcd5f96193c87ec222ef3e71a04a0165",
+    "newSourceFiles": {
+      "src/application/services/settings-file-reference.ts": "eec26911fbc21331abe83c771ee72593ec44919188765d2fbe4a96b97b859e99"
+    },
+    "stagedDiffSha256": "e402780e6f637572ffce44e72beb245673894f877f2b3309a4cfc2d2ec538b30",
+    "indexUnchanged": true
+  },
+  "graph": {
+    "project": "home-nicolasmacenco-NICO-gastto",
+    "tier": "Verify",
+    "generation": "2026-12-07T16:30:26Z",
+    "materialPathsChecked": 20,
+    "coverage": "matching metadata; no recorded gap; best-effort only"
+  },
+  "checks": [
+    {
+      "name": "typecheck",
+      "command": "node_modules/.bin/tsc --noEmit",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "name": "lint",
+      "command": "node_modules/.bin/eslint 'src/**/*.ts'",
+      "status": "passed",
+      "exitCode": 0,
+      "note": "Existing Node MODULE_TYPELESS_PACKAGE_JSON configuration warning; no lint errors."
+    },
+    {
+      "name": "affected application/router/evaluation",
+      "command": "node_modules/.bin/vitest run src/application/use-cases/spreadsheet/SettingsControls.spec.ts src/application/use-cases/spreadsheet/SettingsDestinationFlow.spec.ts src/application/services/semantic-router src/infrastructure/adapters/llm/OpenAISemanticRouterAdapter.spec.ts src/infrastructure/adapters/llm/createConfiguredSemanticRouter.spec.ts src/application/use-cases/evaluation",
+      "status": "passed",
+      "files": 18,
+      "passed": 362
+    },
+    {
+      "name": "worker",
+      "command": "node_modules/.bin/vitest run src/interfaces/workers/message.worker.spec.ts",
+      "status": "passed",
+      "passed": 310
+    },
+    {
+      "name": "CLI and manifest",
+      "command": "node_modules/.bin/vitest run src/interfaces/cli/evaluateSemanticRouter.spec.ts src/interfaces/cli/semanticCorpusManifest.spec.ts",
+      "status": "passed",
+      "passed": 24
+    },
+    {
+      "name": "disposable PostgreSQL activation",
+      "command": "RUN_POSTGRES_INTEGRATION=true node_modules/.bin/vitest run src/infrastructure/db/repositories/DrizzleSettingsConfigurationActivation.integration.spec.ts",
+      "status": "passed",
+      "passed": 37,
+      "infrastructure": "Testcontainers postgres:16-alpine; no live provider"
+    },
+    {
+      "name": "six affected real PostgreSQL/Redis workflows",
+      "command": "DOTENV_CONFIG_PATH=/dev/null node_modules/.bin/vitest run tests/integration/semantic-router-expense-flows.integration.spec.ts -t 'routes settings entry and the complete sheet|completes file|file selection after actual|old Telegram file payload' --testTimeout=30000",
+      "status": "passed",
+      "passed": 6,
+      "skippedByNameFilter": 89,
+      "note": "A later bounded workflow run also executes these against the final source."
+    },
+    {
+      "name": "global suite except separately run expense workflows",
+      "command": "DOTENV_CONFIG_PATH=/dev/null node_modules/.bin/vitest run --exclude tests/integration/semantic-router-expense-flows.integration.spec.ts --maxWorkers=2 --testTimeout=30000 --reporter=dot",
+      "status": "passed_with_skips",
+      "passed": 3393,
+      "skipped": 139,
+      "filesPassed": 220,
+      "filesSkipped": 13,
+      "note": "Default conditional suites retain their opt-in skips. The material PostgreSQL activation suite was explicitly enabled and passed separately."
+    },
+    {
+      "name": "bounded real PostgreSQL/Redis expense workflow suite",
+      "command": "DOTENV_CONFIG_PATH=/dev/null node_modules/.bin/vitest run tests/integration/semantic-router-expense-flows.integration.spec.ts --testTimeout=30000 --reporter=verbose -t '^(?!.*(handles the reported unknown-child correction through real Groq HTTP adaptation|fails closed on provider timeout without expense, queue, or spreadsheet effects)).*$'",
+      "status": "passed_with_name_filter",
+      "passed": 91,
+      "skippedByNameFilter": 4,
+      "note": "Three HTTP adaptation modes plus one timeout case were filtered; provider_error mode was then run separately."
+    },
+    {
+      "name": "controlled local HTTP provider_error fixture",
+      "command": "DOTENV_CONFIG_PATH=/dev/null node_modules/.bin/vitest run tests/integration/semantic-router-expense-flows.integration.spec.ts --testTimeout=30000 -t 'real Groq HTTP adaptation \\(provider_error\\)'",
+      "status": "passed",
+      "passed": 1,
+      "skippedByNameFilter": 94
+    },
+    {
+      "name": "three isolated timeout fixtures",
+      "command": "DOTENV_CONFIG_PATH=/dev/null node_modules/.bin/vitest run tests/integration/semantic-router-expense-flows.integration.spec.ts --testTimeout=30000 --reporter=verbose -t '(real Groq HTTP adaptation \\((stop|length)\\)|fails closed on provider timeout without expense, queue, or spreadsheet effects)'",
+      "status": "passed",
+      "passed": 3,
+      "skippedByNameFilter": 92
+    },
+    {
+      "name": "changed-document local links",
+      "status": "passed",
+      "checked": 303,
+      "missing": []
+    },
+    {
+      "name": "diff whitespace",
+      "command": "git diff --check",
+      "status": "passed"
+    },
+    {
+      "name": "affected control/flow/transaction formatting",
+      "command": "node_modules/.bin/prettier --check src/application/services/settings-file-reference.ts src/application/services/settings-interactions.ts src/application/services/settings-screen.ts src/application/use-cases/spreadsheet/SettingsDestinationFlow.ts src/application/use-cases/spreadsheet/SettingsDestinationFlow.spec.ts src/application/use-cases/spreadsheet/RequestSettingsControls.ts src/application/use-cases/spreadsheet/DispatchSettingsInteraction.ts src/infrastructure/db/repositories/DrizzleSettingsConfigurationActivation.ts src/infrastructure/db/repositories/DrizzleSettingsConfigurationActivation.integration.spec.ts",
+      "status": "passed"
+    }
+  ],
+  "offlineEvaluation": [
+    {
+      "reportVersion": "semantic-evaluation-v4",
+      "datasetVersion": "semantic-corpus-v16",
+      "contractVersion": "semantic-contract-v11",
+      "policyVersion": "semantic-policy-v12",
+      "sourceVersion": "aa56c9bf53ab25cba556a59cc3a0cb6d6b350e2bde6e152b015885a68402ccb8",
+      "routerVersions": [
+        "offline:protocol-fixture:none"
+      ],
+      "artifactDigests": {
+        "dataset": "f55efa4f2e9f971dec84970a13e5e0b006882ac73185422840b8437c785bd93d",
+        "responses": "d5d6c2d86f01848e37ee54ac5173aea1d99c39488829fdb9cbba63de3d61fbc7"
+      },
+      "complete": true,
+      "passed": true,
+      "counts": {
+        "total": 653,
+        "language": 215,
+        "protocol": 434,
+        "deterministicOnly": 4
+      },
+      "mode": "offline",
+      "evidence": "protocol_fixture_replay",
+      "mismatchedCaseIds": [],
+      "split": "development",
+      "command": "DOTENV_CONFIG_PATH=/dev/null node --import tsx src/interfaces/cli/evaluateSemanticRouter.ts --dataset evals/semantic-router/corpus.json --responses evals/semantic-router/corpus-responses.json --split development --output /tmp/settings-file-eval-development-final.json"
+    },
+    {
+      "reportVersion": "semantic-evaluation-v4",
+      "datasetVersion": "semantic-corpus-v16",
+      "contractVersion": "semantic-contract-v11",
+      "policyVersion": "semantic-policy-v12",
+      "sourceVersion": "aa56c9bf53ab25cba556a59cc3a0cb6d6b350e2bde6e152b015885a68402ccb8",
+      "routerVersions": [
+        "offline:protocol-fixture:none"
+      ],
+      "artifactDigests": {
+        "dataset": "f55efa4f2e9f971dec84970a13e5e0b006882ac73185422840b8437c785bd93d",
+        "responses": "d5d6c2d86f01848e37ee54ac5173aea1d99c39488829fdb9cbba63de3d61fbc7"
+      },
+      "complete": true,
+      "passed": true,
+      "counts": {
+        "total": 59,
+        "language": 58,
+        "protocol": 1,
+        "deterministicOnly": 0
+      },
+      "mode": "offline",
+      "evidence": "protocol_fixture_replay",
+      "mismatchedCaseIds": [],
+      "split": "held_out",
+      "command": "DOTENV_CONFIG_PATH=/dev/null node --import tsx src/interfaces/cli/evaluateSemanticRouter.ts --dataset evals/semantic-router/corpus.json --responses evals/semantic-router/corpus-responses.json --split held_out --output /tmp/settings-file-eval-held-out-final.json"
+    }
+  ],
+  "attemptsAndLimitations": [
+    "pnpm run typecheck exited before compiler execution: ERR_PNPM_LOCKFILE_WRITE_FILE; used installed executable equivalents as the plan permits.",
+    "tsx CLI could not bind its local IPC pipe; node --import tsx ran the same offline evaluator successfully.",
+    "Initial default-timeout workflow run: 87 passed, 6 timed out. Both global Docker attempts were interrupted after unrelated HTTP fixtures stalled. Their old fixture failures were not counted as passes.",
+    "A full sandbox run reported 3276 passed, 12 failed, 336 skipped: mandatory Docker/socket restrictions plus stale CLI counts and worker signature assertions. Those assertions were corrected and passed targeted replay; the expanded run with the required permissions then passed except separately filtered workflow cases.",
+    "No live provider/model accuracy, measured coverage percentage, chat/operator acceptance, budget or promotion result is established.",
+    "All three previously timed-out HTTP fixtures subsequently passed isolated with a 30-second test timeout and no concurrent suites. No remaining workflow exclusion is hidden; all 95 cases passed across disjoint batches. The 139 default conditional skips in the other-suite run are not reported as passes."
+  ],
+  "manualAcceptance": {
+    "requested": true,
+    "ownerResult": null,
+    "status": "pending owner Spanish/operator trial results"
+  },
+  "externalOperations": {
+    "applicationContainerRecreated": false,
+    "productionRollout": false,
+    "gitStaged": false,
+    "gitCommitted": false,
+    "gitPublished": false,
+    "privateConversationExported": false
+  },
+  "workflowPartitionSummary": {
+    "status": "all 95 default-enabled real PostgreSQL/Redis expense workflow cases passed on the final source across disjoint batches",
+    "batches": [
+      91,
+      1,
+      3
+    ],
+    "singleUninterruptedFullRun": false,
+    "globalOtherSuitePassed": 3393,
+    "globalOtherSuiteDefaultSkipped": 139,
+    "conditionalPostgresActivationPassedSeparately": 37
+  }
+}

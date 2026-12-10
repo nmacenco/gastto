@@ -43,6 +43,20 @@ function buildConversationState(overrides: Partial<ConversationState> = {}): Con
 }
 
 describe('TransitionConversationState', () => {
+  it('cannot reopen an invalidated same-user context through a nested scope', async () => {
+    const observed = buildConversationState();
+    const useCase = new TransitionConversationState(buildMockRepo());
+    const nested = vi.fn();
+    await useCase.runWithState(observed, async () => {
+      useCase.invalidateExecution(observed.userId);
+      await expect(useCase.runWithState(observed, nested)).rejects.toBeInstanceOf(
+        StaleConversationStateError,
+      );
+      expect(useCase.currentState(observed.userId)).toBeNull();
+    });
+    expect(nested).not.toHaveBeenCalled();
+    expect(mockTransition).not.toHaveBeenCalled();
+  });
   beforeEach(() => {
     vi.clearAllMocks();
   });

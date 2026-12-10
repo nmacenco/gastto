@@ -1,3 +1,9 @@
+import type { RequestExpenseChoiceControls } from '../application/use-cases/expense/RequestExpenseChoiceControls';
+import type { DispatchExpenseChoiceSelection } from '../application/use-cases/expense/DispatchExpenseChoiceSelection';
+import type { ListExpenseCategories } from '../application/use-cases/expense/ListExpenseCategories';
+import type { GetCurrentSpreadsheetDestination } from '../application/use-cases/conversation/GetCurrentSpreadsheetDestination';
+import type { RequestExpenseReviewControls } from '../application/use-cases/expense/RequestExpenseReviewControls';
+import type { GetContextualHelp } from '../application/use-cases/conversation/GetContextualHelp';
 // LAYER: Bootstrap
 // Shared types for the decomposed bootstrap modules.
 
@@ -42,6 +48,7 @@ import type { RegisterExpenseUseCase } from '../application/use-cases/expense/Re
 import type { ResolveExpensePaymentMethod } from '../application/use-cases/expense/ResolveExpensePaymentMethod';
 import type { DispatchExpenseSemanticAction } from '../application/use-cases/expense/DispatchExpenseSemanticAction';
 import type { DispatchControlSemanticAction } from '../application/use-cases/expense/DispatchControlSemanticAction';
+import type { FinancialControlPresenter } from '../application/ports/output/financial-control.presenter';
 import type { PresentUndoConfirmation } from '../application/use-cases/expense/PresentUndoConfirmation';
 import type { DispatchOptionSelection } from '../application/use-cases/spreadsheet/DispatchOptionSelection';
 import type { CompleteExpenseClarification } from '../application/use-cases/expense/CompleteExpenseClarification';
@@ -167,6 +174,10 @@ export interface GoogleOAuthFeature {
 
 /** Structured dependency graph assembled at bootstrap time. */
 export interface Dependencies {
+  getCurrentSpreadsheetDestination?: GetCurrentSpreadsheetDestination | undefined;
+  listExpenseCategories?: ListExpenseCategories | undefined;
+  requestExpenseReviewControls?: RequestExpenseReviewControls;
+  getContextualHelp?: GetContextualHelp;
   /** Drizzle ORM database handle. */
   db: DrizzleDatabase;
   /** Redis connection used by BullMQ and repositories. */
@@ -190,6 +201,8 @@ export interface Dependencies {
   categoryVocabularyRepo: DrizzleCategoryVocabularyRepository;
   settingsVocabularyFlow?: SettingsVocabularyFlow;
   resolveExpensePaymentMethod?: ResolveExpensePaymentMethod;
+  requestExpenseChoiceControls?: RequestExpenseChoiceControls | null;
+  dispatchExpenseChoiceSelection?: DispatchExpenseChoiceSelection | null;
   resolveExpenseCategoryChoice?: ResolveExpenseCategoryChoice;
   userCategoryRepo: DrizzleUserCategoryRepository;
   expenseRecordRepo: DrizzleExpenseRecordRepository;
@@ -245,6 +258,7 @@ export interface Dependencies {
   resolveExpenseReviewReply: ResolveExpenseReviewReplyUseCase;
   undoLastExpense?: UndoLastExpenseUseCase;
   presentUndoConfirmation: PresentUndoConfirmation;
+  financialControlPresenter?: FinancialControlPresenter | null;
   retryExpenseSave: RetryExpenseSaveUseCase;
   expenseSummaryPresenterFactory: (
     messaging: MessagingOutputPort,

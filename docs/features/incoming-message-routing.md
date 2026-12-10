@@ -1,6 +1,19 @@
 # Feature: Receive, Parse and Route Incoming Messages
 
-With Telegram access approval enabled, the message worker handles pending email requests and approved `continuar` before semantic observation or expense routing. This prevents shadow router model calls before a usable Google OAuth credential exists. See [Telegram access approval](./telegram-access-approval.md).
+## Telegram category and child choice routing (2026-12-05)
+
+[Natural option selection](./natural-option-selection.md) migrates valid category and parent-scoped child `choose` to synthetic `EXPENSE_CORRECTING/category-choice` and `EXPENSE_CORRECTING/subcategory-choice`. Child projection requires the exact active reviewed parent; only displayed child positions/labels enter model context. Enabled admitted text, including numbers, former lexical commands and settings-looking replies, reaches the existing router. Only grounded `select_option`, request-only `request_choice_controls` and bounded clarification/out-of-scope are eligible. Ordinary correction and catalog-confirmation payloads do not inherit this capability. WhatsApp retains lexical compatibility.
+
+Typed `ec1` callbacks are normalized to the additive strict `{ choice: string }` job member and dispatched without router calls after messaging identity/access/claim/lease barriers. Exact `/opciones` and `/cancelar` use the same local recovery barriers without OAuth/model prerequisites. Legacy choose payloads are re-presented without applying their queued reply. Off/shadow/cohort changes retain controls/recovery and cannot restore retired written selection/discard. The expense-owned dispatcher reuses the shared reference resolver; file/sheet dispatch remains spreadsheet-owned. Existing protocol/account entries remain bounded as before. This section supersedes broad legacy command/bypass descriptions below only for the migrated choice scope.
+
+## Normal Telegram review routing (2026-12-02)
+
+The [explicit review-control contract](./review-action-controls.md) migrates normal `EXPENSE_REVIEW/default`. Admitted conversational text reaches the existing router before lexical settings/cancel/payment/confirmation branches in enabled mode. The strict `request_review_controls` action only requests current controls; it cannot save or discard. Snapshot-bound payment correction uses the application dispatcher and separate catalog consent. Current callbacks and exact `/revisar` / `/cancelar` bypass the model after the ordinary identity/access/claim/lease barriers.
+
+Action presenters expose successful/failed delivery; only the same successfully delivered binding can be recorded presented. Actual Redis-token checks span relevant processing awaits and application writes/effects. Router off/shadow/cohort changes retain explicit authorization and do not restore retired review text commands. Zero/high reviews and other states/channels remain explicit compatibility scopes. Current versions are `semantic-contract-v7`, `semantic-policy-v8`, runtime `semantic-router-v10` and isolated evaluator `semantic-openai-v9`; earlier versioned records below are historical.
+
+
+With Telegram access approval enabled, pending email requests and exact `continuar` retain their existing admission paths. Approved users may receive read-only [contextual help](./contextual-help.md) before OAuth admission; all other effects still require ordinary admission and current-state validation. Unapproved users receive no semantic call. See [Telegram access approval](./telegram-access-approval.md).
 
 After identity and access approval, exact cancellation of an active flow is routed through its guarded FSM handler before the missing-credential gate. Financial claims retain priority. With missing credentials, exact `continuar` starts or renews OAuth only from `IDLE`, `ONBOARDING_START`, or `ONBOARDING_DRIVE`; other active states receive an explicit safe-exit instruction.
 
@@ -172,18 +185,19 @@ Shared recovery now accepts explicit `MessageBlocks` instead of scanning text fo
 The contention-exhaustion notice separates the processing explanation from the safe-resend instruction; it does not automatically retry the original message. See [conversational message formatting](./conversational-message-formatting.md) for scope and intentional exceptions.
 
 
-## Category queries during expense review
+## Current data queries from idle and review
 
-With `EXPENSE_REVIEW` semantic routing enabled for the user's cohort, the model receives the original message, the projected current review and the allowed actions. A question such as “¿Qué categorías tengo?” or “¿Con qué categorías puedo clasificar este gasto?” can propose the strict parameterless `list_expense_categories` action. A query mixed with a correction or confirmation must propose `request_clarification` with `mixed_intents`. The prompt requests this distinction; live model quality still requires the trial tracked in `ai/plans/2026_11_28-category_choice_recovery/2026_11_28-category_choice_recovery-plan.md`.
+Telegram `IDLE/default` and successfully presented, unexpired `EXPENSE_REVIEW/default` can propose `list_expense_categories` or `get_current_destination`. Both actions are strict and parameterless; application context supplies identity and the active configuration. Category queries no longer use the expense-mutation dispatcher. One `query_action` handoff owns both reads.
 
-The worker dispatches one validated application operation. It checks the current conversation revision, expiry, execution ownership and successfully presented review before reading. `ListExpenseCategories` resolves the messaging identity again, derives the active destination from the authenticated user, and reads active category rows for that destination. Inactive rows and rows belonging to another destination are excluded. The destination and conversation snapshot are checked again after the lookup; outdated results are discarded.
+The informational admission exception runs after identity/access/deletion/deduplication/lock barriers and before OAuth or automatic setup. Queries need no credential-object read, token refresh or live spreadsheet request. A failed/mixed/ambiguous proposal can return bounded clarification before OAuth; non-query effect proposals still require ordinary admission and fresh dispatch checks. The already observed turn is reused without a second model call. Unapproved accounts retain their existing access-input path without interpretation.
 
-The application returns `available` with actual labels, `empty`, `missing_configuration`, or `unavailable`. Controlled Spanish replies present these results and explain how to continue correcting or explicitly confirming the expense. No model-generated category names enter the reply. This read does not change the draft, conversation revision, review binding, expiry or pending queue, and cannot save an expense or mutate the catalog. Exact confirmations and callbacks retain their existing authorization paths.
+Operations re-resolve messaging identity and validate current scope, state/revision/expiry/claims, continuous execution ownership and configuration identity/value/version before and after reads. Catalog responses exclude foreign/inactive entries and compare active-row projections across lookup. Results distinguish actual values, empty catalog, missing configuration, stale/invalid context and unavailable reads. Replies describe stored data, never invented values or a live-access guarantee.
 
-Off mode uses existing deterministic behavior; shadow mode records the proposal without dispatching the read. Switching an active review back to off therefore stops category tool dispatch. Enabled dispatch observations use `semantic_router_observation` with `proposedAction`, `toolDispatched` and `toolResultCode`, without labels or raw user text. Contract, policy and prompt versions are `semantic-contract-v3`, `semantic-policy-v4` and runtime `semantic-router-v5` (the standalone OpenAI evaluator retains `semantic-openai-v4`). The evaluation corpus is `semantic-corpus-v7` with `semantic-labels-v7`, adding the new protocol column and Spanish development examples. Prior release reports remain historical evidence and do not establish acceptance of these versions.
+Queries preserve draft/stage/binding/presentation/deadline/reminders/queue/configuration, including zero/high review stages. The sole existing housekeeping exception removes one-message immediate-undo eligibility once before snapshot capture. No read authorizes save/discard/retry/deletion, enters settings or stores an intent. Corrections invalidate older controls through the existing review contract. Normal Telegram review retains callback/formal-command authorization; zero/high migration remains the separate pending 2a slice.
 
-Verification covers strict tool arguments, active and foreign catalog filtering, lookup failures, stale/expired/unpresented reviews and post-read races. The database-backed webhook suite covers both Spanish questions, duplicate ingestion, mixed-intent clarification, correction followed by exactly one explicit save, and rollback to shadow/off. Router responses in automated tests are controlled fixtures; they do not measure live language understanding.
+Shadow observes without query dispatch; off skips semantic query dispatch. Current controls retain their existing authorization independently of router mode. Tool observations separate proposal, dispatch/result and delivery; no raw messages, catalog/destination names, credentials or payloads are logged. Failed delivery never replays effects. Current versions are contract v6, policy v7, runtime prompt v9, evaluator prompt v8 and corpus/labels v11 (308 development, 59 held-out). Fixture agreement is not provider accuracy or rollout approval.
 
+See [current data queries](./current-data-queries.md) for the application interfaces, scope and acceptance limits. Historical provider/help observations below retain their original provenance.
 
 ## Shared AI provider selection (2026-11-29)
 
@@ -192,3 +206,42 @@ Semantic routing now uses the same primary provider, model and credential as exp
 The infrastructure factory translates OpenAI/Groq strict JSON Schema, NVIDIA JSON mode, and Anthropic's forced single tool proposal into the same closed decision schema. Vendor formatting does not execute a tool. Common validation rejects extra arguments, malformed output, multiple/unsolicited tool calls and oversized/truncated responses. Timeouts, cancellation and schema failures preserve existing fail-closed worker behavior. Metadata identifies the provider actually called. Provider-specific support is covered by mocked HTTP contracts; live compatibility must be validated for the deployed model before expanding a rollout.
 
 The off/shadow/enabled flags, per-state action policy, snapshot checks and deterministic financial authorization are unchanged. The initial-extraction fallback remains extraction-specific. A routing failure cannot silently invoke a different provider or authorize a financial write. The standalone OpenAI evaluator remains an explicit isolated evaluation tool, separate from runtime selection.
+
+
+## Contextual-help dispatch
+
+The existing resolver returns a `help_action` for a strict `request_contextual_help` topic in idle or presented review. One read-only operation checks identity, snapshot and stored setup status, then application copies render reviewed instructions. No settings flow or deferred request is created. An early informational proposal is reused after ordinary admission for non-help routing, without another model call. Metadata records safe topic/content version, dispatch/result and delivery outcome. See [contextual help](./contextual-help.md) for the exact scope and preserved invariants.
+
+
+## Review safety corrections (2026-11-30)
+
+One owned execution context now spans OAuth admission and dispatch. Losing the lease invalidates that context; nested same-user scopes cannot reopen it, and snapshot/dispatcher checks retain the invalidation. An undispatched proposal rejected by OAuth or lease loss records `toolDispatched: false` with `oauth_rejected` or `lease_lost`. A stale rejected scope can record `stale_context`. Cancellation uses whole-message commands rather than prefixes in both the initial policy and the downstream review resolver. Informational turns also expire the previous save's immediate-undo grant during queued review without changing its binding, deadline or queue. See [contextual help](./contextual-help.md) and [expense cancellation](./expense-cancellation.md).
+
+
+## Generation rejection during review (2026-11-30)
+
+Groq HTTP 400 errors with `json_validate_failed` or `tool_use_failed` map to `INVALID_OUTPUT`; other unsupported request/model errors retain `UNSUPPORTED_CONFIGURATION`, and rate limiting retains `PROVIDER_ERROR`. Rejected bodies are never salvaged or logged, and no second call or fallback provider is used. Enabled routing carries a typed `router_failure` continuation to the worker. During review it explicitly reports that the message was not interpreted or queued, preserving the current review and FIFO queue. Shadow/off behavior is unchanged.
+
+The runtime prompt is `semantic-router-v7` (isolated OpenAI evaluator `semantic-openai-v6`). It distinguishes a standalone amount correction after help from a separate completed expense. Groq's exact `openai/gpt-oss-20b` and `openai/gpt-oss-120b` models use low reasoning inside the configured completion-token cap; other model/provider protocols keep their existing options. The opt-in local Compose trial sets that cap to 1,024. See the [provider-profile ADR](../adr/2026-11-30-bound-groq-semantic-reasoning.md).
+
+
+## Pending-expense admission feedback (2026-11-30)
+
+The initial processing receipt is followed by an explicit Spanish acknowledgment once an additional expense is durably queued. Both semantic and deterministic admission paths report the number of waiting expenses and ask the user to finish or cancel the current one. This acknowledgment does not re-present or replace the active review, refresh its deadline or authorize a save. A full queue returns its existing limit message, without a success acknowledgment.
+
+Failure to deliver the acknowledgment records `EXPENSE_QUEUE_NOTICE_FAILED` without repeating the queue operation or sending generic resend guidance. Separate message identities still represent separate requests, even if their text is identical. The [expense confirmation contract](./expense-confirmation.md) documents counts during admission and FIFO continuation.
+
+
+## Independent catalog consent (2026-12-05)
+
+Telegram catalog `confirm` is migrated to synthetic `catalog-confirmation` with request-only `show | confirm | choose | back | cancel`, clarification and out-of-scope proposals. Stage-incompatible intents are rejected. Ordinary `sí`, `no`, `volver`, `confirmar agregar`, cancellation and settings-looking text reach the enabled router; none can create, discard, decline, open settings or save. Pre-router lexical catalog bypasses and the downstream text-cancellation exception are removed. Direct Telegram legacy application calls also fail closed. Legacy/unpresented confirm consumes the queued reply only to re-present and requires a fresh click.
+
+Strict `eca1:<c|r|b|x>:<reference>` callbacks reuse `{ choice: string }` transport validation and act only with trusted identity, current successful presentation, accepted receipt, expiry, claim, configuration/baseline/parent and execution guards. Exact `/opciones` re-presents the current stage without effects or expiry renewal; exact `/cancelar` retains guarded draft/FIFO behavior. Typed/formal paths work in enabled/shadow/off/outage modes without model calls. WhatsApp lexical compatibility remains master phase 7. No rollout change is made. Binary rollback must drain incompatible jobs and preserve payloads/claims without restoring retired consent. See [natural selection](./natural-option-selection.md#independent-catalog-consent-2026-12-05) and [evaluation](./semantic-router-evaluation.md#catalog-consent-evaluation-boundary-2026-12-05).
+
+## Contextual settings routing (2026-12-06)
+
+[Contextual settings entry](./contextual-settings-entry.md) adds `request_settings_entry`, request-only `request_settings_controls` and stage-bound `edit_settings_draft`. Telegram idle settings text and migrated root/sheet conversational replies reach the existing router in enabled mode. Grounded menu/sheet choices use settings-owned dispatch; `st1` callbacks use the additive strict `{ settings: string }` transport member and bypass the router. Exact `/ajustes` and `/cancelar` keep their bounded recovery scopes. Old/unseen settings presentations are recovered without replaying the queued reply; off/shadow do not restore retired written consent. Runtime tuple: contract v10, policy v11, runtime prompt v13, evaluator prompt v12. Earlier versioned sections remain historical provenance.
+
+## Contextual file routing (2026-12-07)
+
+Ordinary Telegram file candidates project `settings-file` and `settings-file-search`. `find_settings_file` is a strict search/link proposal grounded in application-held text; names/numbers/ordinals use `select_option` against the delivered list. No file lexical shortcut runs before interpretation. `st1` controls bypass the router and dispatch to file/sheet owners with trusted channel, identity, snapshot and receipt time. Off/shadow do not restore text authority. Recovery re-presents old unmarked drafts without replaying queued text. [File consent](./contextual-settings-entry.md#file-destination-interaction-2026-12-07) defines compatibility. Current tuple: contract v11, policy v12, configured prompt v14, isolated structured prompt v13, corpus/labels v16. Earlier versioned sections are historical.

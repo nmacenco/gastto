@@ -1,3 +1,5 @@
+import type { ConversationState } from '../../../domain/entities/ConversationState';
+import { getFinancialExecutionClaim } from '../../../domain/entities/ConversationState';
 // LAYER: Application
 // Use case: builds a channel-agnostic expense summary from the review payload
 // and delegates its presentation to the injected presenter.
@@ -23,12 +25,16 @@ export interface GenerateExpenseSummaryInput {
   forceNewBinding?: boolean;
 }
 
+export type ReviewPresentationOutcome =
+  | { readonly status: 'presented'; readonly payload: ExpenseReviewPayload }
+  | { readonly status: 'delivery_failed' | 'stale' | 'expired' | 'operation_in_progress' };
+
 export class GenerateExpenseSummaryUseCase {
   private readonly transitionState: TransitionConversationState | undefined;
   private readonly highAmountThresholdMultiplier: number;
 
   constructor(
-    private readonly expenseRepo: IExpenseRecordRepository,
+    private readonly expenseRepo: Pick<IExpenseRecordRepository, 'findAverageAmountByUserId'>,
     transitionStateOrMultiplier?: TransitionConversationState | number,
     highAmountThresholdMultiplier: number = 10,
   ) {
@@ -40,44 +46,66 @@ export class GenerateExpenseSummaryUseCase {
         : highAmountThresholdMultiplier;
   }
 
-  async execute(input: GenerateExpenseSummaryInput): Promise<ExpenseReviewPayload> {
-    let payload = input.payload;
+  async execute(input: GenerateExpenseSummaryInput): Promise<ReviewPresentationOutcome> {
     const state = this.transitionState?.currentState(input.userId);
-    if (state?.currentState === 'EXPENSE_REVIEW') {
-      const persisted = normalizeExpenseReviewPayload(state.statePayload);
-      const binding = input.forceNewBinding
+    if (this.transitionState && state?.currentState !== 'EXPENSE_REVIEW')
+      return { status: 'stale' };
+    if (state?.expiresAt && state.expiresAt.getTime() <= Date.now()) return { status: 'expired' };
+    if (state && getFinancialExecutionClaim(state.statePayload))
+      return { status: 'operation_in_progress' };
+    const persisted = state ? normalizeExpenseReviewPayload(state.statePayload) : input.payload;
+    const binding =
+      input.forceNewBinding || persisted.reviewBinding?.presentedAt
         ? advanceExpenseReviewBinding(persisted.reviewBinding)
         : (persisted.reviewBinding ?? createExpenseReviewBinding());
-      payload = { ...persisted, reviewBinding: binding };
-      if (persisted.reviewBinding !== binding) {
-        await this.transitionState!.execute({
-          userId: input.userId,
-          targetState: 'EXPENSE_REVIEW',
-          payload: payload as unknown as Record<string, unknown>,
-          expiresAt: state.expiresAt,
-        });
-      }
-    } else if (payload.reviewBinding === null || payload.reviewBinding === undefined) {
-      payload = { ...payload, reviewBinding: createExpenseReviewBinding() };
-    }
-
-    const summary = await this.buildSummary(input.userId, payload);
-    await input.presenter.presentSummary(summary, payload.reviewBinding!);
-
-    const presentedPayload: ExpenseReviewPayload = {
-      ...payload,
-      reviewBinding: { ...payload.reviewBinding!, presentedAt: new Date().toISOString() },
+    let presentationState: ConversationState | undefined = state ?? undefined;
+    const summary = await this.buildSummary(input.userId, persisted);
+    const payload = {
+      ...persisted,
+      pendingHighAmountConfirmation: summary.isHighAmount,
+      reviewBinding: binding,
     };
-    const presentedState = this.transitionState?.currentState(input.userId);
-    if (presentedState?.currentState === 'EXPENSE_REVIEW') {
-      await this.transitionState!.execute({
+    if (state && this.transitionState) {
+      await this.transitionState.assertExecutionIsCurrent(input.userId);
+      const prepared = await this.transitionState.execute({
         userId: input.userId,
         targetState: 'EXPENSE_REVIEW',
-        payload: presentedPayload as unknown as Record<string, unknown>,
-        expiresAt: presentedState.expiresAt,
+        payload: { ...payload },
+        expiresAt: state.expiresAt,
+        expected: this.transitionState.precondition(state, 'unexpired'),
+      });
+      if (prepared.status !== 'updated') return { status: 'stale' };
+      presentationState = prepared.state;
+    }
+    let delivery;
+    try {
+      delivery = await input.presenter.presentSummary(summary, binding);
+    } catch {
+      return { status: 'delivery_failed' };
+    }
+    if (delivery?.status !== 'success') return { status: 'delivery_failed' };
+    const presentedPayload: ExpenseReviewPayload = {
+      ...payload,
+      reviewBinding: { ...binding, presentedAt: new Date().toISOString() },
+    };
+    if (this.transitionState) {
+      await this.transitionState.assertExecutionIsCurrent(input.userId);
+      const current = this.transitionState.currentState(input.userId);
+      if (
+        !current ||
+        current.currentState !== 'EXPENSE_REVIEW' ||
+        current.revision !== presentationState?.revision
+      )
+        return { status: 'stale' };
+      await this.transitionState.execute({
+        userId: input.userId,
+        targetState: 'EXPENSE_REVIEW',
+        payload: { ...presentedPayload },
+        expiresAt: current.expiresAt,
+        expected: this.transitionState.precondition(presentationState, 'unexpired'),
       });
     }
-    return presentedPayload;
+    return { status: 'presented', payload: presentedPayload };
   }
 
   private async buildSummary(

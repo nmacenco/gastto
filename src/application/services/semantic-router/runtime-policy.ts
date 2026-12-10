@@ -40,6 +40,9 @@ export type SemanticRoutingResolution =
 
 export interface SemanticRoutingPolicy {
   admitsForObservation(userId: string): boolean;
+  canOfferFreeText?(
+    input: Pick<SemanticRoutingResolutionInput, 'userId' | 'state' | 'substep'>,
+  ): boolean;
   resolve(input: SemanticRoutingResolutionInput): SemanticRoutingResolution;
 }
 
@@ -49,9 +52,20 @@ function stableBucket(seed: string, value: string): number {
   );
 }
 
-function isEnabledSemanticState(state: FsmState): boolean {
+function isEnabledSemanticState(state: FsmState, substep: string | null): boolean {
   return (
-    isEnabledExpenseState(state) || state === 'ONBOARDING_FILE' || state === 'ONBOARDING_SHEET'
+    (state.startsWith('SETTINGS_') && substep?.startsWith('settings-') === true) ||
+    isEnabledExpenseState(state) ||
+    ((state === 'EXPENSE_CORRECTING' ||
+      state === 'EXPENSE_SAVING_RETRY' ||
+      state === 'EXPENSE_UNDO_CONFIRMING') &&
+      substep === null) ||
+    (state === 'EXPENSE_CORRECTING' &&
+      (substep === 'category-choice' ||
+        substep === 'subcategory-choice' ||
+        substep === 'catalog-confirmation')) ||
+    state === 'ONBOARDING_FILE' ||
+    state === 'ONBOARDING_SHEET'
   );
 }
 
@@ -64,6 +78,21 @@ export class Sha256SemanticRoutingPolicy implements SemanticRoutingPolicy {
       hasConfiguredState &&
       this.config.cohortPercent > 0 &&
       stableBucket(this.config.cohortSeed, userId) < this.config.cohortPercent
+    );
+  }
+
+  /** A future reply has no message ID yet; never promise a partially sampled capability. */
+  canOfferFreeText(
+    input: Pick<SemanticRoutingResolutionInput, 'userId' | 'state' | 'substep'>,
+  ): boolean {
+    return (
+      this.config.shadowSamplePercent === 100 &&
+      this.resolve({
+        ...input,
+        externalMessageId: 'presentation',
+        messageKind: 'free_text',
+        providerAvailable: true,
+      }).mode === 'enabled'
     );
   }
 
@@ -92,7 +121,7 @@ export class Sha256SemanticRoutingPolicy implements SemanticRoutingPolicy {
     if (!input.providerAvailable)
       return { mode: 'unavailable', requestedMode: configuredMode, code: 'PROVIDER_UNAVAILABLE' };
     if (configuredMode === 'enabled') {
-      if (!isEnabledSemanticState(input.state)) {
+      if (!isEnabledSemanticState(input.state, input.substep)) {
         return {
           mode: 'unavailable',
           requestedMode: configuredMode,

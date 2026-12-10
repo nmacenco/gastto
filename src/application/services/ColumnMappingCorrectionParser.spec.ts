@@ -18,6 +18,14 @@ function assertSuccess(
 
 describe('RuleBasedColumnMappingCorrectionParser', () => {
   const parser = new RuleBasedColumnMappingCorrectionParser();
+  it('recognizes fields even when no column reference can be parsed', () => {
+    expect(parser.recognizeFields('fecha en ')).toEqual(['fecha']);
+    expect(parser.parse('fecha en ').kind).toBe('failure');
+    expect(parser.recognizeFields('fecha y monto')).toEqual(
+      expect.arrayContaining(['fecha', 'monto']),
+    );
+    expect(parser.recognizeFields('fecha y monto')).toHaveLength(2);
+  });
 
   describe('successful Spanish corrections', () => {
     it('parses "la categoría está en la columna E"', () => {

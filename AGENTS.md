@@ -12,11 +12,16 @@ pnpm test:watch       # Run tests in watch mode
 pnpm test:coverage    # Run tests with coverage report
 
 # Linting & type checking
-pnpm lint             # Lint source files (eslint)
+pnpm lint             # Lint src/ and tests/ (eslint)
 pnpm lint:fix         # Lint and fix issues
 pnpm format           # Format source files (prettier --write)
 pnpm format:check     # Check formatting (prettier --check)
 pnpm typecheck        # TypeScript type check without emit
+pnpm typecheck:tests  # Type check src/ and tests/ together (tsconfig.test.json)
+pnpm arch:check       # ARCH-01 layer boundaries (dependency-cruiser, ignores known baseline)
+pnpm arch:baseline    # Regenerate the known-violations baseline (only after removing violations)
+pnpm quality:file-size # MAINT-02 size ratchet (--update lowers the baseline after shrinking files)
+pnpm quality:test     # Tests for the quality scripts
 
 # Database (Drizzle ORM)
 pnpm db:generate      # Generate migration files
@@ -82,14 +87,19 @@ src/
     └── workers/            - BullMQ background job workers
 ```
 
-# HTTP Routes & OpenAPI
+# Shared Quality Policy
 
-- **Every new Fastify route must declare a Zod schema** in its `schema` option so that `@fastify/swagger` auto-generates OpenAPI documentation.
-  - Use `app.withTypeProvider<ZodTypeProvider>().get/post/...`.
-  - Include at minimum: `tags`, `description`, and `response` schemas.
-  - See existing routes (`/health`, `/webhook/telegram`) as reference.
-- Tests that instantiate Fastify independently must register `validatorCompiler` and `serializerCompiler` from `fastify-type-provider-zod`.
-- Swagger UI is served at `/documentation` when the server is running.
+Read `docs/engineering/quality-rules.md` for the single normative quality catalog.
+Planning, execution and staged review select applicable rule IDs and record evidence.
+The policy covers architecture, contracts, authorization, state/leases, external effects,
+TypeScript, security, privacy, dependencies, data, tests, documentation, rollback and
+file size. Read its linked feature/ADR details only when relevant. Agent permissions,
+secret restrictions and repository protection below remain mandatory.
+
+For routes consult CONTRACT-01 and SEC-01; for DB changes DATA-01 and PRIV-01; for
+secrets, tokens and OAuth SEC-02; for dependency or CI changes DEP-01; for verification
+TEST-01/02; for documentation DOC-01; for architecture ARCH-01/02 and MAINT-02. A plan's
+future phase is not implemented behavior. Do not copy the catalog into individual skills.
 
 # Documentation
 
@@ -100,7 +110,7 @@ src/
 docs/
 ├── adr/
 │   ├── adr.md              - Architecture Decision Records index
-│   └── template.md         - ADR template
+│   └── README.md           - ADR directory index
 ├── architecture/
 │   ├── config-env.md       - Environment variables, scripts, build config
 │   └── data-model.md       - Data schemas and entities
@@ -115,7 +125,7 @@ docs/
 │   ├── explicit-undefined-optional-properties.md - exactOptionalPropertyTypes handling
 │   └── redundant-undefined-on-top-types.md - no `| undefined` on `unknown`/`any`
 ├── user-stories/           - Epics and user stories by release
-└── documentation-guidelines.md
+└── engineering/quality-rules.md - Shared quality requirements
 ```
 
 # Skills
@@ -132,6 +142,7 @@ docs/
 | execute-plan  | "execute plan", "/execute-plan"  | .agents/skills/execute-plan/SKILL.md  |
 | meta-prompt   | "/meta-prompt"                   | .agents/skills/meta-prompt/SKILL.md   |
 | skill-creator | "create skill", "/skill-creator" | .agents/skills/skill-creator/SKILL.md |
+| review-staged | "review staged", "/review-staged" | .agents/skills/review-staged/SKILL.md |
 
 <!-- Add new skills as they are created. Keep one line per skill. -->
 
@@ -143,79 +154,16 @@ See `docs/plans/plan-conventions.md` for full plan conventions. Quick rules:
 - **Plan-only prompts (no code changes):** Treat executing the plan as writing the plan document only under `ai/plans/`. Do not implement unless explicitly asked.
 - **Implementing after a plan:** Only start coding when the user clearly requests implementation (e.g. "implementa el plan", "Implement the plan", "ejecuta el plan en código").
 
-# Task Classification & Required Context
+# Applying Quality Rules
 
-Classify the change before acting. Use the strictest category that applies.
+Use SCOPE-01 to classify the task and load relevant context. Behavior-preserving local
+refactors need only affected files and immediate dependencies until a behavioral impact
+is found. Read the applicable feature/ADR before functional changes.
 
-## 1) Functional / Architecture / Data / Security / Documented Behavior Changes
-
-Includes any change to:
-
-- business logic or functional rules,
-- architecture, modules, boundaries or system composition,
-- security, auth, permissions, sanitization or secrets,
-- data, DB, migrations, API contracts, validation or payloads,
-- UX, interaction, accessibility, feedback, states, shortcuts,
-- documented content contracts or behavior.
-
-**Required docs before coding:**
-
-- `docs/adr/adr.md` — locate relevant ADRs.
-- `docs/features/<feature>.md` — understand rules, contracts, validations and tests.
-- `docs/architecture/*.md` — when affecting architecture, security, data, modules or config.
-
-## 2) UX / Behavior Changes
-
-Even if business logic does not change, if interaction or visible behavior changes, treat it as a canonical change.
-
-**Required docs before coding:**
-
-- `docs/features/<feature>.md` if behavior is tied to a concrete feature.
-- `docs/adr/adr.md` if needed for context.
-
-## 3) Local Visual-Only / Refactoring Changes
-
-Point-local changes that do not alter behavior, contracts, data, accessibility or UX rules.
-
-**Default protocol:**
-
-- Do not re-read `docs/features/*.md` or general docs by default.
-- Re-use already-validated context in the thread if still applicable.
-- Limit reading to directly affected files and their immediate dependencies.
-- If during implementation functional or behavioral impact appears, re-classify the work and load the corresponding canonical docs.
-
-# DB Conventions
-
-- **Schema-first:** define tables in `src/infrastructure/db/schema/*.ts`. Generate migrations with `pnpm db:generate`. Never hand-write SQL under `drizzle/` unless for documented hotfixes.
-- **Immutable migrations:** files in `drizzle/` are not edited or reordered once applied in any environment. To revert, create a **new** migration.
-- **Destructive operations** (`DROP TABLE`, `DROP COLUMN`, `ALTER TABLE … DROP`, `TRUNCATE`, `ON DELETE` changes) require **explicit user confirmation** before generating. Propose a non-destructive alternative (rename + deprecate) when viable.
-- **Foreign keys:** every FK declares `onDelete` explicitly (`cascade` / `set null` / `restrict`).
-- **Indexes:** create explicit indexes on columns used in `WHERE`, `ORDER BY` or as FK. Document in `docs/architecture/data-model.md`.
-- **Transactions:** use `db.transaction(...)` for multi-table mutations.
-- **Seeds:** if seed scripts exist, keep them idempotent. Never touch production data.
-
-# Documentation Sync
-
-- Functional/API changes: update `docs/features/{feature}.md` when routes, payloads or rules change.
-- DB changes: update `docs/architecture/data-model.md` when schema or relationships change.
-- UX/interaction changes: update `docs/features/{feature}.md` and/or ADRs if behavior is affected.
-- Decisions/trade-offs: new file in `docs/adr/YYYY-MM-DD-short-title.md` from `docs/adr/template.md`.
-- No feature without canonical `docs/features/*.md`. Document implemented behavior only. Future work = explicit TODO with destination path.
-- **When adding or updating any documentation under `docs/adr/` or `docs/features/`, always update the corresponding `README.md` index** (`docs/adr/README.md` or `docs/features/README.md`) so the directory index stays in sync.
-
-# Done Gates
-
-### Definition of Ready
-
-- Problem/objective is explicit and testable. Scope is clear. Affected files identified. Risks visible.
-
-### Ship Check
-
-- `pnpm lint && pnpm typecheck && pnpm test` pass green.
-- Functional changes: tests with meaningful assertions (Vitest).
-- No filler tests. Mock only at boundaries (network, filesystem, DB), never core business logic.
-- Drizzle migration applied locally and reflected in `docs/architecture/data-model.md`.
-- Feature doc created or updated. No doc = blocked.
+Use the shared policy's DATA-01, DOC-01 and TEST-01/02 for database, documentation and
+phase-completion requirements. The actual ADR template is `docs/templates/adr.md`;
+writing examples live in `ai/skills/create-doc/documentation-guidelines.md`.
+Commands and examples above do not establish that checks ran or cover every file.
 
 # Security & Secrets
 
@@ -240,7 +188,7 @@ If the agent needs to know whether an environment variable is set or what a conf
 
 # Observability & Rollback
 
-- Server-side errors: `logger.error` with a structured object (`{ msg, endpoint, code, userId? }`). Use the Pino logger injected via constructor DI (`src/infrastructure/logger.ts`). Do not use `console.*`. Do not leak stack traces to the client.
+- Server observability and safe error contracts: LOG-01 and ERROR-01 in the shared quality policy.
 - Destructive DB changes require a manual snapshot (`pg_dump` or equivalent) before applying.
 - Rollback of release: revert the merge commit (`git revert -m 1 <sha>`). No force-push to `main`.
 - Rollback of migration: **new** migration that reverts changes. Never edit/delete a merged migration.

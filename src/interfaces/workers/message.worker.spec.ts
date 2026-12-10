@@ -1,3 +1,20 @@
+import {
+  encodeRetryControlCallback,
+  encodeUndoConfirmationCallback,
+  encodeUndoImmediateCallback,
+} from '../../domain/value-objects/financial-control-callback';
+import { settingsControlCopies } from '../../application/services/settings-interactions';
+import { reviewControlsGuidance } from '../../application/services/expense-review-controls';
+import { GetContextualHelp } from '../../application/use-cases/conversation/GetContextualHelp';
+import { GetSpreadsheetSettings } from '../../application/use-cases/spreadsheet/GetSpreadsheetSettings';
+import { ObserveSemanticRouting } from '../../application/services/semantic-router/ObserveSemanticRouting';
+import { ProjectSemanticRouterInput } from '../../application/services/semantic-router/ProjectSemanticRouterInput';
+import { ValidateConversationSnapshot } from '../../application/services/semantic-router/ValidateConversationSnapshot';
+import { Sha256SemanticRoutingPolicy } from '../../application/services/semantic-router/runtime-policy';
+import { CurrentDeterministicRoutingPolicy } from '../../application/services/semantic-router/deterministic-routing';
+import { ClassifyFreeTextExpenseIntent } from '../../application/use-cases/conversation/ClassifyFreeTextExpenseIntent';
+import { buildHelpConversation, buildHelpConfig } from '../../__tests__/factories/contextual-help';
+import { buildProposedRouterResult } from '../../__tests__/factories/semantic-router';
 import { RecoveredExpenseExtractionError } from '../../application/use-cases/expense/RecoverExpenseExtraction';
 import { StaleConversationStateError } from '../../domain/errors/StaleConversationStateError';
 import { ExpenseDateInvalidError } from '../../application/services/ExpenseDateInvalidError';
@@ -129,6 +146,7 @@ function buildMockDeps(): MessageWorkerDeps {
     runForUser: <T>(_userId: string, operation: () => Promise<T>) => operation(),
     currentState: vi.fn().mockReturnValue(buildConversationState()),
     assertExecutionIsValid: vi.fn(),
+    assertExecutionIsCurrent: vi.fn().mockResolvedValue(undefined),
     precondition: (state: ConversationState, expiry: 'unexpired' | 'expired' | 'any') => ({
       revision: state.revision,
       currentState: state.currentState,
@@ -143,6 +161,7 @@ function buildMockDeps(): MessageWorkerDeps {
       info: mockLoggerInfo,
     } as unknown as MessageWorkerDeps['logger'],
     userProcessingLock: {
+      isOwned: vi.fn().mockResolvedValue(true),
       acquire: mockAcquireLock,
       renew: vi.fn().mockResolvedValue(true),
       release: mockReleaseLock,
@@ -184,12 +203,7 @@ function buildMockDeps(): MessageWorkerDeps {
     } as unknown as MessageWorkerDeps['correctExpense'],
     generateExpenseSummary: new GenerateExpenseSummaryUseCase(
       {
-        create: vi.fn(),
-        findLatestByUserId: vi.fn(),
-        findRecentCurrenciesByUserId: vi.fn(),
         findAverageAmountByUserId: vi.fn().mockResolvedValue(null),
-        softDelete: vi.fn(),
-        softDeleteWithAudit: vi.fn(),
       },
       10,
     ),
@@ -265,7 +279,7 @@ function buildMockDeps(): MessageWorkerDeps {
         ]
           .filter(Boolean)
           .join('\n');
-        await messaging.sendMessage(chatId, text);
+        return messaging.sendMessage(chatId, text);
       },
       showTimeoutWarning: async () => {
         await messaging.sendMessage(chatId, 'timeout warning');
@@ -274,7 +288,7 @@ function buildMockDeps(): MessageWorkerDeps {
         await messaging.sendMessage(chatId, 'cancelled');
       },
       requestHighAmountConfirmation: async (summary) => {
-        await messaging.sendMessage(chatId, `high amount ${summary.amount}`);
+        return messaging.sendMessage(chatId, `high amount ${summary.amount}`);
       },
     }),
     userProfilePort: {
@@ -373,6 +387,41 @@ function buildClarificationStatePayload(
   };
 }
 
+const EXPENSE_ID = '6f1d2a3e-4b5c-4d6e-8f70-123456789abc';
+const PRESENTED_BINDING = {
+  operationId: 'abcdefghijklmnopqrstuv',
+  revision: 1,
+  presentedAt: '2026-09-12T10:00:00.000Z',
+};
+
+function immediateUndoJob() {
+  return {
+    rawMessage: '',
+    callbackData: { financialControl: encodeUndoImmediateCallback(EXPENSE_ID) },
+  };
+}
+
+function undoConfirmJob(binding: { operationId: string; revision: number }) {
+  return {
+    rawMessage: '',
+    callbackData: {
+      financialControl: encodeUndoConfirmationCallback(
+        'confirm',
+        binding.operationId,
+        binding.revision,
+      ),
+    },
+  };
+}
+
+function presentedUndoState() {
+  return buildConversationState({
+    currentState: 'EXPENSE_UNDO_CONFIRMING',
+    statePayload: { pendingExpenseId: 'expense-1', actionBinding: PRESENTED_BINDING },
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+}
+
 const baseJobData: ProcessMessageJobData = {
   userId: 'user-123',
   rawMessage: 'Cafe 850',
@@ -443,6 +492,222 @@ describe('processMessageJob', () => {
     mockDispatchOptionSelectionExecute.mockResolvedValue({ status: 'selected', target: 'file' });
     mockSendGuidanceExecute.mockResolvedValue(undefined);
     mockDeterministicRoutingDecide.mockReturnValue({ kind: 'fsm_handler' });
+  });
+
+  describe('contextual help through the existing semantic turn', () => {
+    function helpWorker(review = false, mode: 'off' | 'shadow' | 'enabled' = 'enabled') {
+      const deps = buildMockDeps();
+      const state = { ...buildHelpConversation(review), userId: baseJobData.userId };
+      const config = { ...buildHelpConfig(), userId: baseJobData.userId };
+      mockGetConversationStateExecute.mockResolvedValue(state);
+      mockSpreadsheetConfigFindByUserId.mockResolvedValue(config);
+      const repository = {
+        findByUserId: vi.fn().mockResolvedValue(state),
+      } as unknown as IConversationStateRepository;
+      const snapshotValidator = new ValidateConversationSnapshot(repository);
+      const tokenRepository = { findByUserAndProvider: vi.fn().mockResolvedValue(null) };
+      const settings = new GetSpreadsheetSettings(
+        tokenRepository as never,
+        deps.spreadsheetConfigRepository,
+      );
+      deps.getContextualHelp = new GetContextualHelp({
+        users: deps.userRepo,
+        configs: deps.spreadsheetConfigRepository,
+        settings,
+        snapshotValidator,
+        capabilities: {
+          googleSettings: true,
+          catalogs: true,
+          emailReplacement: true,
+          accountDeletion: false,
+          accessApproval: true,
+        },
+        logger: deps.logger,
+      });
+      const decide = vi
+        .fn()
+        .mockResolvedValue(
+          buildProposedRouterResult({ action: 'request_contextual_help', topic: 'change_sheet' }),
+        );
+      const record = vi.fn();
+      deps.observeSemanticRouting = new ObserveSemanticRouting({
+        policy: new Sha256SemanticRoutingPolicy({
+          stateModes: { IDLE: mode, EXPENSE_REVIEW: mode },
+          cohortPercent: 100,
+          shadowSamplePercent: 100,
+          cohortSeed: 'help-test',
+        }),
+        projector: new ProjectSemanticRouterInput(),
+        router: { decide },
+        snapshotValidator,
+        telemetry: { record },
+      });
+      deps.deterministicRoutingPolicy = new CurrentDeterministicRoutingPolicy(
+        new ClassifyFreeTextExpenseIntent(),
+      );
+      return { deps, state, config, decide, record, tokenRepository };
+    }
+
+    it.each([false, true])(
+      'answers before OAuth with no draft or configuration mutation (review=%s)',
+      async (review) => {
+        const h = helpWorker(review);
+        const before = structuredClone(h.state);
+        h.config.categoriesConfirmedAt = null;
+        h.deps.accessRequests = {
+          findApproved: vi.fn().mockResolvedValue({ id: 'approved' }),
+        } as never;
+        h.deps.requestAccess = { execute: vi.fn() } as never;
+        const getValidAccessToken = vi.fn().mockRejectedValue(new Error('must not call OAuth'));
+        h.deps.oauthAdmission = { getValidAccessToken } as never;
+        await processMessageJob(
+          buildJob({ ...baseJobData, rawMessage: '¿Cómo cambio de hoja?' }),
+          h.deps,
+        );
+        expect(mockSendMessage).toHaveBeenCalledWith(
+          baseJobData.externalId,
+          expect.stringContaining('4. Cambiar hoja'),
+        );
+        expect(getValidAccessToken).not.toHaveBeenCalled();
+        expect(mockInitiateCloudConnectionExecute).not.toHaveBeenCalled();
+        expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+        expect(h.state).toEqual(before);
+        expect(mockRegisterExpenseInterpret).not.toHaveBeenCalled();
+        expect(mockQueuePendingExpenseExecute).not.toHaveBeenCalled();
+        expect(h.decide).toHaveBeenCalledOnce();
+        expect(h.record).toHaveBeenCalledWith(
+          expect.objectContaining({
+            proposedAction: 'request_contextual_help',
+            helpTopic: 'change_sheet',
+            toolDispatched: true,
+            toolResultCode: 'setup_required',
+            deliveryOutcome: 'success',
+          }),
+        );
+      },
+    );
+
+    it('does not invoke help or the provider for an unapproved identity', async () => {
+      const h = helpWorker();
+      h.deps.accessRequests = {
+        findApproved: vi.fn().mockResolvedValue(null),
+        findPending: vi.fn().mockResolvedValue(null),
+      } as never;
+      h.deps.requestAccess = { execute: vi.fn().mockResolvedValue({ status: 'invalid' }) } as never;
+      h.deps.oauthAdmission = { getValidAccessToken: vi.fn() } as never;
+      await processMessageJob(
+        buildJob({ ...baseJobData, rawMessage: '¿Qué puedo configurar?' }),
+        h.deps,
+      );
+      expect(h.decide).not.toHaveBeenCalled();
+      expect(h.tokenRepository.findByUserAndProvider).not.toHaveBeenCalled();
+    });
+
+    it('keeps mixed confirmation/help bounded and does not dispatch either effect', async () => {
+      const h = helpWorker(true);
+      h.decide.mockResolvedValue(
+        buildProposedRouterResult({ action: 'request_clarification', reason: 'mixed_intents' }),
+      );
+      await processMessageJob(
+        buildJob({ ...baseJobData, rawMessage: 'Sí, pero ¿cómo cambio de hoja?' }),
+        h.deps,
+      );
+      expect(h.tokenRepository.findByUserAndProvider).not.toHaveBeenCalled();
+      expect(mockResolveExpenseSummaryActionExecute).not.toHaveBeenCalled();
+      expect(mockRegisterExpenseInterpret).not.toHaveBeenCalled();
+      expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+      expect(h.decide).toHaveBeenCalledOnce();
+    });
+
+    it('does not rerun a failed help response', async () => {
+      const h = helpWorker(true);
+      mockSendMessage.mockResolvedValueOnce({ status: 'failure', errorCode: 'NETWORK' });
+      await processMessageJob(
+        buildJob({ ...baseJobData, rawMessage: '¿Cómo cambio de hoja?' }),
+        h.deps,
+      );
+      expect(h.decide).toHaveBeenCalledOnce();
+      expect(mockSendMessage).toHaveBeenCalledOnce();
+      expect(h.record).toHaveBeenCalledWith(
+        expect.objectContaining({ deliveryOutcome: 'failure' }),
+      );
+      expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+    });
+
+    it.each(['sí', 'guardalo', 'cancelar', 'configuración', 'No quiero cancelar'])(
+      'routes normal review text %s before choosing an intent without financial execution',
+      async (rawMessage) => {
+        const h = helpWorker(true);
+        const lexical = vi.spyOn(h.deps.deterministicRoutingPolicy, 'decide');
+        h.decide.mockResolvedValue(
+          buildProposedRouterResult({ action: 'request_review_controls', intent: 'confirm' }),
+        );
+        h.deps.requestExpenseReviewControls = {
+          execute: vi.fn().mockResolvedValue({ status: 'current_controls' }),
+        };
+        await processMessageJob(buildJob({ ...baseJobData, rawMessage }), h.deps);
+        expect(h.decide).toHaveBeenCalledOnce();
+        expect(lexical).not.toHaveBeenCalled();
+        expect(mockResolveExpenseReviewReplyExecute).not.toHaveBeenCalled();
+        expect(mockCancelExpenseRegistrationExecute).not.toHaveBeenCalled();
+        expect(mockResolveExpenseSummaryActionExecute).not.toHaveBeenCalled();
+        expect(mockSendMessage).toHaveBeenCalledWith(
+          baseJobData.externalId,
+          reviewControlsGuidance,
+        );
+      },
+    );
+
+    it('a current Telegram callback bypasses the real semantic router even during outage', async () => {
+      const h = helpWorker(true);
+      h.decide.mockRejectedValue(new Error('router unavailable'));
+      const binding = h.state.statePayload!.reviewBinding as {
+        operationId: string;
+        revision: number;
+      };
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          rawMessage: '',
+          callbackData: {
+            version: 1,
+            action: 'confirm',
+            operationId: binding.operationId,
+            reviewRevision: binding.revision,
+          },
+        }),
+        h.deps,
+      );
+      expect(h.decide).not.toHaveBeenCalled();
+      expect(mockResolveExpenseSummaryActionExecute).toHaveBeenCalledOnce();
+    });
+
+    it('the formal recovery escape uses no model call', async () => {
+      const h = helpWorker(true);
+      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '/cancelar' }), h.deps);
+      expect(h.decide).not.toHaveBeenCalled();
+      expect(mockCancelExpenseRegistrationExecute).toHaveBeenCalledWith(
+        expect.objectContaining({ source: 'formal', rawMessage: '/cancelar' }),
+      );
+    });
+
+    it.each(['off', 'shadow'] as const)(
+      'keeps %s on button guidance without restoring legacy authorization',
+      async (mode) => {
+        const h = helpWorker(true, mode);
+        await processMessageJob(
+          buildJob({ ...baseJobData, rawMessage: '¿Cómo cambio de hoja?' }),
+          h.deps,
+        );
+        expect(h.tokenRepository.findByUserAndProvider).not.toHaveBeenCalled();
+        expect(h.decide).toHaveBeenCalledTimes(mode === 'shadow' ? 1 : 0);
+        expect(mockResolveExpenseReviewReplyExecute).not.toHaveBeenCalled();
+        expect(mockSendMessage).toHaveBeenCalledWith(
+          baseJobData.externalId,
+          reviewControlsGuidance,
+        );
+      },
+    );
   });
 
   describe('access admission', () => {
@@ -825,7 +1090,7 @@ describe('processMessageJob', () => {
     it('opens account deletion from settings without touching account data', async () => {
       mockGetConversationStateExecute.mockResolvedValue(settingsState());
       const deps = buildMockDeps();
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '8' }), deps);
+      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '/eliminar_cuenta' }), deps);
       expect(mockTransitionStateExecute).toHaveBeenCalledWith(
         expect.objectContaining({
           targetState: 'SETTINGS_MENU',
@@ -919,7 +1184,10 @@ describe('processMessageJob', () => {
     it('does not start a request for a mismatched messaging identity', async () => {
       mockUserRepoFindByMessagingIdentity.mockResolvedValue({ userId: 'other-user' });
       await expect(
-        processMessageJob(buildJob({ ...baseJobData, rawMessage: '8' }), buildMockDeps()),
+        processMessageJob(
+          buildJob({ ...baseJobData, rawMessage: '/eliminar_cuenta' }),
+          buildMockDeps(),
+        ),
       ).rejects.toThrow('Messaging identity does not match job user');
       expect(mockTransitionStateExecute).not.toHaveBeenCalled();
       expect(mockSendMessage).not.toHaveBeenCalled();
@@ -929,7 +1197,10 @@ describe('processMessageJob', () => {
       vi.stubEnv('NODE_ENV', 'production');
       try {
         mockGetConversationStateExecute.mockResolvedValue(settingsState());
-        await processMessageJob(buildJob({ ...baseJobData, rawMessage: '8' }), buildMockDeps());
+        await processMessageJob(
+          buildJob({ ...baseJobData, rawMessage: '/eliminar_cuenta' }),
+          buildMockDeps(),
+        );
         expect(mockSendMessage).toHaveBeenCalledWith(
           '123456789',
           accountDeletionCopies.unavailable,
@@ -946,7 +1217,7 @@ describe('processMessageJob', () => {
         mockGetConversationStateExecute.mockResolvedValue(settingsState());
         const deps = buildMockDeps();
         deps.accountDeletionEnabled = true;
-        await processMessageJob(buildJob({ ...baseJobData, rawMessage: '8' }), deps);
+        await processMessageJob(buildJob({ ...baseJobData, rawMessage: '/eliminar_cuenta' }), deps);
         expect(mockSendMessage).toHaveBeenCalledWith('123456789', accountDeletionCopies.request);
       } finally {
         vi.unstubAllEnvs();
@@ -973,13 +1244,11 @@ describe('processMessageJob', () => {
       expect(getValidAccessToken).not.toHaveBeenCalled();
     });
 
-    it('reaches destination settings after cancelling a conflicting sheet flow', async () => {
+    it('requires explicit entry after cancelling a conflicting sheet flow', async () => {
       const sheetState = buildConversationState({ currentState: 'ONBOARDING_SHEET' });
-      const menuState = settingsState();
       mockGetConversationStateExecute
         .mockResolvedValueOnce(sheetState)
-        .mockResolvedValueOnce(buildConversationState({ currentState: 'IDLE' }))
-        .mockResolvedValueOnce(menuState);
+        .mockResolvedValueOnce(buildConversationState({ currentState: 'IDLE' }));
       const deps = buildMockDeps();
       const startFile = vi.fn().mockResolvedValue(undefined);
       deps.settingsDestinationFlow = { startFile } as unknown as NonNullable<
@@ -991,12 +1260,11 @@ describe('processMessageJob', () => {
         expect.objectContaining({ state: sheetState }),
       );
       await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'configuración' }), deps);
-      expect(mockSendMessage).toHaveBeenCalledWith('123456789', settingsCopies.menu());
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '3' }), deps);
-      expect(startFile).toHaveBeenCalledWith(menuState, '123456789');
+      expect(mockSendMessage).toHaveBeenCalledWith('123456789', settingsControlCopies.recovery);
+      expect(startFile).not.toHaveBeenCalled();
     });
 
-    it('opens the menu from IDLE before semantic routing and invalidates immediate undo', async () => {
+    it('observes idle settings text and keeps disabled entry closed while consuming immediate undo', async () => {
       mockGetConversationStateExecute.mockResolvedValue(
         buildConversationState({ statePayload: { immediateUndoExpenseId: 'old' } }),
       );
@@ -1004,19 +1272,19 @@ describe('processMessageJob', () => {
         buildJob({ ...baseJobData, rawMessage: 'Configuración' }),
         buildMockDeps(),
       );
-      expect(mockObserveSemanticRoutingExecute).not.toHaveBeenCalled();
+      expect(mockObserveSemanticRoutingExecute).toHaveBeenCalled();
       expect(mockTransitionStateExecute).toHaveBeenCalledWith(
         expect.objectContaining({ targetState: 'IDLE', payload: null }),
       );
-      const opening = mockTransitionStateExecute.mock.calls.find(
-        ([input]) => input.targetState === 'SETTINGS_MENU',
-      )?.[0];
-      expect(typeof opening?.payload?.flowId).toBe('string');
-      expect(opening?.expiresAt).toBeInstanceOf(Date);
-      expect(mockSendMessage).toHaveBeenCalledWith('123456789', settingsCopies.menu());
+      expect(
+        mockTransitionStateExecute.mock.calls.some(
+          ([input]) => input.targetState === 'SETTINGS_MENU',
+        ),
+      ).toBe(false);
+      expect(mockSendMessage).toHaveBeenCalledWith('123456789', settingsControlCopies.recovery);
     });
 
-    it('shows stored status and refreshes the deadline', async () => {
+    it('legacy WhatsApp: shows stored status and refreshes the deadline', async () => {
       mockGetConversationStateExecute.mockResolvedValue(settingsState());
       const deps = buildMockDeps();
       deps.getSpreadsheetSettings = {
@@ -1027,7 +1295,10 @@ describe('processMessageJob', () => {
           sheetName: 'Octubre',
         }),
       } as unknown as NonNullable<MessageWorkerDeps['getSpreadsheetSettings']>;
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '1' }), deps);
+      await processMessageJob(
+        buildJob({ ...baseJobData, channel: 'whatsapp', rawMessage: '1' }),
+        deps,
+      );
       expect(mockTransitionStateExecute).toHaveBeenCalledWith(
         expect.objectContaining({
           targetState: 'SETTINGS_MENU',
@@ -1041,19 +1312,22 @@ describe('processMessageJob', () => {
       expect(mockObserveSemanticRoutingExecute).not.toHaveBeenCalled();
     });
 
-    it('starts Google reauthorization from option 2', async () => {
+    it('legacy WhatsApp: starts Google reauthorization from option 2', async () => {
       const state = settingsState();
       mockGetConversationStateExecute.mockResolvedValue(state);
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '2' }), buildMockDeps());
+      await processMessageJob(
+        buildJob({ ...baseJobData, channel: 'whatsapp', rawMessage: '2' }),
+        buildMockDeps(),
+      );
       expect(mockStartSettingsReauthorizationExecute).toHaveBeenCalledWith({
         state,
         externalId: '123456789',
-        channel: 'telegram',
+        channel: 'whatsapp',
       });
       expect(mockObserveSemanticRoutingExecute).not.toHaveBeenCalled();
     });
 
-    it('starts a sheet candidate from option 4 before semantic routing', async () => {
+    it('legacy WhatsApp: starts a sheet candidate from option 4 before semantic routing', async () => {
       const state = settingsState();
       mockGetConversationStateExecute.mockResolvedValue(state);
       const deps = buildMockDeps();
@@ -1061,12 +1335,15 @@ describe('processMessageJob', () => {
       deps.settingsDestinationFlow = {
         startSheet,
       } as unknown as NonNullable<MessageWorkerDeps['settingsDestinationFlow']>;
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '4' }), deps);
-      expect(startSheet).toHaveBeenCalledWith(state, '123456789');
+      await processMessageJob(
+        buildJob({ ...baseJobData, channel: 'whatsapp', rawMessage: '4' }),
+        deps,
+      );
+      expect(startSheet).toHaveBeenCalledWith(state, '123456789', 'whatsapp');
       expect(mockObserveSemanticRoutingExecute).not.toHaveBeenCalled();
     });
 
-    it('starts a file candidate from option 3 before semantic routing', async () => {
+    it('legacy WhatsApp: starts a file candidate from option 3 before semantic routing', async () => {
       const state = settingsState();
       mockGetConversationStateExecute.mockResolvedValue(state);
       const deps = buildMockDeps();
@@ -1074,12 +1351,15 @@ describe('processMessageJob', () => {
       deps.settingsDestinationFlow = { startFile } as unknown as NonNullable<
         MessageWorkerDeps['settingsDestinationFlow']
       >;
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '3' }), deps);
-      expect(startFile).toHaveBeenCalledWith(state, '123456789');
+      await processMessageJob(
+        buildJob({ ...baseJobData, channel: 'whatsapp', rawMessage: '3' }),
+        deps,
+      );
+      expect(startFile).toHaveBeenCalledWith(state, '123456789', 'whatsapp');
       expect(mockObserveSemanticRoutingExecute).not.toHaveBeenCalled();
     });
 
-    it('opens category draft from option 5', async () => {
+    it('legacy WhatsApp: opens category draft from option 5', async () => {
       const state = settingsState();
       mockGetConversationStateExecute.mockResolvedValue(state);
       const deps = buildMockDeps();
@@ -1087,12 +1367,15 @@ describe('processMessageJob', () => {
       deps.settingsVocabularyFlow = { start } as unknown as NonNullable<
         MessageWorkerDeps['settingsVocabularyFlow']
       >;
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '5' }), deps);
+      await processMessageJob(
+        buildJob({ ...baseJobData, channel: 'whatsapp', rawMessage: '5' }),
+        deps,
+      );
       expect(start).toHaveBeenCalledWith({ state, externalId: '123456789', kind: 'categories' });
       expect(mockObserveSemanticRoutingExecute).not.toHaveBeenCalled();
     });
 
-    it('opens payment draft from option 6', async () => {
+    it('legacy WhatsApp: opens payment draft from option 6', async () => {
       const state = settingsState();
       mockGetConversationStateExecute.mockResolvedValue(state);
       const deps = buildMockDeps();
@@ -1100,7 +1383,10 @@ describe('processMessageJob', () => {
       deps.settingsVocabularyFlow = { start } as unknown as NonNullable<
         MessageWorkerDeps['settingsVocabularyFlow']
       >;
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '6' }), deps);
+      await processMessageJob(
+        buildJob({ ...baseJobData, channel: 'whatsapp', rawMessage: '6' }),
+        deps,
+      );
       expect(start).toHaveBeenCalledWith({
         state,
         externalId: '123456789',
@@ -1225,10 +1511,11 @@ describe('processMessageJob', () => {
       expect(mockSendMessage).not.toHaveBeenCalledWith('123456789', settingsCopies.choose());
     });
 
-    it('routes an owned sheet choice directly to settings review', async () => {
+    it('routes a queued legacy WhatsApp sheet choice with its validated channel', async () => {
       const state = buildConversationState({
         currentState: 'SETTINGS_SHEET',
         statePayload: {
+          origin: 'sheet',
           flowId: 'flow-1',
           sourceConfigId: 'config-1',
           fileId: 'file-1',
@@ -1242,8 +1529,11 @@ describe('processMessageJob', () => {
       deps.settingsDestinationFlow = { reply } as unknown as NonNullable<
         MessageWorkerDeps['settingsDestinationFlow']
       >;
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '2' }), deps);
-      expect(reply).toHaveBeenCalledWith(state, '2', '123456789');
+      await processMessageJob(
+        buildJob({ ...baseJobData, channel: 'whatsapp', rawMessage: '2' }),
+        deps,
+      );
+      expect(reply).toHaveBeenCalledWith(state, '2', '123456789', 'whatsapp');
       expect(mockObserveSemanticRoutingExecute).not.toHaveBeenCalled();
     });
 
@@ -1265,20 +1555,23 @@ describe('processMessageJob', () => {
         MessageWorkerDeps['settingsDestinationFlow']
       >;
       await processMessageJob(buildJob({ ...baseJobData, rawMessage: '1' }), deps);
-      expect(reply).toHaveBeenCalledWith(state, '1', '123456789');
+      expect(reply).toHaveBeenCalledWith(state, '1', '123456789', 'telegram');
       expect(mockObserveSemanticRoutingExecute).not.toHaveBeenCalled();
     });
 
     it.each(['3', '4'])('reports option %s as unavailable', async (rawMessage) => {
       mockGetConversationStateExecute.mockResolvedValue(settingsState());
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage }), buildMockDeps());
+      await processMessageJob(
+        buildJob({ ...baseJobData, channel: 'whatsapp', rawMessage }),
+        buildMockDeps(),
+      );
       expect(mockSendMessage).toHaveBeenCalledWith('123456789', settingsCopies.unavailable());
     });
 
-    it('delegates settings cancellation before semantic routing', async () => {
+    it('legacy WhatsApp: delegates settings cancellation before semantic routing', async () => {
       mockGetConversationStateExecute.mockResolvedValue(settingsState());
       await processMessageJob(
-        buildJob({ ...baseJobData, rawMessage: 'cancelar' }),
+        buildJob({ ...baseJobData, channel: 'whatsapp', rawMessage: 'cancelar' }),
         buildMockDeps(),
       );
       const cancellationInput = mockCancelConversationFlowExecute.mock.calls[0]?.[0] as {
@@ -1340,7 +1633,10 @@ describe('processMessageJob', () => {
         buildJob({ ...baseJobData, rawMessage: 'configuración' }),
         buildMockDeps(),
       );
-      expect(mockSendMessage).toHaveBeenCalledWith('123456789', settingsCopies.finishExpense());
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        '123456789',
+        settingsControlCopies.blocked(buildConversationState({ currentState: 'EXPENSE_REVIEW' })),
+      );
       expect(mockTransitionStateExecute).not.toHaveBeenCalled();
       mockSendMessage.mockClear();
       mockGetConversationStateExecute.mockResolvedValue(
@@ -1550,62 +1846,63 @@ describe('processMessageJob', () => {
       );
     });
     it.each(['deshacer', 'UNDO', 'borrar el último'])(
-      'routes normalized undo command %s without interpreting a new expense',
+      'offers a delayed button confirmation for written undo %s on Telegram without deleting',
       async (rawMessage) => {
         const deps = buildMockDeps();
+        const savedAt = new Date('2026-08-02T10:00:00Z');
         mockGetConversationStateExecute.mockResolvedValue(
-          buildConversationState({ statePayload: { immediateUndoExpenseId: 'expense-1' } }),
+          buildConversationState({ statePayload: { immediateUndoExpenseId: EXPENSE_ID } }),
         );
+        mockUndoLastExpenseExecute.mockResolvedValue({
+          status: 'confirmation_required',
+          expense: { id: EXPENSE_ID, concepto: 'Café', monto: 4.5, moneda: 'EUR', savedAt },
+        });
 
         await processMessageJob(buildJob({ ...baseJobData, rawMessage }), deps);
 
-        expect(mockLoggerError).not.toHaveBeenCalled();
+        // Written undo never carries the immediate grant, so it cannot delete in the request turn.
+        expect(mockUndoLastExpenseExecute).toHaveBeenCalledOnce();
         expect(mockUndoLastExpenseExecute).toHaveBeenCalledWith({
           userId: 'user-123',
           action: 'request',
           provenance: 'deterministic_command',
-          immediateExpenseId: 'expense-1',
         });
-        expect(mockTransitionStateExecute).toHaveBeenCalledWith({
-          userId: 'user-123',
-          targetState: 'IDLE',
-          payload: null,
-        });
-        expect(mockTransitionStateExecute.mock.invocationCallOrder[0]!).toBeLessThan(
-          mockUndoLastExpenseExecute.mock.invocationCallOrder[0]!,
-        );
         expect(mockRegisterExpenseInterpret).not.toHaveBeenCalled();
         expect(mockSendMessage).toHaveBeenCalledWith(
+          '123456789',
+          expenseCopies.undoConfirmationRequired('Café', 4.5, 'EUR', savedAt),
+        );
+        expect(mockSendMessage).not.toHaveBeenCalledWith(
           '123456789',
           expenseCopies.undoDeleted('Café', 4.5, 'EUR'),
         );
       },
     );
 
-    it('does not invoke undo when immediate eligibility cannot be consumed', async () => {
+    it('does not invoke undo when the typed immediate grant cannot be consumed', async () => {
       const deps = buildMockDeps();
       mockGetConversationStateExecute.mockResolvedValue(
-        buildConversationState({ statePayload: { immediateUndoExpenseId: 'expense-1' } }),
+        buildConversationState({ statePayload: { immediateUndoExpenseId: EXPENSE_ID } }),
       );
       mockTransitionStateExecute.mockRejectedValueOnce(new Error('state unavailable'));
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'deshacer' }), deps);
+      await processMessageJob(buildJob({ ...baseJobData, ...immediateUndoJob() }), deps);
 
       expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled();
       expect(mockSendMessage).toHaveBeenCalledWith('123456789', expenseCopies.fallbackError());
     });
 
-    it('keeps immediate eligibility consumed when spreadsheet deletion fails', async () => {
+    it('keeps the typed immediate grant consumed when spreadsheet deletion fails', async () => {
       const deps = buildMockDeps();
       mockGetConversationStateExecute.mockResolvedValue(
-        buildConversationState({ statePayload: { immediateUndoExpenseId: 'expense-1' } }),
+        buildConversationState({ statePayload: { immediateUndoExpenseId: EXPENSE_ID } }),
       );
       mockUndoLastExpenseExecute.mockResolvedValue({
         status: 'deletion_failed',
         errorType: 'AUTH_ERROR',
       });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'deshacer' }), deps);
+      await processMessageJob(buildJob({ ...baseJobData, ...immediateUndoJob() }), deps);
 
       expect(mockTransitionStateExecute).toHaveBeenCalledTimes(1);
       expect(mockTransitionStateExecute).toHaveBeenCalledWith({
@@ -1616,78 +1913,16 @@ describe('processMessageJob', () => {
       expect(mockSendMessage).toHaveBeenCalledWith('123456789', expenseCopies.undoDeletionFailed());
     });
 
-    it('requires confirmation instead of deleting on a second consecutive undo', async () => {
+    it('rejects a repeated immediate undo control once its grant is consumed', async () => {
       const deps = buildMockDeps();
-      const olderExpense = {
-        id: 'expense-older',
-        concepto: 'Taxi',
-        monto: 12,
-        moneda: 'EUR',
-        savedAt: new Date('2026-08-01T10:00:00Z'),
-      };
-      mockGetConversationStateExecute
-        .mockResolvedValueOnce(
-          buildConversationState({ statePayload: { immediateUndoExpenseId: 'expense-1' } }),
-        )
-        .mockResolvedValueOnce(buildConversationState());
-      mockUndoLastExpenseExecute
-        .mockResolvedValueOnce({
-          status: 'deleted',
-          expense: {
-            id: 'expense-1',
-            concepto: 'Café',
-            monto: 4.5,
-            moneda: 'EUR',
-            savedAt: new Date('2026-08-02T10:00:00Z'),
-          },
-        })
-        .mockResolvedValueOnce({ status: 'confirmation_required', expense: olderExpense });
+      mockGetConversationStateExecute.mockResolvedValue(buildConversationState());
 
-      const undoJob = buildJob({ ...baseJobData, rawMessage: 'deshacer' });
-      await processMessageJob(undoJob, deps);
-      await processMessageJob(undoJob, deps);
+      await processMessageJob(buildJob({ ...baseJobData, ...immediateUndoJob() }), deps);
 
-      expect(mockUndoLastExpenseExecute).toHaveBeenNthCalledWith(1, {
-        userId: 'user-123',
-        action: 'request',
-        provenance: 'deterministic_command',
-        immediateExpenseId: 'expense-1',
-      });
-      expect(mockUndoLastExpenseExecute).toHaveBeenNthCalledWith(2, {
-        userId: 'user-123',
-        action: 'request',
-        provenance: 'deterministic_command',
-      });
-      expect(mockTransitionStateExecute).toHaveBeenNthCalledWith(1, {
-        userId: 'user-123',
-        targetState: 'IDLE',
-        payload: null,
-      });
-      expect(mockTransitionStateExecute).toHaveBeenNthCalledWith(
-        2,
-        expect.objectContaining({
-          userId: 'user-123',
-          targetState: 'EXPENSE_UNDO_CONFIRMING',
-        }),
-      );
-      expect(JSON.stringify(mockTransitionStateExecute.mock.calls[1]?.[0])).toContain(
-        '"pendingExpenseId":"expense-older"',
-      );
-      expect(mockSendMessage).toHaveBeenCalledTimes(2);
-      expect(mockSendMessage).toHaveBeenNthCalledWith(
-        1,
+      expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledWith(
         '123456789',
-        expenseCopies.undoDeleted('Café', 4.5, 'EUR'),
-      );
-      expect(mockSendMessage).toHaveBeenNthCalledWith(
-        2,
-        '123456789',
-        expenseCopies.undoConfirmationRequired(
-          olderExpense.concepto,
-          olderExpense.monto,
-          olderExpense.moneda,
-          olderExpense.savedAt,
-        ),
+        expenseCopies.staleFinancialAction(),
       );
     });
 
@@ -1744,6 +1979,8 @@ describe('processMessageJob', () => {
         userId: 'user-123',
         targetState: 'IDLE',
         payload: null,
+        expiresAt: null,
+        expected: { currentState: 'IDLE', revision: '0', expiry: 'unexpired' },
       });
       expect(mockRegisterExpenseInterpret).toHaveBeenCalled();
     });
@@ -1760,6 +1997,8 @@ describe('processMessageJob', () => {
         userId: 'user-123',
         targetState: 'IDLE',
         payload: null,
+        expiresAt: null,
+        expected: { currentState: 'IDLE', revision: '0', expiry: 'unexpired' },
       });
       expect(mockCancelExpenseRegistrationExecute).toHaveBeenCalled();
     });
@@ -2273,6 +2512,40 @@ describe('processMessageJob', () => {
       expect(String(mockSendMessage.mock.calls[0]?.[1])).toContain('Monto: 25 ARS');
     });
 
+    it.each([1, 2] as const)(
+      'acknowledges semantic admission with %s waiting expenses without replacing the review',
+      async (pendingCount) => {
+        const deps = buildMockDeps();
+        const conversationState = buildConversationState({
+          currentState: 'EXPENSE_REVIEW',
+          statePayload: buildReviewStatePayload(),
+        });
+        mockGetConversationStateExecute.mockResolvedValue(conversationState);
+        mockObserveSemanticRoutingExecute.mockResolvedValue({
+          status: 'expense_action',
+          decision: { action: 'register_expense' },
+          expected: { revision: '0', currentState: 'EXPENSE_REVIEW', expiry: 'unexpired' },
+        });
+        mockDispatchExpenseSemanticActionExecute.mockResolvedValue({
+          status: 'expense_queued',
+          pendingCount,
+        });
+
+        await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'Taxi 20 euros TC' }), deps);
+
+        expect(mockSendMessage).toHaveBeenCalledExactlyOnceWith(
+          '123456789',
+          expenseCopies.expenseQueued(pendingCount),
+        );
+        expect(mockDispatchExpenseSemanticActionExecute.mock.invocationCallOrder[0]).toBeLessThan(
+          mockSendMessage.mock.invocationCallOrder[0]!,
+        );
+        expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+        expect(mockResolveExpenseReviewReplyExecute).not.toHaveBeenCalled();
+        expect(mockResolveExpenseSummaryActionExecute).not.toHaveBeenCalled();
+      },
+    );
+
     it('reports semantic review queue overflow without changing the active review', async () => {
       const deps = buildMockDeps();
       const activePayload = buildReviewStatePayload();
@@ -2306,7 +2579,7 @@ describe('processMessageJob', () => {
         statePayload: buildReviewStatePayload(),
         decision: { action: 'correct_expense' as const },
         reason: 'invalid_subcategory' as const,
-        expectedCopy: expenseCopies.ambiguousResponse(),
+        expectedCopy: reviewControlsGuidance,
       },
       {
         name: 'correction failure',
@@ -2314,7 +2587,9 @@ describe('processMessageJob', () => {
         statePayload: buildReviewStatePayload(),
         decision: { action: 'correct_expense' as const },
         reason: 'dispatch_failed' as const,
-        expectedCopy: expenseCopies.ambiguousResponse(),
+        expectedCopy:
+          'No pude completar la corrección. Revisá el gasto actual antes de volver a intentarlo.\n\n' +
+          reviewControlsGuidance,
       },
       {
         name: 'replacement extraction failure',
@@ -2495,8 +2770,13 @@ describe('processMessageJob', () => {
             }),
           );
         },
-        assertDeterministic: () =>
-          expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledOnce(),
+        assertDeterministic: () => {
+          expect(mockResolveExpenseReviewReplyExecute).not.toHaveBeenCalled();
+          expect(mockSendMessage).toHaveBeenCalledWith(
+            baseJobData.externalId,
+            reviewControlsGuidance,
+          );
+        },
       },
       {
         name: 'selection',
@@ -2531,7 +2811,7 @@ describe('processMessageJob', () => {
           expect(mockCancelExpenseRegistrationExecute).toHaveBeenCalledOnce(),
       },
       {
-        name: 'retry',
+        name: 'written retry',
         rawMessage: 'reintentar',
         arrange: () => {
           mockGetConversationStateExecute.mockResolvedValue(
@@ -2552,10 +2832,10 @@ describe('processMessageJob', () => {
             }),
           );
         },
-        assertDeterministic: () => expect(mockRetryExpenseSaveExecute).toHaveBeenCalledOnce(),
+        assertDeterministic: () => expect(mockRetryExpenseSaveExecute).not.toHaveBeenCalled(),
       },
       {
-        name: 'reconfiguration',
+        name: 'written reconfiguration',
         rawMessage: 'reconfigurar',
         arrange: () => {
           mockGetConversationStateExecute.mockResolvedValue(
@@ -2577,10 +2857,10 @@ describe('processMessageJob', () => {
           );
         },
         assertDeterministic: () =>
-          expect(mockStartSpreadsheetReconfigurationExecute).toHaveBeenCalledOnce(),
+          expect(mockStartSpreadsheetReconfigurationExecute).not.toHaveBeenCalled(),
       },
       {
-        name: 'undo',
+        name: 'written confirmation',
         rawMessage: 'sí',
         arrange: () => {
           mockGetConversationStateExecute.mockResolvedValue(
@@ -2598,7 +2878,7 @@ describe('processMessageJob', () => {
             }),
           );
         },
-        assertDeterministic: () => expect(mockUndoLastExpenseExecute).toHaveBeenCalledOnce(),
+        assertDeterministic: () => expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled(),
       },
     ])('runs $name exactly once regardless of the shadow proposal', async (scenario) => {
       const deps = buildMockDeps();
@@ -2980,30 +3260,23 @@ describe('processMessageJob', () => {
   });
 
   describe('EXPENSE_UNDO_CONFIRMING state', () => {
-    it('deletes only after affirmative confirmation and returns to IDLE', async () => {
+    it('deletes only through the presented confirm control and returns to IDLE', async () => {
       const deps = buildMockDeps();
-      mockGetConversationStateExecute.mockResolvedValue(
-        buildConversationState({
-          currentState: 'EXPENSE_UNDO_CONFIRMING',
-          statePayload: {
-            pendingExpenseId: 'expense-1',
-            actionBinding: {
-              operationId: 'abcdefghijklmnopqrstuv',
-              revision: 1,
-              presentedAt: '2026-09-12T10:00:00.000Z',
-            },
-          },
-          expiresAt: new Date(Date.now() + 60_000),
-        }),
-      );
+      mockGetConversationStateExecute.mockResolvedValue(presentedUndoState());
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+      await processMessageJob(
+        buildJob({ ...baseJobData, ...undoConfirmJob(PRESENTED_BINDING) }),
+        deps,
+      );
 
       expect(mockUndoLastExpenseExecute).toHaveBeenCalledWith({
         userId: 'user-123',
         action: 'confirm',
         pendingExpenseId: 'expense-1',
         authorization: {
+          kind: 'control',
+          operationId: PRESENTED_BINDING.operationId,
+          revision: PRESENTED_BINDING.revision,
           receivedAt: baseJobData.receivedAt,
           sourceMessageId: baseJobData.externalMessageId,
         },
@@ -3012,6 +3285,39 @@ describe('processMessageJob', () => {
         '123456789',
         expenseCopies.undoDeleted('Café', 4.5, 'EUR'),
       );
+    });
+
+    it('rejects a confirm control from a superseded binding revision', async () => {
+      const deps = buildMockDeps();
+      mockGetConversationStateExecute.mockResolvedValue(presentedUndoState());
+
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          ...undoConfirmJob({ ...PRESENTED_BINDING, revision: PRESENTED_BINDING.revision + 1 }),
+        }),
+        deps,
+      );
+
+      expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        '123456789',
+        expenseCopies.staleFinancialAction(),
+      );
+    });
+
+    it('treats written confirmation on Telegram as guidance and never deletes', async () => {
+      const deps = buildMockDeps();
+      mockGetConversationStateExecute.mockResolvedValue(presentedUndoState());
+
+      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+
+      expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        '123456789',
+        expenseCopies.undoPendingGuidance(),
+      );
+      expect(mockTransitionStateExecute).not.toHaveBeenCalled();
     });
 
     it('re-presents a legacy undo offer and does not consume the triggering confirmation', async () => {
@@ -3077,7 +3383,52 @@ describe('processMessageJob', () => {
     });
   });
 
-  describe('EXPENSE_REVIEW state', () => {
+  describe('EXPENSE_REVIEW legacy WhatsApp state', () => {
+    const legacyReviewJob = (input: Partial<ProcessMessageJobData> = {}) =>
+      buildJob({ ...baseJobData, ...input, channel: 'whatsapp' });
+    it('removes only the immediate grant when the Telegram control undoes it during review', async () => {
+      const deps = buildMockDeps();
+      const reviewPayload = buildReviewStatePayload({ immediateUndoExpenseId: EXPENSE_ID });
+      mockGetConversationStateExecute.mockResolvedValue(
+        buildConversationState({
+          currentState: 'EXPENSE_REVIEW',
+          statePayload: reviewPayload,
+          expiresAt: new Date('2026-08-02T10:10:00Z'),
+        }),
+      );
+
+      await processMessageJob(buildJob({ ...baseJobData, ...immediateUndoJob() }), deps);
+
+      const { immediateUndoExpenseId: _consumed, ...remaining } = reviewPayload;
+      expect(mockTransitionStateExecute).toHaveBeenCalledWith({
+        userId: 'user-123',
+        targetState: 'EXPENSE_REVIEW',
+        payload: remaining,
+        expiresAt: new Date('2026-08-02T10:10:00Z'),
+      });
+      expect(mockUndoLastExpenseExecute).toHaveBeenCalledWith({
+        userId: 'user-123',
+        action: 'request',
+        provenance: 'typed_control',
+        immediateExpenseId: EXPENSE_ID,
+      });
+      expect(mockResolveExpenseSummaryActionExecute).not.toHaveBeenCalled();
+    });
+
+    it('does not let written undo delete from an open Telegram review', async () => {
+      const deps = buildMockDeps();
+      mockGetConversationStateExecute.mockResolvedValue(
+        buildConversationState({
+          currentState: 'EXPENSE_REVIEW',
+          statePayload: buildReviewStatePayload({ immediateUndoExpenseId: EXPENSE_ID }),
+          expiresAt: new Date('2026-08-02T10:10:00Z'),
+        }),
+      );
+
+      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'deshacer' }), deps);
+
+      expect(mockUndoLastExpenseExecute).not.toHaveBeenCalled();
+    });
     it('routes an exact payment selection through the bound resolution use case', async () => {
       const deps = buildMockDeps();
       const payload = buildReviewStatePayload({
@@ -3123,7 +3474,7 @@ describe('processMessageJob', () => {
       >;
       vi.spyOn(deps.transitionState, 'currentState').mockReturnValue(observed);
       await processMessageJob(
-        buildJob({ ...baseJobData, rawMessage: 'medio de pago: Visa' }),
+        legacyReviewJob({ ...baseJobData, rawMessage: 'medio de pago: Visa' }),
         deps,
       );
       expect(resolvePayment).toHaveBeenCalledWith(
@@ -3152,7 +3503,7 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'deshacer' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'deshacer' }), deps);
 
       expect(mockTransitionStateExecute).toHaveBeenCalledWith({
         userId: 'user-123',
@@ -3182,7 +3533,10 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'no, fueron 15' }), deps);
+      await processMessageJob(
+        legacyReviewJob({ ...baseJobData, rawMessage: 'no, fueron 15' }),
+        deps,
+      );
 
       expect(mockQueuePendingExpenseExecute).not.toHaveBeenCalled();
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith(
@@ -3203,13 +3557,17 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'Taxi 12 EUR' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'Taxi 12 EUR' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith(
         expect.objectContaining({ rawMessage: 'Taxi 12 EUR' }),
       );
       expect(mockQueuePendingExpenseExecute).not.toHaveBeenCalled();
       expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledExactlyOnceWith(
+        '123456789',
+        expenseCopies.expenseQueued(1),
+      );
     });
 
     it('reports a full queue without changing the active review', async () => {
@@ -3225,7 +3583,7 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'Taxi 12 EUR' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'Taxi 12 EUR' }), deps);
 
       expect(mockSendMessage).toHaveBeenCalledWith('123456789', expenseCopies.expenseQueueFull());
       expect(mockQueuePendingExpenseExecute).not.toHaveBeenCalled();
@@ -3258,14 +3616,14 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'sí' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith({
         userId: 'user-123',
         rawMessage: 'sí',
         payload: hierarchyPayload,
         chatId: '123456789',
-        channel: 'telegram',
+        channel: 'whatsapp',
         receivedAt: baseJobData.receivedAt,
         sourceMessageId: baseJobData.externalMessageId,
       });
@@ -3290,14 +3648,14 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'sí' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith({
         userId: 'user-123',
         rawMessage: 'sí',
         payload: buildReviewStatePayload(),
         chatId: '123456789',
-        channel: 'telegram',
+        channel: 'whatsapp',
         receivedAt: baseJobData.receivedAt,
         sourceMessageId: baseJobData.externalMessageId,
       });
@@ -3314,7 +3672,7 @@ describe('processMessageJob', () => {
           }),
         );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'sí' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).not.toHaveBeenCalled();
       expect(mockLoggerError).toHaveBeenCalledWith(
@@ -3336,7 +3694,7 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'órale' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'órale' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith(
         expect.objectContaining({ rawMessage: 'órale' }),
@@ -3353,7 +3711,7 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'cancelar' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'cancelar' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith(
         expect.objectContaining({ rawMessage: 'cancelar' }),
@@ -3370,7 +3728,7 @@ describe('processMessageJob', () => {
       );
       mockResolveExpenseReviewReplyExecute.mockResolvedValue({ status: 'not_interpretable' });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'maybe' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'maybe' }), deps);
 
       expect(mockTransitionStateExecute).not.toHaveBeenCalled();
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledTimes(1);
@@ -3402,7 +3760,7 @@ describe('processMessageJob', () => {
       });
 
       await processMessageJob(
-        buildJob({
+        legacyReviewJob({
           ...baseJobData,
           rawMessage: 'eran 35 EUR y la categoria es transporte',
         }),
@@ -3413,7 +3771,7 @@ describe('processMessageJob', () => {
         expect.objectContaining({
           userId: 'user-123',
           rawMessage: 'eran 35 EUR y la categoria es transporte',
-          channel: 'telegram',
+          channel: 'whatsapp',
         }),
       );
       expect(mockCorrectExpenseExecute).not.toHaveBeenCalled();
@@ -3468,7 +3826,7 @@ describe('processMessageJob', () => {
         .mockResolvedValueOnce({ status: 'not_interpretable', pendingCount: 0 });
 
       await processMessageJob(
-        buildJob({
+        legacyReviewJob({
           ...baseJobData,
           externalMessageId: 'msg-correction',
           rawMessage: 'eran 35 EUR y la categoria es transporte',
@@ -3476,7 +3834,7 @@ describe('processMessageJob', () => {
         deps,
       );
       await processMessageJob(
-        buildJob({
+        legacyReviewJob({
           ...baseJobData,
           externalMessageId: 'msg-follow-up',
           rawMessage: 'y?',
@@ -3510,7 +3868,7 @@ describe('processMessageJob', () => {
         pendingCount: 1,
       });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'y?' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'y?' }), deps);
 
       expect(mockSendMessage).toHaveBeenCalledWith(
         '123456789',
@@ -3529,7 +3887,7 @@ describe('processMessageJob', () => {
       );
       mockResolveExpenseReviewReplyExecute.mockResolvedValue({ status: 'not_interpretable' });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: '🤔' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: '🤔' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledTimes(1);
       expect(mockCorrectExpenseExecute).not.toHaveBeenCalled();
@@ -3552,7 +3910,7 @@ describe('processMessageJob', () => {
       mockResolveExpenseReviewReplyExecute.mockResolvedValue(rejection);
 
       await processMessageJob(
-        buildJob({ ...baseJobData, rawMessage: 'la subcategoría es Peajes' }),
+        legacyReviewJob({ ...baseJobData, rawMessage: 'la subcategoría es Peajes' }),
         deps,
       );
 
@@ -3604,7 +3962,7 @@ describe('processMessageJob', () => {
       });
 
       await processMessageJob(
-        buildJob({ ...baseJobData, rawMessage: 'categoría: Mascotas' }),
+        legacyReviewJob({ ...baseJobData, rawMessage: 'categoría: Mascotas' }),
         deps,
       );
 
@@ -3645,7 +4003,7 @@ describe('processMessageJob', () => {
       );
       mockResolveExpenseReviewReplyExecute.mockResolvedValue({ status: 'corrected', payload });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'sí' }), deps);
+      await processMessageJob(legacyReviewJob({ ...baseJobData, rawMessage: 'sí' }), deps);
 
       expect(mockResolveExpenseReviewReplyExecute).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -3674,7 +4032,10 @@ describe('processMessageJob', () => {
       );
       mockResolveExpenseReviewReplyExecute.mockResolvedValue({ status: 'corrected', payload });
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'mantenelo así' }), deps);
+      await processMessageJob(
+        legacyReviewJob({ ...baseJobData, rawMessage: 'mantenelo así' }),
+        deps,
+      );
 
       expect(mockSendMessage).toHaveBeenCalledTimes(1);
       const text = mockSendMessage.mock.calls[0]?.[1] as string;
@@ -3815,11 +4176,7 @@ describe('processMessageJob', () => {
 
       await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'Taxi 12 EUR' }), deps);
 
-      expect(reply).toHaveBeenCalledWith({
-        userId: 'user-123',
-        rawMessage: 'Taxi 12 EUR',
-        receivedAt: baseJobData.receivedAt,
-      });
+      expect(reply).not.toHaveBeenCalled();
       expect(mockQueuePendingExpenseExecute).not.toHaveBeenCalled();
     });
 
@@ -3932,7 +4289,10 @@ describe('processMessageJob', () => {
         channel: 'telegram',
       });
       expect(mockTransitionStateExecute).not.toHaveBeenCalled();
-      expect(mockSendMessage).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledExactlyOnceWith(
+        '123456789',
+        expenseCopies.expenseQueued(1),
+      );
     });
 
     it('sends the cycle-limit copy and does not present another summary', async () => {
@@ -4059,7 +4419,7 @@ describe('processMessageJob', () => {
       deps.generateExpenseSummary = new GenerateExpenseSummaryUseCase(
         {
           findAverageAmountByUserId: vi.fn().mockResolvedValue(100),
-        } as never,
+        },
         10,
       );
       mockGetConversationStateExecute.mockResolvedValue(
@@ -5662,6 +6022,7 @@ describe('processMessageJob', () => {
           transitionState: {
             execute: mockTransitionStateExecute,
             assertExecutionIsValid: vi.fn(),
+            assertExecutionIsCurrent: vi.fn().mockResolvedValue(undefined),
             currentState: vi.fn().mockReturnValue(
               buildConversationState({
                 currentState: 'ONBOARDING_CATEGORIES',
@@ -6638,8 +6999,38 @@ describe('processMessageJob', () => {
       },
     };
 
-    it('delegates reintentar without re-running NLP', async () => {
+    it('resends the presented retry controls for written reintentar on Telegram without retrying', async () => {
       const deps = buildMockDeps();
+      const presentRetryAuthorization = vi.fn().mockResolvedValue({ status: 'success' });
+      deps.financialControls = {
+        presentImmediateUndo: vi.fn(),
+        presentUndoConfirmation: vi.fn(),
+        presentRetryAuthorization,
+      };
+      const expiresAt = new Date(Date.now() + 60_000);
+      mockGetConversationStateExecute.mockResolvedValue(
+        buildConversationState({
+          currentState: 'EXPENSE_SAVING_RETRY',
+          statePayload: payload,
+          expiresAt,
+        }),
+      );
+
+      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'reintentar' }), deps);
+
+      expect(mockRetryExpenseSaveExecute).not.toHaveBeenCalled();
+      expect(presentRetryAuthorization).toHaveBeenCalledWith(
+        '123456789',
+        expenseCopies.saveNetworkFailureWithControls(),
+        payload.actionBinding,
+      );
+      // A written reply changes no binding, revision or deadline.
+      expect(mockTransitionStateExecute).not.toHaveBeenCalled();
+    });
+
+    it('delegates the presented retry control without re-running NLP', async () => {
+      const deps = buildMockDeps();
+      const binding = payload.actionBinding as { operationId: string; revision: number };
       mockGetConversationStateExecute.mockResolvedValue(
         buildConversationState({
           currentState: 'EXPENSE_SAVING_RETRY',
@@ -6648,7 +7039,20 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'reintentar' }), deps);
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          rawMessage: '',
+          callbackData: {
+            financialControl: encodeRetryControlCallback(
+              'retry',
+              binding.operationId,
+              binding.revision,
+            ),
+          },
+        }),
+        deps,
+      );
 
       expect(mockRetryExpenseSaveExecute).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -6656,6 +7060,9 @@ describe('processMessageJob', () => {
           chatId: '123456789',
           channel: 'telegram',
           authorization: {
+            kind: 'control',
+            operationId: binding.operationId,
+            revision: binding.revision,
             receivedAt: baseJobData.receivedAt,
             sourceMessageId: baseJobData.externalMessageId,
           },
@@ -6692,8 +7099,9 @@ describe('processMessageJob', () => {
       expect(mockSendMessage).toHaveBeenCalledWith('123456789', expenseCopies.saveNetworkFailure());
     });
 
-    it('delegates reconfigurar to the reconfiguration use case', async () => {
+    it('delegates the presented reconfigure control to the reconfiguration use case', async () => {
       const deps = buildMockDeps();
+      const binding = payload.actionBinding as { operationId: string; revision: number };
       mockGetConversationStateExecute.mockResolvedValue(
         buildConversationState({
           currentState: 'EXPENSE_SAVING_RETRY',
@@ -6702,13 +7110,60 @@ describe('processMessageJob', () => {
         }),
       );
 
-      await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'reconfigurar' }), deps);
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          rawMessage: '',
+          callbackData: {
+            financialControl: encodeRetryControlCallback(
+              'reconfigure',
+              binding.operationId,
+              binding.revision,
+            ),
+          },
+        }),
+        deps,
+      );
 
       expect(mockStartSpreadsheetReconfigurationExecute).toHaveBeenCalledWith({
         userId: 'user-123',
         chatId: '123456789',
         channel: 'telegram',
       });
+      expect(mockRetryExpenseSaveExecute).not.toHaveBeenCalled();
+    });
+
+    it('rejects a retry control from a superseded revision without acting', async () => {
+      const deps = buildMockDeps();
+      const binding = payload.actionBinding as { operationId: string; revision: number };
+      mockGetConversationStateExecute.mockResolvedValue(
+        buildConversationState({
+          currentState: 'EXPENSE_SAVING_RETRY',
+          statePayload: payload,
+          expiresAt: new Date(Date.now() + 60_000),
+        }),
+      );
+
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          rawMessage: '',
+          callbackData: {
+            financialControl: encodeRetryControlCallback(
+              'retry',
+              binding.operationId,
+              binding.revision + 1,
+            ),
+          },
+        }),
+        deps,
+      );
+
+      expect(mockRetryExpenseSaveExecute).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        '123456789',
+        expenseCopies.staleFinancialAction(),
+      );
     });
 
     it.each(['reintentar!', 'por favor reintentar', '"reintentar"', 'reintentar ahora'])(
@@ -6847,11 +7302,11 @@ describe('processMessageJob', () => {
         deps,
       );
       expect(persisted.currentState).toBe(
-        initial === 'ONBOARDING_SHEET' ? 'ONBOARDING_START' : 'SETTINGS_MENU',
+        initial === 'ONBOARDING_SHEET' ? 'ONBOARDING_START' : 'IDLE',
       );
       if (initial === 'SETTINGS_FILE') {
-        await processMessageJob(buildJob({ ...baseJobData, rawMessage: '3' }), deps);
-        expect(startFile).toHaveBeenCalledOnce();
+        expect(mockSendMessage).toHaveBeenCalledWith('123456789', settingsControlCopies.recovery);
+        expect(startFile).not.toHaveBeenCalled();
       }
       expect(mockRegisterExpenseInterpret).not.toHaveBeenCalled();
       expect(mockRetryExpenseSaveExecute).not.toHaveBeenCalled();
@@ -7314,7 +7769,7 @@ describe('createMessageWorker', () => {
       });
       expect(mockSendMessage).toHaveBeenCalledWith('123456789', onboardingCopies.setupRequired());
       expect(mockRegisterExpenseInterpret).not.toHaveBeenCalled();
-      expect(mockObserveSemanticRoutingExecute).not.toHaveBeenCalled();
+      expect(mockObserveSemanticRoutingExecute).toHaveBeenCalledOnce();
     });
   });
 
@@ -7338,7 +7793,13 @@ describe('createMessageWorker', () => {
           statePayload: { draft: 'pending' },
         });
         mockGetConversationStateExecute.mockResolvedValue(observed);
-        await processMessageJob(buildJob({ ...baseJobData, rawMessage: ' EXIT ' }), deps);
+        await processMessageJob(
+          buildJob({
+            ...baseJobData,
+            rawMessage: fsmState === 'SETTINGS_MENU' ? '/cancelar' : ' EXIT ',
+          }),
+          deps,
+        );
         expect(mockCancelConversationFlowExecute).toHaveBeenCalledWith(
           expect.objectContaining({ state: observed, source: 'text' }),
         );

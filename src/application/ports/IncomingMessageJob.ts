@@ -1,3 +1,7 @@
+import {
+  parseExpenseChoiceCallback,
+  parseExpenseCatalogCallback,
+} from '../../domain/value-objects/expense-choice-callback';
 // LAYER: Application
 // Shared type for BullMQ job data enqueued by the webhook route.
 // Lives in the Application layer because both the route (Interfaces)
@@ -6,6 +10,8 @@
 // must be JSON-serializable.
 
 import { z } from 'zod';
+import { parseSettingsCallback } from '../../domain/value-objects/settings-callback';
+import { parseFinancialControlCallback } from '../../domain/value-objects/financial-control-callback';
 
 const BoundCallbackDataSchema = z
   .object({
@@ -26,6 +32,34 @@ const LegacyCallbackDataSchema = z
 const InvalidCallbackDataSchema = z.object({ invalid: z.literal(true) }).strict();
 
 export const CallbackDataSchema = z.union([
+  z
+    .object({
+      settings: z
+        .string()
+        .max(64)
+        .refine((value) => parseSettingsCallback(value) !== null),
+    })
+    .strict(),
+  z
+    .object({
+      choice: z
+        .string()
+        .max(64)
+        .refine(
+          (value) =>
+            parseExpenseChoiceCallback(value) !== null ||
+            parseExpenseCatalogCallback(value) !== null,
+        ),
+    })
+    .strict(),
+  z
+    .object({
+      financialControl: z
+        .string()
+        .max(64)
+        .refine((value) => parseFinancialControlCallback(value) !== null),
+    })
+    .strict(),
   BoundCallbackDataSchema,
   LegacyCallbackDataSchema,
   InvalidCallbackDataSchema,

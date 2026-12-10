@@ -137,6 +137,16 @@ describe('isOnboardingConfirmIntent', () => {
 });
 
 describe('isCancelIntent', () => {
+  it.each([
+    'Para cambiar de hoja, ¿qué tengo que hacer?',
+    'Para configurar las categorías necesito ayuda',
+    'cancelar si no puedo cambiar de hoja',
+    'no quiero cancelar, quiero saber cómo cambiar de hoja',
+    'do not register until I confirm',
+    'salir y registrar otro gasto',
+  ])('does not authorize cancellation from a prefix: %s', (message) => {
+    expect(isCancelIntent(message)).toBe(false);
+  });
   it('returns true for "no"', () => {
     expect(isCancelIntent('no')).toBe(true);
   });
@@ -176,7 +186,7 @@ describe('isCancelIntent', () => {
     },
   );
 
-  it('returns true for cancel word with trailing text', () => {
+  it('preserves whole-message legacy cancellation phrases', () => {
     expect(isCancelIntent('no quiero')).toBe(true);
     expect(isCancelIntent('cancelar todo')).toBe(true);
   });

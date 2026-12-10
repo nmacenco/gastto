@@ -1,8 +1,18 @@
 // LAYER: Domain
 import type { FsmState } from '../entities/ConversationState';
 import type { ConversationDecision } from '../value-objects/conversation-decision';
+import type { GasttoField } from '../entities/SpreadsheetConfig';
+
+import type { ContextualHelpTopic } from '../value-objects/contextual-help';
 
 export interface SemanticRouterContext {
+  readonly settingsMapping?:
+    | {
+        readonly fields: readonly { readonly field: GasttoField; readonly label: string }[];
+        readonly columns: readonly { readonly position: number; readonly header: string }[];
+      }
+    | undefined;
+  readonly help?: { readonly topics: readonly ContextualHelpTopic[] } | null | undefined;
   readonly pendingQuestion: string | null;
   readonly missingFields: readonly string[];
   readonly expense: {

@@ -16,14 +16,19 @@ export type QueuePendingExpenseOutcome =
   | { status: 'full'; pendingCount: 2 };
 
 export class QueuePendingExpense {
-  constructor(private readonly expenseQueueRepository: IExpenseQueueRepository) {}
+  constructor(
+    private readonly expenseQueueRepository: IExpenseQueueRepository,
+    private readonly assertCurrent?: (userId: string) => Promise<void>,
+  ) {}
 
   async execute(input: QueuePendingExpenseInput): Promise<QueuePendingExpenseOutcome> {
+    await this.assertCurrent?.(input.userId);
     const pendingCount = await this.expenseQueueRepository.countByUserId(input.userId);
     if (pendingCount >= MAX_PENDING_EXPENSES) {
       return { status: 'full', pendingCount: MAX_PENDING_EXPENSES };
     }
 
+    await this.assertCurrent?.(input.userId);
     await this.expenseQueueRepository.enqueue(input.userId, input.rawMessage, input.channel);
     return { status: 'queued', pendingCount: (pendingCount + 1) as 1 | 2 };
   }

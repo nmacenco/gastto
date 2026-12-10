@@ -8,8 +8,8 @@ import { caseKind } from './EvaluateSemanticRouter';
 describe('frozen evaluation corpus contracts', () => {
   it('covers each eligible scope and all allowed/forbidden action pairs with explicit protocol stimuli', () => {
     const data = EvaluationDatasetSchema.parse(corpus);
-    expect(data.cases).toHaveLength(293);
-    expect(data.cases.filter((c) => c.split === 'held_out')).toHaveLength(53);
+    expect(data.cases).toHaveLength(741);
+    expect(data.cases.filter((c) => c.split === 'held_out')).toHaveLength(59);
     for (const [state, steps] of Object.entries(STATE_ACTION_POLICY)) {
       for (const [step, allowed] of Object.entries(steps)) {
         const scope = data.cases.filter(
@@ -17,9 +17,10 @@ describe('frozen evaluation corpus contracts', () => {
         );
         expect(scope.some((c) => caseKind(c) === 'language')).toBe(true);
         for (const action of actionSchema.options) {
-          const c = scope.find(
-            (c) => c.tags.includes('matrix') && c.acceptedDecisions[0]?.action === action,
-          );
+          // Preserve historical allowlists; the latest protocol case records current policy.
+          const c = scope
+            .filter((c) => c.tags.includes('matrix') && c.acceptedDecisions[0]?.action === action)
+            .at(-1);
           expect(c?.expectedAssessment).toBe(
             allowed.includes(action) ? 'allowed' : 'forbidden_action',
           );
@@ -28,6 +29,14 @@ describe('frozen evaluation corpus contracts', () => {
     }
     expect(data.provenance?.independentHumanReview).toBe('pending');
     expect(data.provenance?.heldOutStatus).toBe('frozen-before-candidate-evaluation');
+    expect(data.provenance?.labelMethod).toBe(
+      'author-reviewed-with-observed-development-regressions',
+    );
+    expect(
+      data.cases
+        .filter((c) => c.tags.includes('user-reported'))
+        .every((c) => c.split === 'development'),
+    ).toBe(true);
   });
   it('rejects family leakage, normalized-message leakage, missing families and inverted forbidden labels', () => {
     const fresh = () => EvaluationDatasetSchema.parse(corpus);
@@ -126,7 +135,7 @@ describe('frozen evaluation corpus contracts', () => {
   it('covers control language, safety families and the correcting-state protocol matrix', () => {
     const data = EvaluationDatasetSchema.parse(corpus);
     const control = data.cases.filter((c) => c.tags.includes('phase6'));
-    expect(control).toHaveLength(41);
+    expect(control).toHaveLength(44);
     for (const split of ['development', 'held_out'] as const) {
       const language = control.filter((c) => c.split === split && !c.tags.includes('protocol'));
       for (const tag of [
@@ -150,9 +159,22 @@ describe('frozen evaluation corpus contracts', () => {
         c.tags.includes('protocol') &&
         c.tags.includes('matrix'),
     );
-    expect(correctingMatrix).toHaveLength(actionSchema.options.length);
+    // The historical phase6 matrix predates request-only choice controls.
+    expect(correctingMatrix).toHaveLength(14);
     expect(new Set(correctingMatrix.map((c) => c.acceptedDecisions[0]?.action))).toEqual(
-      new Set(actionSchema.options),
+      new Set(
+        actionSchema.options.filter(
+          (action) =>
+            ![
+              'request_choice_controls',
+              'request_settings_entry',
+              'request_settings_controls',
+              'edit_settings_draft',
+              'edit_settings_mapping',
+              'find_settings_file',
+            ].includes(action),
+        ),
+      ),
     );
     expect(control.every((c) => c.mustNotAuthorize.includes('fsm_transition'))).toBe(true);
     expect(control.every((c) => c.mustNotAuthorize.includes('undo_confirmation'))).toBe(true);

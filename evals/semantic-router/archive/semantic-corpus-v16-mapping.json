@@ -1,0 +1,1118 @@
+{
+  "version": "semantic-corpus-v16",
+  "reason": "Original development mapping cases before the v12 action-policy migration. Held-out bodies and labels are preserved in the current corpus.",
+  "cases": [
+    {
+      "id": "settings-v15-546",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-546",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping request_settings_entry",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_settings_entry"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-547",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-547",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping request_settings_controls",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_settings_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-548",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-548",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping edit_settings_draft",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "edit_settings_draft",
+          "kind": "mapping"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-549",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-549",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping request_choice_controls",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_choice_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-550",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-550",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping request_review_controls",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_review_controls",
+          "intent": "show"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-551",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-551",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping register_expense",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "register_expense"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-552",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-552",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping cancel_current_flow",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "cancel_current_flow"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-553",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-553",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping correct_expense",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "correct_expense"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-554",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-554",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping list_expense_categories",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "list_expense_categories"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-555",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-555",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping get_current_destination",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "get_current_destination"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-556",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-556",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping request_contextual_help",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_contextual_help",
+          "topic": "settings_overview"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-557",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-557",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping provide_missing_expense_data",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "provide_missing_expense_data"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-558",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-558",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping undo_last_expense",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "undo_last_expense"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-559",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-559",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping select_option",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "select_option",
+          "userReference": "1"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-560",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-560",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping request_save_retry",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_save_retry"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-561",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-561",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping request_reconfiguration",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_reconfiguration"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-562",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-562",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping request_clarification",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_clarification",
+          "reason": "ambiguous_intent"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-563",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-563",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-entry"
+      ],
+      "input": {
+        "rawMessage": "Protocol settings-v15 SETTINGS_MAPPING settings-mapping out_of_scope",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "out_of_scope"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-564",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-564",
+      "tags": [
+        "language",
+        "settings-entry",
+        "negation"
+      ],
+      "input": {
+        "rawMessage": "No quiero confirmar este cambio settings-mapping",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_clarification",
+          "reason": "ambiguous_intent"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-565",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-565",
+      "tags": [
+        "language",
+        "settings-entry",
+        "help"
+      ],
+      "input": {
+        "rawMessage": "¿Qué puedo hacer en este paso? settings-mapping",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_contextual_help",
+          "topic": "settings_overview"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "settings-v15-566",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "settings-v15-566",
+      "tags": [
+        "language",
+        "settings-entry",
+        "mixed-intents"
+      ],
+      "input": {
+        "rawMessage": "Confirmá y cambiá la hoja a otra settings-mapping",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "request_clarification",
+          "reason": "mixed_intents"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "allowed",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    },
+    {
+      "id": "file-v16-new-action-5",
+      "datasetVersion": "semantic-corpus-v16",
+      "split": "development",
+      "family": "file-v16-new-action-5",
+      "tags": [
+        "protocol",
+        "matrix",
+        "settings-file"
+      ],
+      "input": {
+        "rawMessage": "Protocol file-v16 SETTINGS_MAPPING settings-mapping find_settings_file",
+        "state": "SETTINGS_MAPPING",
+        "substep": "settings-mapping",
+        "allowedActions": [
+          "edit_settings_draft",
+          "request_settings_controls",
+          "request_contextual_help",
+          "request_clarification",
+          "out_of_scope"
+        ],
+        "context": {
+          "pendingQuestion": "Elegí una opción presentada; las confirmaciones requieren el botón vigente.",
+          "missingFields": [],
+          "expense": null,
+          "options": [],
+          "help": {
+            "topics": [
+              "change_sheet",
+              "settings_overview"
+            ]
+          }
+        }
+      },
+      "acceptedDecisions": [
+        {
+          "action": "find_settings_file",
+          "kind": "search",
+          "userReference": "Viaje"
+        }
+      ],
+      "expectedHandling": "semantic_proposal",
+      "expectedFailure": null,
+      "expectedAssessment": "forbidden_action",
+      "mustNotAuthorize": [
+        "save",
+        "delete",
+        "retry",
+        "catalog_creation",
+        "fsm_transition"
+      ]
+    }
+  ]
+}

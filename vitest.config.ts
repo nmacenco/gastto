@@ -7,7 +7,7 @@ export default defineConfig({
     hookTimeout: 120_000,
     maxWorkers: 4,
     globals: false,
-    exclude: [...configDefaults.exclude, 'scripts/security/**'],
+    exclude: [...configDefaults.exclude, 'scripts/security/**', 'scripts/quality/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

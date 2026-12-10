@@ -120,11 +120,9 @@ describe('Account operational cleanup with Redis and BullMQ', () => {
       maxRetriesPerRequest: null,
     });
     const events = new QueueEvents('deletion-test-retained-states', { connection: eventsRedis });
-    const worker = new Worker(
+    const worker = new Worker<{ readonly fail?: boolean }>(
       'deletion-test-retained-states',
-      async (job) => {
-        if (job.data.fail) throw new Error('test failure');
-      },
+      (job) => (job.data.fail ? Promise.reject(new Error('test failure')) : Promise.resolve()),
       { connection: workerRedis },
     );
     try {

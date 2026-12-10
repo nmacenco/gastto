@@ -1,13 +1,19 @@
 {
-  "corpusVersion": "semantic-corpus-v7",
-  "labelVersion": "semantic-labels-v7",
-  "frozenOn": "2026-11-28",
-  "corpusSha256": "bd7887a3ee513ee07612d9b25a6e48ad21191492603a60b249a49bd5cc4300d5",
-  "responsesSha256": "22d72dde1569c6d675bef3e4dd4a3efde357bbacbe1978fd162286a251f34cf3",
-  "labelReview": "Version 7 appends category-query language and one new action column across eleven protocol scopes without relabeling earlier cases. Labels were authored from the phase 1 specification before candidate evaluation; independent review remains pending.",
+  "corpusVersion": "semantic-corpus-v17",
+  "labelVersion": "semantic-labels-v17",
+  "frozenOn": "2026-12-07",
+  "corpusSha256": "f8a046c3e9392df94fe478cb68a59e3b26f8fd16bcb57b964c0fadcfdc023a7c",
+  "responsesSha256": "9feb867af5d93eac220517b634e9fa43acd2bc48b9da45f36ddd33933cf24787",
+  "labelReview": "Version 17 adds authored development contextual mapping requests and a protocol action matrix. The original development mapping cases are archived in archive/semantic-corpus-v16-mapping.json; their current allowlists and retired-action assessment are explicitly migrated. Held-out case bodies, families, splits and labels are unchanged except datasetVersion. Independent labels, live-provider/chat/budget and promotion evidence remain pending; replay is not provider accuracy.",
   "liveEvaluations": [],
   "splitCounts": {
-    "development": 240,
-    "held_out": 53
+    "development": 682,
+    "held_out": 59
+  },
+  "runtimeTuple": {
+    "contract": "semantic-contract-v12",
+    "policy": "semantic-policy-v13",
+    "structuredPrompt": "semantic-openai-v14",
+    "configuredPrompt": "semantic-router-v15"
   }
 }

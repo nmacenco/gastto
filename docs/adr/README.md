@@ -4,6 +4,20 @@ One architectural or process decision = one file. Format: `ADR-NNN-kebab-case-ti
 
 ## Index
 
+Accepted on 2026-12-08: [Validate Contextual Settings Column Assignments](./2026-12-08-validate-contextual-settings-column-assignments.md), the settings-only typed assignment proposal, literal column resolution, occupied-column rejection and independent delivered consent.
+
+Accepted on 2026-12-05: [Bound and Validate Groq Expense Correction Output](./2026-12-05-bound-groq-correction-output.md), the correction-specific GPT-OSS request profile, bounded diagnostics and truthful failure recovery after the local child trial.
+
+Accepted on 2026-12-05: [Bind Natural Subcategory Choices to Current Parent Controls](./2026-12-05-bind-natural-subcategory-choices-to-parent-controls.md), extending the delivered-list contract to parent-scoped Telegram children with independent catalog/financial consent and pending live acceptance.
+
+Accepted on 2026-12-05: [Bind Natural Category Choices to Delivered Controls](./2026-12-05-bind-natural-category-choices-to-delivered-controls.md), the category-only routing, delivery-bound callback and request-only control contract, retaining independent catalog consent and pending prerequisite acceptance.
+
+Accepted on 2026-12-02: [Require Explicit Controls for Normal Telegram Expense Review](./2026-12-02-require-explicit-review-controls.md), the scoped ADR-023 follow-up covering request-only semantics, callback authorization, truthful presentation, live ownership, exact recovery and mode-independent authorization. Zero/high migration and release acceptance remain pending.
+
+Accepted on 2026-11-30: [Bound Groq Semantic Reasoning Within the Configured Completion Budget](./2026-11-30-bound-groq-semantic-reasoning.md), covering the model-specific protocol profile, explicit local trial cap, generation-error separation and preserved review/queue on failure.
+
+Accepted on 2026-11-29: [Answer Contextual Help Through Reviewed Application Content](./2026-11-29-documentation-backed-contextual-help.md), covering closed topics, read-only guidance and informational admission before OAuth, with the 2026-11-30 lease, undo-grant, cancellation and reconnection safety follow-up.
+
 | ADR                                                                     | Title                                                                    | Status   |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------- |
 | [ADR-001](./ADR-001-modular-monolith.md)                                | Adopt Modular Monolith Topology                                          | Accepted |
@@ -49,3 +63,13 @@ For new ADRs, use [`docs/templates/adr.md`](../templates/adr.md).
 - [ADR-034: Use a durable barrier for account deletion](2026-11-17-durable-account-deletion.md): temporary progress, durable external-work counting, bounded `/start` replay receipts, account-scoped cleanup, Aiven Redis restore detection, conservative offline reconciliation, and gated production activation.
 
 - [Share primary AI provider selection across runtime capabilities](2026-11-29-shared-llm-provider-selection.md): one primary provider/model/credential with task-specific ports, strict proposal validation and vendor protocol adapters.
+
+- [Read local configuration before OAuth](./2026-12-04-read-local-configuration-before-oauth.md): guarded informational admission for current-data questions.
+
+- [Preserve Correction Hierarchy and Bind Catalog Consent](./2026-12-05-preserve-correction-hierarchy-and-bind-catalog-consent.md): atomic continuation and independent catalog consent.
+
+- [Bind Contextual Settings Entry and Sheet Consent](./2026-12-06-bind-contextual-settings-entry-and-sheet-consent.md): scoped Telegram settings migration, independent final consent and committed-result recovery.
+
+- [Bind contextual file destination consent](./2026-12-07-bind-contextual-file-destination-consent.md): v2 file scope, grounded discovery and independent transactional consent with v1 compatibility.
+
+- [Bind Undo and Save-Retry Authority to Presented Telegram Controls](./2026-12-08-bind-undo-and-retry-controls.md): typed Telegram undo and retry controls; written commands are guidance on Telegram; WhatsApp compatibility.

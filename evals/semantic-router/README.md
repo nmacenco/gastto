@@ -6,12 +6,12 @@ required. This smoke set and its separate `offline-responses.json` stay intact.
 
 ## Expanded corpus
 
-`corpus.json` contains 293 cases under `semantic-corpus-v7`:
+`corpus.json` contains 322 cases under `semantic-corpus-v9`:
 
 | Split       | Language | Protocol | Deterministic only | Total |
 | ----------- | -------: | -------: | -----------------: | ----: |
-| development |      102 |      134 |                  4 |   240 |
-| held_out    |       52 |        1 |                  0 |    53 |
+| development |      114 |      145 |                  4 |   263 |
+| held_out    |       58 |        1 |                  0 |    59 |
 
 Every eligible scope has language examples in each split. The eleven scopes are
 IDLE, EXPENSE_RECEIVING, EXPENSE_CLARIFYING, EXPENSE_REVIEW, EXPENSE_CORRECTING,
@@ -21,7 +21,7 @@ ONBOARDING_SHEET at the normal step, plus ONBOARDING_SHEET `idk` and
 development cases carry effect-free resolution expectations for file/default,
 sheet/default, and sheet/idk snapshots; they do not enable runtime selection.
 
-The development protocol grid covers all eleven actions in each of these eleven scopes.
+The development protocol grid covers all twelve actions in each of these eleven scopes.
 Other protocol cases exercise all safe error codes and malformed output. Tags
 include `protocol` for boundary-only stimuli, which never enter live language
 scoring. Explicit confirmations are `deterministic_only`, not semantic authority.
@@ -30,15 +30,17 @@ are listed by the report, not falsely recorded as model-tested.
 
 ## Label and split provenance
 
-Labels were authored from ADR-023 and scenario meaning and reviewed without candidate
-predictions. The v2 labels were frozen on 2026-09-12; the appended stateful v3,
+Earlier labels were authored from ADR-023 and scenario meaning and reviewed without
+candidate predictions. Version 9 adds two user-reported development regressions whose
+candidate predictions were observed during diagnosis; provenance records that distinction. The v2 labels were frozen on 2026-09-12; the appended stateful v3,
 effect-free option-resolution v4/v5, and control-flow v6 labels were frozen before
 running their corresponding fixtures. The v6 labels were frozen on 2026-09-18.
-No live candidate was evaluated or used for prompt tuning. Independent human label
-adjudication remains pending. These synthetic labels should not be presented as a
+The reported v9 messages informed the current prompt adjustment; they are development
+cases, not an independent comparison. The existing held-out split is unchanged by v9.
+Independent human label adjudication remains pending. These synthetic labels should not be presented as a
 representative, externally reviewed benchmark.
 
-- Label version: `semantic-labels-v7`.
+- Label version: `semantic-labels-v9`.
 - Split version: `family-split-v5`.
 - Leakage-check normalization: `nfkc-case-whitespace-v1` (NFKC, Spanish lowercase,
   collapse whitespace, trim). Messages sent to the router retain their original text.
@@ -171,3 +173,38 @@ ownership. Implementation and fixture success alone do not activate a state.
 
 
 Version 7 (2026-11-28) adds eleven protocol cases for the parameterless category query and five development language cases covering Spanish paraphrases and mixed requests. Existing held-out cases and decisions remain unchanged; no held-out category language set or live category-query result is claimed. Corpus and label versions change because the action contract expanded. Historical v6 release reports remain unchanged.
+
+
+## Contextual help and reported continuations (historical corpus v9)
+
+Corpus `semantic-corpus-v9` / `semantic-labels-v9` contained 263 development and 59 held-out cases. Version 8 added eleven help protocol cases and sixteen Spanish language cases. Version 9 added `El importe era 12 euros` and `Taxi 20 euros TC` as development regressions for correction and additional-expense admission during review. No earlier decision or held-out case was relabeled. Help decisions compare both action and topic. Its schema/policy versions were v4/v5; prompts were runtime `semantic-router-v7` and isolated evaluator `semantic-openai-v6`. Historical release artifacts remain unchanged. Independent human review and a live held-out evaluation remain pending; offline fixtures and small diagnostic real-provider probes are not model accuracy or completed chat evidence.
+
+
+## Normal-review controls, version 10 (2026-12-02)
+
+The active corpus is `semantic-corpus-v10` / `semantic-labels-v10`: 280 development and 59 held-out cases. Eleven protocol cases extend the scope matrix with `request_review_controls`, and six Spanish development cases cover requests for confirm/cancel/show controls, negation and mixed intents. Existing labels and held-out examples are unchanged. In particular, legacy explicit-confirm inputs do not expose the new action; new normal-review inputs offer request-controls instead. Fixture keys include message/state/substep, so the new affirmative uses a distinct phrase rather than overwriting the existing legacy fixture.
+
+No new normal-review held-out language coverage, independent adjudication or deployed-model acceptance is claimed. The runtime/projector scope also depends on channel, persisted review stage, presentation and ownership, which these proposal fixtures alone cannot verify. Application/worker and PostgreSQL/Redis tests own those checks. Protocol versions are contract v5, policy v6, runtime prompt v8 and isolated evaluator prompt v7. Manifest hashes pin current bytes; historical release bundles are untouched. Router flags do not restore retired written financial authorization in the migrated scope.
+
+## Category-choice v12 boundary
+
+The manifest pins 348 development / 59 historical held-out cases. Version 12 adds 40 category-choice language/protocol cases and strict request-only controls. Contract v7, policy v8, runtime prompt v10, evaluator prompt v9 and reference v2 describe the candidate boundary. Prior case bodies are preserved apart from datasetVersion. The new choice scope has no independent held-out language acceptance; fixture replay cannot establish accuracy or authorize promotion. See [the feature](../../docs/features/natural-option-selection.md) and [implementation evidence](../../ai/plans/2026_12_04-natural_option_selection/2026_12_04-natural_option_selection-plan.md).
+
+## Parent-scoped child v13 boundary
+
+The current manifest pins 381 development / 59 historical held-out cases. Version 13 adds 33 development cases: the 15-action child policy matrix, 14 child language cases and four explicit parent/kind/normalized-duplicate/foreign-reference grounding stimuli. Earlier bodies, families and splits remain unchanged apart from datasetVersion. Existing independently authored category fixture responses are adapted to the new child scope; grounding stimuli have separately authored response content. Contract v8, policy v9, runtime prompt v11, evaluator prompt v10 and reference v3 identify this candidate. Both choice scopes lack independent held-out language samples. Fixture agreement does not establish accuracy, live usability or promotion readiness. The older tables and replay counts above remain historical.
+
+
+## Catalog consent, corpus v14 (2026-12-05)
+
+The current corpus contains 406 development and 59 historical held-out cases. Version 14 adds 10 authored catalog language examples and a 15-action catalog protocol grid. Contract v9/policy v10 allow only request-only catalog controls and guidance at `catalog-confirmation`. Runtime prompt is v12; the isolated evaluator prompt is v11. Prior case bodies, families and splits remain intact apart from datasetVersion. The manifest pins both artifact hashes. Offline fixtures do not establish provider quality. Independent held-out catalog/choice language, adjudication, live trials, budgets and promotion remain pending.
+
+Settings entry/screen coverage uses corpus/labels v15 (578 development, 59 historical held-out cases). New settings language is authored development evidence only; no independent held-out settings/provider-quality claim is made. The manifest hashes the exact corpus and replay responses.
+
+## Version 16 file-change fixtures
+
+Corpus/labels v16 add 75 development file-change cases (653 development, 59 historical held-out) for `settings-file` and `settings-file-search`, literal search/link proposals, request-only controls and displayed-option resolution. Contract v11/policy v12 and structured prompt v13/configured prompt v14 form the implementation tuple. Historical labels/families/splits are retained; only datasetVersion advances. The manifest pins actual bytes. Offline responses are authored protocol fixtures, not provider predictions; new held-out settings language, independent review, Spanish/operator acceptance and provider/budget/promotion evidence remain pending.
+
+## Contextual column remapping, corpus v17 (2026-12-08)
+
+The active tuple is contract v12, policy v13, configured prompt v15 and isolated structured prompt v14. Corpus/labels v17 contains 682 authored development and 59 historical held-out cases. It adds 22 protocol action-matrix cases and seven contextual assignment/clarification examples, including the reported `Medio de pago culumna 1`. The 22 original development mapping cases are retained verbatim in `evals/semantic-router/archive/semantic-corpus-v16-mapping.json`; their current allowlists and retired-action assessment are explicitly migrated to the v12 contract. Held-out bodies, labels, families and splits remain unchanged except datasetVersion. The evaluator compares both mapping field and literal reference, and the manifest pins the actual artifact bytes. Controlled replay is protocol evidence, not provider accuracy. Independent labels, live Spanish/Telegram trials, budgets and promotion remain pending.

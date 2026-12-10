@@ -80,9 +80,9 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router control fl
     const transitionState = new TransitionConversationState(stateRepo);
     const messages: string[] = [];
     const messaging = {
-      sendMessage: vi.fn(async (_chatId: string, message: string) => {
+      sendMessage: vi.fn((_chatId: string, message: string) => {
         messages.push(message);
-        return { status: 'success' as const };
+        return Promise.resolve({ status: 'success' as const });
       }),
     };
     const interpret = vi
@@ -163,7 +163,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router control fl
     expect(confirming.currentState).toBe('EXPENSE_UNDO_CONFIRMING');
     expect(confirming.statePayload).toMatchObject({ pendingExpenseId: expense.id });
     expect(confirming.statePayload?.actionBinding).toMatchObject({
-      presentedAt: expect.any(String),
+      presentedAt: expect.any(String) as string,
     });
   });
 
@@ -229,6 +229,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router control fl
           action: 'confirm',
           pendingExpenseId: expense.id,
           authorization: {
+            kind: 'text',
             receivedAt: new Date(Date.parse(presentedAt) + 1).toISOString(),
             sourceMessageId: randomUUID(),
           },
@@ -309,6 +310,7 @@ describe.skipIf(!isDockerAvailable())('Integration :: semantic router control fl
       (observed.statePayload?.actionBinding as Record<string, unknown>).presentedAt,
     );
     const authorization = {
+      kind: 'text' as const,
       receivedAt: new Date(Date.parse(presentedAt) + 1).toISOString(),
       sourceMessageId: randomUUID(),
     };

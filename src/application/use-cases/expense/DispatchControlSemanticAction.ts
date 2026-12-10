@@ -17,6 +17,7 @@ import type { CancelExpenseRegistrationUseCase } from './CancelExpenseRegistrati
 import type { PresentUndoConfirmation } from './PresentUndoConfirmation';
 import type { UndoLastExpenseUseCase } from './UndoLastExpense';
 import type { StartSpreadsheetReconfigurationUseCase } from '../spreadsheet/StartSpreadsheetReconfigurationUseCase';
+import { isExplicitReviewScope } from '../../services/expense-review-controls';
 
 export type ControlGuidanceReason =
   | 'stale_context'
@@ -71,6 +72,8 @@ export class DispatchControlSemanticAction {
 
     try {
       if (input.decision.action === 'cancel_current_flow') {
+        if (isExplicitReviewScope(snapshot.state, input.channel))
+          return { status: 'clarification_required', reason: 'unsupported_action' };
         if (!this.hasValidCancellationContext(snapshot.state)) {
           return { status: 'clarification_required', reason: 'invalid_state_context' };
         }
@@ -105,6 +108,7 @@ export class DispatchControlSemanticAction {
           chatId: input.externalId,
           expense: undo.expense,
           expected: input.expected,
+          channel: input.channel,
         });
         return presentation.status === 'presented'
           ? {

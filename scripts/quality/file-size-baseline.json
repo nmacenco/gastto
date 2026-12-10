@@ -1,0 +1,6 @@
+{
+  "src/application/services/semantic-router/ObserveSemanticRouting.ts": 966,
+  "src/application/use-cases/spreadsheet/SettingsDestinationFlow.ts": 1530,
+  "src/bootstrap/buildDependencies.ts": 1117,
+  "src/interfaces/workers/message.worker.ts": 4497
+}

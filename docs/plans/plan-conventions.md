@@ -49,6 +49,20 @@ Every plan must contain the following sections:
 - **Task tracking**: For plan-only requests, use **at most one** task: **save** the plan Markdown under `ai/plans/...`. Do **not** create extra tasks for implementation work (phases, backend, E2E, etc.). Those belong **inside** the plan document as checklists, not as separate tracked tasks, unless the user **explicitly** asks to implement, execute, or apply the plan.
 - **Close the loop on task files**: After a plan is fully implemented and all its phases are complete, update the corresponding user-story task file(s) under `docs/user-stories/.../tasks/` by checking off the acceptance criteria checkboxes that were satisfied. This keeps the project backlog in sync with delivered work.
 
+## Shared quality acceptance
+
+Read [the shared quality policy](../engineering/quality-rules.md) before planning.
+Select applicable rule IDs per phase and map each to the proposed boundary/contract,
+risk, acceptance evidence and any justified exception. Do not duplicate rule prose.
+Pin the approved feature/ADR/plan scope, distinguish implemented behavior from target
+behavior, and name pending manual/live/integration evidence. A task may be completed
+without its release acceptance being complete; report both accurately.
+
+For documentation-only changes select documentation/scope rules and validate links and
+structure. Do not add irrelevant database/financial acceptance. The standard phase
+ending tasks below remain part of the plan; execution may use the policy's documented
+verification applicability and must report what actually ran.
+
 ## Public contracts
 
 Types of public contracts to be considered when defining phase tasks:

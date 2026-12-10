@@ -5,7 +5,10 @@
 
 import type { ExpenseSummaryPresenter } from '../../../application/ports/output/expense-summary.presenter';
 import type { ExpenseSummary } from '../../../application/dtos/expense-summary.dto';
-import type { MessagingOutputPort } from '../../../application/ports/output/messaging.port';
+import type {
+  MessagingOutputPort,
+  SendResult,
+} from '../../../application/ports/output/messaging.port';
 import type { InlineKeyboardOutputPort } from '../../../application/ports/output/inline-keyboard.port';
 import { expenseCopies } from '../../../application/copies/expense.copies';
 import type { ExpenseReviewBinding } from '../../../domain/value-objects/expense-review-binding';
@@ -18,12 +21,15 @@ export class TelegramExpenseSummaryPresenter implements ExpenseSummaryPresenter 
     private readonly chatId: string,
   ) {}
 
-  async presentSummary(summary: ExpenseSummary, binding: ExpenseReviewBinding): Promise<void> {
+  async presentSummary(
+    summary: ExpenseSummary,
+    binding: ExpenseReviewBinding,
+  ): Promise<SendResult> {
     const text = summary.isHighAmount
       ? this.formatHighAmountSummary(summary)
       : this.formatSummary(summary);
     const buttons = this.buildActionButtons(binding, summary.actions.confirm);
-    await this.inlineKeyboard.sendMessageWithInlineKeyboard(this.chatId, text, buttons);
+    return this.inlineKeyboard.sendMessageWithInlineKeyboard(this.chatId, text, buttons);
   }
 
   async showTimeoutWarning(pendingCount?: number): Promise<void> {
@@ -37,9 +43,9 @@ export class TelegramExpenseSummaryPresenter implements ExpenseSummaryPresenter 
   async requestHighAmountConfirmation(
     summary: ExpenseSummary,
     binding: ExpenseReviewBinding,
-  ): Promise<void> {
+  ): Promise<SendResult> {
     const text = this.formatHighAmountSummary(summary);
-    await this.inlineKeyboard.sendMessageWithInlineKeyboard(
+    return this.inlineKeyboard.sendMessageWithInlineKeyboard(
       this.chatId,
       text,
       this.buildActionButtons(binding, summary.actions.confirm),
@@ -63,7 +69,7 @@ export class TelegramExpenseSummaryPresenter implements ExpenseSummaryPresenter 
       '',
       summary.actions.confirm
         ? expenseCopies.reviewActions(highAmount)
-        : expenseCopies.paymentUnresolved(),
+        : expenseCopies.paymentUnresolved(!summary.isHighAmount && summary.amount !== 0),
     ].join('\n');
   }
 

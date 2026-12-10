@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Logger } from 'pino';
 import { TelegramMessengerAdapter } from './TelegramMessengerAdapter';
+import { currentDataQueryCopy } from '../../../application/copies/current-data-queries.copies';
 
 const BOT_TOKEN = 'test-token-123';
 const CHAT_ID = '987654321';
@@ -33,6 +34,28 @@ describe('TelegramMessengerAdapter', () => {
   });
 
   describe('sendMessage', () => {
+    it('sends a long current category catalog without splitting or losing labels', async () => {
+      fetchMock.mockResolvedValue({ ok: true, json: () => Promise.resolve({ ok: true }) });
+      const labels = Array.from(
+        { length: 60 },
+        (_, index) => `Categoría ${index} ${'á'.repeat(90)}`,
+      );
+      const text = currentDataQueryCopy({ code: 'available', labels }, null);
+      expect(
+        await new TelegramMessengerAdapter(BOT_TOKEN, mockLogger).sendMessage(CHAT_ID, text),
+      ).toEqual({ status: 'success' });
+      const bodies = fetchMock.mock.calls.map(
+        (call) =>
+          JSON.parse((call as [string, RequestInit])[1].body as string) as TelegramSendMessageBody,
+      );
+      expect(bodies.length).toBeGreaterThan(1);
+      expect(bodies.map((body) => body.text).join('')).toBe(text);
+      for (const label of labels)
+        expect(bodies.filter((body) => body.text.includes(label))).toHaveLength(1);
+      expect(
+        bodies.every((body) => body.parse_mode === undefined && body.text.length <= 4096),
+      ).toBe(true);
+    });
     it('calls Telegram /sendMessage with correct payload', async () => {
       fetchMock.mockResolvedValue({
         ok: true,

@@ -1,3 +1,7 @@
+Scoped child follow-up: [Bind Natural Subcategory Choices to Current Parent Controls](./2026-12-05-bind-natural-subcategory-choices-to-parent-controls.md) extends the delivered selection contract to Telegram subcategory choose; prior acceptance and rollout remain separate.
+
+Scoped follow-up: [Bind Natural Category Choices to Delivered Controls](./2026-12-05-bind-natural-category-choices-to-delivered-controls.md) applies to Telegram category choose. The historical ADR summaries below retain their original scope.
+
 ---
 
 **Producto:** Gastto — Asistente Financiero Conversacional **Release:** Release 1 — MVP **Fecha:** Abril 2025 **Autor:** Arquitectura de Producto / Engineering Lead **Revisores:** Tech Lead, Product Owner, Senior Dev **Stack base:** Fastify + TypeScript · Node.js (Clean Architecture) · LLM (Claude API) · Fly.io
@@ -883,3 +887,14 @@ El grafo `Dependencies` expone `telegram: TelegramFeature | null` y `googleOAuth
 _Gastto ADR Pack · Release 1 MVP · Pendiente de aceptación formal del equipo de engineering._
 
 ---
+
+
+## Local configuration queries (2026-12-04)
+
+See [read local configuration before OAuth](./2026-12-04-read-local-configuration-before-oauth.md).
+
+- [Preserve Correction Hierarchy and Bind Catalog Consent](./2026-12-05-preserve-correction-hierarchy-and-bind-catalog-consent.md): atomic continuation and independent catalog consent.
+
+## Contextual settings interaction (2026-12-06)
+
+See [bind contextual settings entry and sheet consent](./2026-12-06-bind-contextual-settings-entry-and-sheet-consent.md). Other settings/channel scopes remain deferred explicitly.

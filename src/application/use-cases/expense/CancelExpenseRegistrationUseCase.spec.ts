@@ -4,11 +4,14 @@ import type { TransitionConversationState } from '../conversation/TransitionConv
 import type { MessagingOutputPort } from '../../ports/output/messaging.port';
 import { expenseCopies } from '../../copies/expense.copies';
 
-describe('CancelExpenseRegistrationUseCase', () => {
+describe('CancelExpenseRegistrationUseCase legacy channel ordering', () => {
   const transition = vi.fn<TransitionConversationState['execute']>();
   const sendMessage = vi.fn<MessagingOutputPort['sendMessage']>();
   const useCase = new CancelExpenseRegistrationUseCase({
-    transitionState: { execute: transition } as unknown as TransitionConversationState,
+    transitionState: {
+      execute: transition,
+      currentState: () => null,
+    } as unknown as TransitionConversationState,
     messagingPort: { sendMessage },
   });
 
@@ -25,7 +28,13 @@ describe('CancelExpenseRegistrationUseCase', () => {
     'EXPENSE_CORRECTING',
   ] as const)('clears %s before confirming cancellation', async (currentState) => {
     await expect(
-      useCase.execute({ userId: 'user-1', chatId: 'chat-1', currentState, source: 'text' }),
+      useCase.execute({
+        userId: 'user-1',
+        chatId: 'chat-1',
+        currentState,
+        source: 'text',
+        channel: 'whatsapp',
+      }),
     ).resolves.toEqual({ status: 'cancelled' });
 
     expect(transition).toHaveBeenCalledWith({
@@ -54,7 +63,10 @@ describe('CancelExpenseRegistrationUseCase', () => {
       .fn()
       .mockResolvedValue({ status: 'advanced', pendingCount: 1 });
     const queuedUseCase = new CancelExpenseRegistrationUseCase({
-      transitionState: { execute: transition } as unknown as TransitionConversationState,
+      transitionState: {
+        execute: transition,
+        currentState: () => null,
+      } as unknown as TransitionConversationState,
       messagingPort: { sendMessage },
       advancePendingExpense: { execute: advancePendingExpense } as never,
     });
@@ -64,14 +76,14 @@ describe('CancelExpenseRegistrationUseCase', () => {
       chatId: 'chat-1',
       currentState: 'EXPENSE_REVIEW',
       source: 'text',
-      channel: 'telegram',
+      channel: 'whatsapp',
       completedCount: 1,
     });
 
     expect(advancePendingExpense).toHaveBeenCalledWith({
       userId: 'user-1',
       chatId: 'chat-1',
-      channel: 'telegram',
+      channel: 'whatsapp',
       reason: 'cancelled',
       completedCount: 1,
     });
@@ -83,7 +95,10 @@ describe('CancelExpenseRegistrationUseCase', () => {
   it('uses the captured revision before semantic cleanup, copy, and FIFO advancement', async () => {
     const advancePendingExpense = vi.fn().mockResolvedValue({ status: 'empty' });
     const semanticUseCase = new CancelExpenseRegistrationUseCase({
-      transitionState: { execute: transition } as unknown as TransitionConversationState,
+      transitionState: {
+        execute: transition,
+        currentState: () => null,
+      } as unknown as TransitionConversationState,
       messagingPort: { sendMessage },
       advancePendingExpense: { execute: advancePendingExpense } as never,
     });
@@ -99,7 +114,7 @@ describe('CancelExpenseRegistrationUseCase', () => {
       currentState: 'EXPENSE_REVIEW',
       source: 'semantic',
       expected,
-      channel: 'telegram',
+      channel: 'whatsapp',
     });
 
     expect(transition).toHaveBeenCalledWith({

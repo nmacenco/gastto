@@ -40,6 +40,195 @@ function input() {
 
 describe('configured semantic provider transport', () => {
   it.each(providers)(
+    'validates parameterless destination queries on %s without provider-supplied names',
+    async (provider) => {
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        new Response(JSON.stringify(response(provider, { action: 'get_current_destination' })), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const router = createConfiguredSemanticRouter(
+        { provider, model: DEFAULT_LLM_MODELS[provider], apiKey: 'test-key' },
+        limits,
+      );
+      const query = {
+        ...input(),
+        state: 'IDLE' as const,
+        rawMessage: '¿Qué hoja estoy usando?',
+        allowedActions: ['get_current_destination' as const],
+      };
+      expect(await router.decide(query)).toMatchObject({
+        status: 'proposed',
+        decision: { action: 'get_current_destination' },
+      });
+      fetch.mockResolvedValue(
+        new Response(
+          JSON.stringify(
+            response(provider, { action: 'get_current_destination', fileName: 'Invented' }),
+          ),
+          {
+            headers: { 'content-type': 'application/json' },
+          },
+        ),
+      );
+      expect(await router.decide(query)).toMatchObject({
+        status: 'failed',
+        code: 'INVALID_OUTPUT',
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    },
+  );
+  it.each(['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile'])(
+    'bounds reasoning only for supported Groq GPT-OSS models (%s)',
+    async (model) => {
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        new Response(JSON.stringify(response('groq')), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      vi.stubGlobal('fetch', fetch);
+      await createConfiguredSemanticRouter(
+        { provider: 'groq', model, apiKey: 'test-key' },
+        limits,
+      ).decide(input());
+      const body = JSON.parse(fetch.mock.calls[0]![1]!.body as string) as Record<string, unknown>;
+      if (model.startsWith('openai/gpt-oss-'))
+        expect(body).toHaveProperty('reasoning_effort', 'low');
+      else expect(body).not.toHaveProperty('reasoning_effort');
+      expect(body).toMatchObject({
+        max_completion_tokens: limits.maxOutputTokens,
+        response_format: { json_schema: { strict: true } },
+      });
+      expect(fetch).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    [400, 'json_validate_failed', 'INVALID_OUTPUT'],
+    [400, 'tool_use_failed', 'INVALID_OUTPUT'],
+    [400, 'invalid_request_error', 'UNSUPPORTED_CONFIGURATION'],
+    [404, 'model_not_found', 'UNSUPPORTED_CONFIGURATION'],
+    [429, 'rate_limit_exceeded', 'PROVIDER_ERROR'],
+  ])(
+    'classifies HTTP %s / %s without retrying or salvaging failed output',
+    async (status, code, expected) => {
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: {
+              code,
+              message: 'test provider rejection',
+              failed_generation: '{"decision":{"action":"register_expense"}}',
+            },
+          }),
+          { status: Number(status), headers: { 'content-type': 'application/json' } },
+        ),
+      );
+      vi.stubGlobal('fetch', fetch);
+      expect(
+        await createConfiguredSemanticRouter(
+          { provider: 'groq', model: 'openai/gpt-oss-20b', apiKey: 'test-key' },
+          limits,
+        ).decide(input()),
+      ).toMatchObject({ status: 'failed', code: expected });
+      expect(fetch).toHaveBeenCalledOnce();
+    },
+  );
+  it.each(providers)(
+    'validates the contextual mapping proposal through the shared %s transport',
+    async (provider) => {
+      const decision = {
+        action: 'edit_settings_mapping',
+        field: 'medio_pago',
+        columnReference: '1',
+      };
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        new Response(JSON.stringify(response(provider, decision)), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const router = createConfiguredSemanticRouter(
+        { provider, model: DEFAULT_LLM_MODELS[provider], apiKey: 'shared-test-key' },
+        limits,
+      );
+      const request = {
+        ...input(),
+        state: 'SETTINGS_MAPPING' as const,
+        substep: 'settings-mapping',
+        rawMessage: 'Medio de pago culumna 1',
+        allowedActions: ['edit_settings_mapping' as const],
+        context: {
+          ...input().context,
+          settingsMapping: {
+            fields: [
+              { field: 'monto' as const, label: 'Monto' },
+              { field: 'moneda' as const, label: 'Moneda' },
+              { field: 'categoria' as const, label: 'Categoría' },
+              { field: 'subcategoria' as const, label: 'Subcategoría' },
+              { field: 'fecha' as const, label: 'Fecha' },
+              { field: 'concepto' as const, label: 'Descripción' },
+              { field: 'medio_pago' as const, label: 'Medio de pago' },
+            ],
+            columns: [{ position: 1, header: 'Pago' }],
+          },
+        },
+      };
+      expect(await router.decide(request)).toMatchObject({ status: 'proposed', decision });
+      expect(JSON.stringify(fetch.mock.calls[0]![1]!.body)).toContain('columnReference');
+      fetch.mockResolvedValue(
+        new Response(JSON.stringify(response(provider, { ...decision, fileId: 'invented' })), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      expect(await router.decide(request)).toMatchObject({
+        status: 'failed',
+        code: 'INVALID_OUTPUT',
+      });
+    },
+  );
+
+  it.each(providers)(
+    'validates closed help topics through the shared %s transport',
+    async (provider) => {
+      const decision = { action: 'request_contextual_help', topic: 'change_sheet' };
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+        new Response(JSON.stringify(response(provider, decision)), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const router = createConfiguredSemanticRouter(
+        { provider, model: DEFAULT_LLM_MODELS[provider], apiKey: 'shared-test-key' },
+        limits,
+      );
+      expect(
+        await router.decide({
+          ...input(),
+          rawMessage: '¿Cómo cambio de hoja?',
+          allowedActions: ['request_contextual_help'],
+          context: { ...input().context, help: { topics: ['change_sheet'] } },
+        }),
+      ).toMatchObject({
+        status: 'proposed',
+        decision,
+        metadata: { provider, promptVersion: 'semantic-router-v15' },
+      });
+      expect(JSON.stringify(fetch.mock.calls[0]![1]!.body)).toContain('change_sheet');
+      fetch.mockResolvedValue(
+        new Response(JSON.stringify(response(provider, { ...decision, topic: 'invented' })), {
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      expect(await router.decide(input())).toMatchObject({
+        status: 'failed',
+        code: 'INVALID_OUTPUT',
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    },
+  );
+  it.each(providers)(
     'uses the shared %s model and credential and validates a category proposal',
     async (provider) => {
       const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(

@@ -479,6 +479,7 @@ describe('HandleExpiredSessions', () => {
       .mockRejectedValueOnce(new Error('Redis unavailable'))
       .mockResolvedValueOnce(undefined);
     const lock = {
+      isOwned: vi.fn().mockResolvedValue(true),
       acquire: vi.fn().mockResolvedValueOnce('token-1').mockResolvedValueOnce('token-2'),
       renew: vi.fn().mockResolvedValue(true),
       release,
