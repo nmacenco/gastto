@@ -138,12 +138,8 @@
           "name": "access_requests_user_id_users_user_id_fk",
           "tableFrom": "access_requests",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -258,12 +254,8 @@
           "name": "candidate_oauth_tokens_request_id_access_requests_id_fk",
           "tableFrom": "candidate_oauth_tokens",
           "tableTo": "access_requests",
-          "columnsFrom": [
-            "request_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["request_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -271,12 +263,8 @@
           "name": "candidate_oauth_tokens_user_id_users_user_id_fk",
           "tableFrom": "candidate_oauth_tokens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -400,12 +388,8 @@
           "name": "column_mappings_spreadsheet_id_spreadsheet_configs_id_fk",
           "tableFrom": "column_mappings",
           "tableTo": "spreadsheet_configs",
-          "columnsFrom": [
-            "spreadsheet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["spreadsheet_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -510,12 +494,8 @@
           "name": "conversation_states_user_id_users_user_id_fk",
           "tableFrom": "conversation_states",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -623,12 +603,8 @@
           "name": "expense_queue_user_id_users_user_id_fk",
           "tableFrom": "expense_queue",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -906,12 +882,8 @@
           "name": "expense_records_user_id_users_user_id_fk",
           "tableFrom": "expense_records",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -919,12 +891,8 @@
           "name": "expense_records_spreadsheet_id_spreadsheet_configs_id_fk",
           "tableFrom": "expense_records",
           "tableTo": "spreadsheet_configs",
-          "columnsFrom": [
-            "spreadsheet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["spreadsheet_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -932,12 +900,8 @@
           "name": "expense_records_category_id_user_categories_id_fk",
           "tableFrom": "expense_records",
           "tableTo": "user_categories",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["category_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -945,12 +909,8 @@
           "name": "expense_records_subcategory_id_user_subcategories_id_fk",
           "tableFrom": "expense_records",
           "tableTo": "user_subcategories",
-          "columnsFrom": [
-            "subcategory_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["subcategory_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -958,12 +918,8 @@
           "name": "expense_records_payment_method_id_user_payment_methods_id_fk",
           "tableFrom": "expense_records",
           "tableTo": "user_payment_methods",
-          "columnsFrom": [
-            "payment_method_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["payment_method_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1088,12 +1044,8 @@
           "name": "messaging_identities_user_id_users_user_id_fk",
           "tableFrom": "messaging_identities",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1253,12 +1205,8 @@
           "name": "oauth_tokens_user_id_users_user_id_fk",
           "tableFrom": "oauth_tokens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1361,12 +1309,8 @@
           "name": "operation_logs_user_id_users_user_id_fk",
           "tableFrom": "operation_logs",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1502,12 +1446,8 @@
           "name": "spreadsheet_configs_user_id_users_user_id_fk",
           "tableFrom": "spreadsheet_configs",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1618,12 +1558,8 @@
           "name": "user_categories_spreadsheet_id_spreadsheet_configs_id_fk",
           "tableFrom": "user_categories",
           "tableTo": "spreadsheet_configs",
-          "columnsFrom": [
-            "spreadsheet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["spreadsheet_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1722,12 +1658,8 @@
           "name": "user_payment_methods_spreadsheet_id_spreadsheet_configs_id_fk",
           "tableFrom": "user_payment_methods",
           "tableTo": "spreadsheet_configs",
-          "columnsFrom": [
-            "spreadsheet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["spreadsheet_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1833,12 +1765,8 @@
           "name": "user_subcategories_category_id_user_categories_id_fk",
           "tableFrom": "user_subcategories",
           "tableTo": "user_categories",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["category_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }

@@ -7,7 +7,10 @@ import { SendImmediateAcknowledgement } from './SendImmediateAcknowledgement';
 import type { MessagingOutputPort, SendResult } from '../../ports/output/messaging.port';
 import type { AccessRequestRepository } from '../../../domain/ports/AccessRequestRepository';
 import type { IUserRepository } from '../../../domain/ports/repositories';
-import { AccountDeletionInProgressError } from '../../ports/AccountExternalWorkFence';
+import {
+  AccountDeletionInProgressError,
+  type AccountExternalWorkFence,
+} from '../../ports/AccountExternalWorkFence';
 
 const mockSendMessage = vi.fn();
 
@@ -141,5 +144,61 @@ describe('SendImmediateAcknowledgement', () => {
     });
     expect(fence.run).toHaveBeenCalledWith('verified-user', expect.any(Function));
     expect(mockSendMessage).not.toHaveBeenCalled();
+  });
+
+  describe('fence failure after the send', () => {
+    function fencedUseCase(fence: AccountExternalWorkFence) {
+      return new SendImmediateAcknowledgement(
+        buildMockPort(),
+        undefined,
+        {
+          findByMessagingIdentity: vi.fn().mockResolvedValue({ userId: 'verified-user' }),
+        } as unknown as IUserRepository,
+        undefined,
+        fence,
+      );
+    }
+
+    function fenceThatFailsAfter(error: unknown): AccountExternalWorkFence {
+      return {
+        async run<T>(_userId: string, work: () => Promise<T>): Promise<T> {
+          await work();
+          throw error;
+        },
+      };
+    }
+
+    it('keeps a delivered acknowledgment as success and reports the bounded fence code', async () => {
+      const useCase = fencedUseCase(
+        fenceThatFailsAfter(new Error('ACCOUNT_EXTERNAL_WORK_RELEASE_MISSING')),
+      );
+
+      expect(await useCase.execute(baseInput)).toEqual({
+        status: 'success',
+        fenceErrorCode: 'ACCOUNT_EXTERNAL_WORK_RELEASE_MISSING',
+      });
+      expect(mockSendMessage).toHaveBeenCalledOnce();
+    });
+
+    it('reports only the error name for an unbounded fence message', async () => {
+      const useCase = fencedUseCase(fenceThatFailsAfter(new TypeError('secret detail here')));
+
+      expect(await useCase.execute(baseInput)).toEqual({
+        status: 'success',
+        fenceErrorCode: 'TypeError',
+      });
+    });
+
+    it('still reports SEND_FAILED when the send itself failed before the fence error', async () => {
+      mockSendMessage.mockResolvedValue({ status: 'failure', errorCode: 'NETWORK' });
+      const useCase = fencedUseCase(
+        fenceThatFailsAfter(new Error('ACCOUNT_EXTERNAL_WORK_RELEASE_MISSING')),
+      );
+
+      expect(await useCase.execute(baseInput)).toEqual({
+        status: 'failure',
+        errorCode: 'SEND_FAILED',
+      });
+    });
   });
 });

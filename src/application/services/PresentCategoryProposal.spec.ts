@@ -17,8 +17,11 @@ import {
 import { ConfirmCategories } from '../use-cases/spreadsheet/ConfirmCategories';
 import type { ConfirmCategoriesDeps } from '../use-cases/spreadsheet/ConfirmCategories';
 import type { MessagingOutputPort } from '../ports/output/messaging.port';
+import { PresentOnboardingControls } from '../use-cases/spreadsheet/PresentOnboardingControls';
+import { parseOnboardingCallback } from '../../domain/value-objects/onboarding-callback';
+import { currentOnboardingPresentation, validOnboardingAction } from './onboarding-presentation';
 
-function setup() {
+function setup(withControls = false) {
   let current = buildCategoryConversationState(null);
   const write = vi
     .fn()
@@ -38,12 +41,26 @@ function setup() {
     findByUserId: vi.fn().mockImplementation(() => Promise.resolve(current)),
   } as unknown as IConversationStateRepository);
   const send = vi.fn<MessagingOutputPort['sendMessage']>().mockResolvedValue({ status: 'success' });
+  const present = vi.fn().mockResolvedValue({ status: 'success' });
+  const onboardingControls = withControls
+    ? new PresentOnboardingControls({
+        transition,
+        messaging: { sendMessage: send },
+        presenter: { present },
+      })
+    : undefined;
   const payload = buildPresentedCategoryPayload({ categories: ['Food'] });
   const run = () =>
     transition.runForUser('user-123', () =>
       presentCategoryProposal(
-        { transitionState: transition, messagingPort: { sendMessage: send } },
-        { userId: 'user-123', externalId: 'chat', payload, message: 'Food; confirmar' },
+        { transitionState: transition, messagingPort: { sendMessage: send }, onboardingControls },
+        {
+          userId: 'user-123',
+          externalId: 'chat',
+          channel: 'telegram',
+          payload,
+          message: 'Food; confirmar',
+        },
       ),
     );
   const detect = vi.fn().mockResolvedValue({ names: ['Visa'], columnMapped: true });
@@ -62,6 +79,7 @@ function setup() {
   const confirm = new ConfirmCategories({
     transitionState: transition,
     messagingPort: { sendMessage: send },
+    onboardingControls,
     spreadsheetConfigRepository: { findByUserId: vi.fn().mockResolvedValue(config) },
     columnMappingRepository: {
       findBySpreadsheetId: vi.fn().mockResolvedValue(buildConfirmedMappings()),
@@ -83,6 +101,7 @@ function setup() {
   return {
     transition,
     send,
+    present,
     write,
     payload,
     run,
@@ -176,5 +195,52 @@ describe('category proposal presentation', () => {
     expect(isCategoryProposalPresented({ ...payload, categoryProposalId: 'other-proposal' })).toBe(
       false,
     );
+  });
+});
+
+describe('bound onboarding buttons on the category and payment reviews', () => {
+  it('binds the category button to the delivered proposal, then rebinds for the payment review', async () => {
+    const h = setup(true);
+
+    await h.run();
+
+    expect(isCategoryProposalPresented(h.state().statePayload)).toBe(true);
+    const categories = currentOnboardingPresentation(h.state());
+    expect(categories).toMatchObject({ screen: 'categories', actions: ['c', 'x'] });
+    expect(h.present).toHaveBeenCalledOnce();
+    expect(h.send).not.toHaveBeenCalled();
+
+    await h.reply();
+
+    expect(h.detect).toHaveBeenCalledOnce();
+    expect(isCategoryProposalAccepted(h.state().statePayload)).toBe(true);
+    const payment = currentOnboardingPresentation(h.state());
+    expect(payment).toMatchObject({ screen: 'payment', actions: ['c', 'x'] });
+    expect(payment!.reference).not.toBe(categories!.reference);
+    const oldTap = parseOnboardingCallback(`ob1:c:${categories!.reference}`)!;
+    expect(validOnboardingAction(h.state(), oldTap, new Date().toISOString())).toBeNull();
+    expect(h.commit).not.toHaveBeenCalled();
+  });
+
+  it('records no category evidence when neither the buttons nor the plain text arrived', async () => {
+    const h = setup(true);
+    h.present.mockResolvedValueOnce({ status: 'failure', errorCode: 'SEND_FAILED' });
+    h.send.mockResolvedValueOnce({ status: 'failure', errorCode: 'SEND_FAILED' });
+
+    await h.run();
+
+    expect(isCategoryProposalPresented(h.state().statePayload)).toBe(false);
+    expect(currentOnboardingPresentation(h.state())).toBeNull();
+  });
+
+  it('records category evidence when only the plain-text fallback arrived', async () => {
+    const h = setup(true);
+    h.present.mockResolvedValueOnce({ status: 'failure', errorCode: 'SEND_FAILED' });
+
+    await h.run();
+
+    expect(h.send).toHaveBeenCalledWith('chat', 'Food; confirmar');
+    expect(isCategoryProposalPresented(h.state().statePayload)).toBe(true);
+    expect(currentOnboardingPresentation(h.state())).toBeNull();
   });
 });

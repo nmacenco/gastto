@@ -161,6 +161,13 @@ export async function handleTelegramWebhook(
             chatId: payload.chatId,
             errorCode: result.errorCode,
           });
+        } else if ('fenceErrorCode' in result) {
+          req.log.error({
+            endpoint: '/webhook/telegram',
+            code: 'ACK_FENCE_RELEASE_FAILED',
+            chatId: payload.chatId,
+            errorCode: result.fenceErrorCode,
+          });
         }
       })
       .catch((err: Error) =>

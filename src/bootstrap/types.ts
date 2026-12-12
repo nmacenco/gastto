@@ -1,3 +1,4 @@
+import type { OnboardingControlsPort } from '../application/use-cases/spreadsheet/PresentOnboardingControls';
 import type { RequestExpenseChoiceControls } from '../application/use-cases/expense/RequestExpenseChoiceControls';
 import type { DispatchExpenseChoiceSelection } from '../application/use-cases/expense/DispatchExpenseChoiceSelection';
 import type { ListExpenseCategories } from '../application/use-cases/expense/ListExpenseCategories';
@@ -154,6 +155,8 @@ export interface GoogleOAuthFeature {
   handleSpreadsheetFileSelection: HandleSpreadsheetFileSelection;
   /** Selects a sheet within a spreadsheet and advances to validation. */
   handleSheetSelection: HandleSheetSelection;
+  /** Presents onboarding prompts with bound Telegram buttons. */
+  onboardingControls: OnboardingControlsPort;
   /** Validates read/write access to the selected spreadsheet. */
   validateSpreadsheetAccess: ValidateSpreadsheetAccess;
   /** Restarts access validation and mapping inference for the active sheet. */

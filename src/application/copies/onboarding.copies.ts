@@ -12,6 +12,14 @@ export const onboardingCopies = {
       explanation: '¡Hola! Bienvenido a Gastto. Soy tu asistente financiero conversacional.',
       action: 'Para empezar, ¿dónde tenés tu planilla?\n1. Google Drive\n2. OneDrive',
     }),
+  /** Appended to Telegram prompts that carry bound buttons; typed replies stay valid. */
+  controlsHint: () => 'Tocá un botón o escribí tu respuesta.',
+  controlsStale: () =>
+    composeMessage({
+      explanation: 'Ese botón ya no está vigente.',
+      action: 'Usá los botones del último mensaje o escribí tu respuesta.',
+      exit: CANCEL_EXIT_HINT,
+    }),
   providerPrompt: () => '¿Dónde tenés tu planilla?\n1. Google Drive\n2. OneDrive',
   invalidRePrompt: () =>
     composeMessage({

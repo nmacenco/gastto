@@ -16,6 +16,7 @@ import type { SpreadsheetProvider } from '../../../domain/entities/SpreadsheetCo
 import { CloudFile } from '../../../domain/entities/CloudFile';
 import type { HandleSheetSelection } from './HandleSheetSelection';
 import { onboardingCopies } from '../../copies/onboarding.copies';
+import { sendOnboardingPrompt, type OnboardingControlsPort } from './PresentOnboardingControls';
 import { spreadsheetRecoveryCopies } from '../../copies/spreadsheet-recovery.copies';
 import { FileDiscoveryError } from '../../../domain/errors/FileDiscoveryError';
 import { SpreadsheetError } from '../../../domain/errors/SpreadsheetError';
@@ -55,6 +56,8 @@ export interface HandleSpreadsheetFileSelectionDeps {
   messagingPort: MessagingOutputPort;
   logger: Logger;
   handleSheetSelection: HandleSheetSelection;
+  /** Bound Telegram buttons for the file list; plain text when absent. */
+  onboardingControls?: OnboardingControlsPort;
 }
 
 const NONE_OF_THESE_VARIANTS = [
@@ -119,16 +122,16 @@ export class HandleSpreadsheetFileSelection {
     // 2. Handle search step
     const step = statePayload?.step;
     if (step === 'searching') {
-      return this.handleSearch(userId, externalId, provider, rawMessage, statePayload);
+      return this.handleSearch(userId, externalId, channel, provider, rawMessage, statePayload);
     }
 
     // 3. If no fileList yet, show initial listing
     const fileList = statePayload?.fileList;
     if (!Array.isArray(fileList) || fileList.length === 0) {
       if (rawMessage.trim()) {
-        return this.handleSearch(userId, externalId, provider, rawMessage, statePayload);
+        return this.handleSearch(userId, externalId, channel, provider, rawMessage, statePayload);
       }
-      return this.handleInitialListing(userId, externalId, provider, statePayload);
+      return this.handleInitialListing(userId, externalId, channel, provider, statePayload);
     }
 
     // 4. Parse user reply against the displayed list
@@ -190,6 +193,14 @@ export class HandleSpreadsheetFileSelection {
     );
   }
 
+  /** "Buscar por nombre" from a delivered file-list button. */
+  async requestSearch(
+    input: Omit<HandleSpreadsheetFileSelectionInput, 'rawMessage'>,
+  ): Promise<HandleSpreadsheetFileSelectionOutput> {
+    const provider = this.resolveProvider(input.statePayload);
+    return this.handleNoneOfThese(input.userId, input.externalId, provider, input.statePayload);
+  }
+
   private resolveProvider(statePayload: Record<string, unknown> | null): SpreadsheetProvider {
     const p = statePayload?.provider;
     if (p === 'microsoft') return 'microsoft';
@@ -209,6 +220,7 @@ export class HandleSpreadsheetFileSelection {
   private async handleInitialListing(
     userId: string,
     externalId: string,
+    channel: 'telegram' | 'whatsapp',
     provider: SpreadsheetProvider,
     statePayload: Record<string, unknown> | null,
   ): Promise<HandleSpreadsheetFileSelectionOutput> {
@@ -241,7 +253,13 @@ export class HandleSpreadsheetFileSelection {
         targetState: 'ONBOARDING_FILE',
         payload,
       });
-      await this.deps.messagingPort.sendMessage(externalId, message);
+      await sendOnboardingPrompt(this.deps.onboardingControls, this.deps.messagingPort, {
+        userId,
+        externalId,
+        channel,
+        text: message,
+        screen: 'file',
+      });
 
       return { nextState: 'ONBOARDING_FILE', message, payload };
     } catch (err) {
@@ -390,6 +408,7 @@ export class HandleSpreadsheetFileSelection {
   private async handleSearch(
     userId: string,
     externalId: string,
+    channel: 'telegram' | 'whatsapp',
     provider: SpreadsheetProvider,
     query: string,
     statePayload: Record<string, unknown> | null,
@@ -423,7 +442,13 @@ export class HandleSpreadsheetFileSelection {
         targetState: 'ONBOARDING_FILE',
         payload,
       });
-      await this.deps.messagingPort.sendMessage(externalId, message);
+      await sendOnboardingPrompt(this.deps.onboardingControls, this.deps.messagingPort, {
+        userId,
+        externalId,
+        channel,
+        text: message,
+        screen: 'file',
+      });
 
       return { nextState: 'ONBOARDING_FILE', message, payload };
     } catch (err) {

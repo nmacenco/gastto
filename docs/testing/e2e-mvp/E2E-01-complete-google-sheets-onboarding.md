@@ -21,6 +21,8 @@ Prove that a new Telegram user can link Google Drive, select a spreadsheet and s
 6. Wait for access validation and the proposed column mapping.
 7. Confirm the mapping.
 8. Confirm the displayed category vocabulary.
+9. Repeat on a fresh user using only buttons: tap `Google Drive`, a file, a sheet, `✅ Confirmar`, `✅ Confirmar categorías` and `✅ Confirmar medios de pago`. Also try `🔍 Buscar por nombre` and `No sé cuál` once.
+10. Tap a button from an older message after a newer prompt arrived.
 
 ## Expected Results
 
@@ -30,6 +32,8 @@ Prove that a new Telegram user can link Google Drive, select a spreadsheet and s
 - The mapping proposal associates the five test headers with date, description, amount, currency, and category.
 - Category confirmation finishes onboarding and sends a welcome or ready message.
 - The user can now send an expense message; no onboarding prompt remains.
+- On Telegram every list and review prompt shows inline buttons with "Tocá un botón o escribí tu respuesta."; typed numbers and `sí` still work.
+- An older button answers "Ese botón ya no está vigente." and changes nothing.
 
 ## Result
 
