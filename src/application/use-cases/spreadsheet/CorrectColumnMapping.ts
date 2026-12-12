@@ -15,6 +15,9 @@ import type {
 } from '../../../domain/ports/spreadsheetColumns';
 import type { TransitionConversationState } from '../conversation/TransitionConversationState';
 import type { MessagingOutputPort } from '../../ports/output/messaging.port';
+import type { OnboardingControlsPort } from './PresentOnboardingControls';
+import { sendOnboardingPrompt } from './PresentOnboardingControls';
+import { withoutOnboardingPresentation } from '../../services/onboarding-presentation';
 import type { FsmState } from '../../../domain/entities/ConversationState';
 import {
   SUPPORTED_GASTTO_FIELDS,
@@ -105,6 +108,7 @@ export interface CorrectColumnMappingDeps {
   llmHeaderDetectionPort: HeaderDetectionPort;
   llmColumnInferencePort: ColumnInferencePort;
   messagingPort: MessagingOutputPort;
+  onboardingControls?: OnboardingControlsPort | undefined;
   transitionState: TransitionConversationState;
   stateTtlSeconds: number;
 }
@@ -289,7 +293,7 @@ export class CorrectColumnMapping {
       userId,
       targetState: 'ONBOARDING_MAPPING',
       payload: {
-        ...input.statePayload,
+        ...withoutOnboardingPresentation(input.statePayload),
         provider: config.provider,
         fileId: config.fileId,
         sheetName: config.sheetName,
@@ -302,9 +306,24 @@ export class CorrectColumnMapping {
       expiresAt: this.computeExpiresAt(),
     });
 
-    await this.deps.messagingPort.sendMessage(externalId, message);
+    await sendOnboardingPrompt(this.deps.onboardingControls, this.deps.messagingPort, {
+      userId,
+      externalId,
+      channel: input.channel,
+      text: message,
+      screen: 'mapping',
+    });
 
     return { kind: 'updated', nextState: 'ONBOARDING_MAPPING', message };
+  }
+
+  /** Lists the sheet's columns for the current proposal ("Ver columnas"). */
+  async listColumns(
+    input: Omit<CorrectColumnMappingInput, 'rawMessage'>,
+  ): Promise<CorrectColumnMappingOutput> {
+    const config = await this.deps.spreadsheetConfigRepository.findByUserId(input.userId);
+    if (!config) return this.handleReconnect(input.externalId, input.userId);
+    return this.handleRejection({ ...input, rawMessage: '' }, config);
   }
 
   private async handleRejection(

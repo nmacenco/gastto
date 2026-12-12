@@ -12,6 +12,7 @@ import type {
 } from '../../../domain/ports/repositories';
 import type { AccessRequestRepository } from '../../../domain/ports/AccessRequestRepository';
 import type { SettingsActionPresenter } from '../../ports/output/settings-action.presenter';
+import { deliverBoundControls } from '../../services/bound-controls-delivery';
 import type { TransitionConversationState } from '../conversation/TransitionConversationState';
 import type { ValidateConversationSnapshot } from '../../services/semantic-router/ValidateConversationSnapshot';
 import {
@@ -235,22 +236,14 @@ export class RequestSettingsControls {
         buttons.push([
           { text: labels[action], callbackData: `st1:${action}:${presentation.reference}` },
         ]);
-    const texts = [...(description.precedingTexts ?? []), description.text];
-    for (const [index, text] of texts.entries()) {
-      await this.deps.transition.assertExecutionIsCurrent(input.userId);
-      let delivery;
-      try {
-        delivery = await this.deps.presenter.present({
-          externalId: input.externalId,
-          text,
-          buttons: index === texts.length - 1 ? buttons : [],
-        });
-      } catch {
-        return { status: 'delivery_failed' };
-      }
-      await this.deps.transition.assertExecutionIsCurrent(input.userId);
-      if (delivery.status !== 'success') return { status: 'delivery_failed' };
-    }
+    const delivery = await deliverBoundControls({
+      presenter: this.deps.presenter,
+      assertCurrent: () => this.deps.transition.assertExecutionIsCurrent(input.userId),
+      externalId: input.externalId,
+      texts: [...(description.precedingTexts ?? []), description.text],
+      buttons,
+    });
+    if (delivery !== 'delivered') return { status: 'delivery_failed' };
     const latestConfig = await this.deps.configurations.findByUserId(input.userId);
     await this.deps.transition.assertExecutionIsCurrent(input.userId);
     if (settingsSourceHash(latestConfig) !== settingsSourceHash(config))

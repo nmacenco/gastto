@@ -15,6 +15,7 @@ export interface NormalizedPayload {
     | ExpenseReviewCallbackData
     | { readonly choice: string }
     | { readonly settings: string }
+    | { readonly onboarding: string }
     | { readonly financialControl: string }
     | undefined;
   readonly timestamp: Date;

@@ -73,3 +73,5 @@ For new ADRs, use [`docs/templates/adr.md`](../templates/adr.md).
 - [Bind contextual file destination consent](./2026-12-07-bind-contextual-file-destination-consent.md): v2 file scope, grounded discovery and independent transactional consent with v1 compatibility.
 
 - [Bind Undo and Save-Retry Authority to Presented Telegram Controls](./2026-12-08-bind-undo-and-retry-controls.md): typed Telegram undo and retry controls; written commands are guidance on Telegram; WhatsApp compatibility.
+
+- [Bind Onboarding Controls to the Delivered Prompt](./2026-12-12-bind-onboarding-controls.md): bound Telegram buttons for provider, file, sheet, mapping, categories and payment methods; typed replies kept; WhatsApp text.

@@ -115,6 +115,7 @@ async function confirm(statePayload: Record<string, unknown>) {
       {
         userId,
         externalId: 'telegram-user',
+        channel: 'telegram',
         payload: context,
         message: 'Review category proposal',
       },

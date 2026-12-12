@@ -4,6 +4,7 @@ import {
   encodeUndoImmediateCallback,
 } from '../../domain/value-objects/financial-control-callback';
 import { settingsControlCopies } from '../../application/services/settings-interactions';
+import { onboardingBindingHash } from '../../application/services/onboarding-presentation';
 import { reviewControlsGuidance } from '../../application/services/expense-review-controls';
 import { GetContextualHelp } from '../../application/use-cases/conversation/GetContextualHelp';
 import { GetSpreadsheetSettings } from '../../application/use-cases/spreadsheet/GetSpreadsheetSettings';
@@ -1075,6 +1076,81 @@ describe('processMessageJob', () => {
       expect(mockTransitionStateExecute).not.toHaveBeenCalled();
       expect(mockInitiateCloudConnectionExecute).not.toHaveBeenCalled();
       expect(mockSendMessage).toHaveBeenCalledWith('123456789', accessCopies.activeFlowNeedsExit());
+    });
+  });
+
+  describe('onboarding buttons', () => {
+    const files = [
+      { id: 'f1', name: 'Gastos', mimeType: 'sheet', modifiedAt: '2026-12-01T10:00:00.000Z' },
+      { id: 'f2', name: 'Viajes', mimeType: 'sheet', modifiedAt: '2026-12-01T10:00:00.000Z' },
+    ];
+    const subject = { provider: 'google', fileList: files };
+    const presentedFileState = () =>
+      buildConversationState({
+        currentState: 'ONBOARDING_FILE',
+        revision: '4',
+        statePayload: {
+          ...subject,
+          onboardingPresentation: {
+            version: 1,
+            reference: 'abcdefghijklmnopqrstuv',
+            screen: 'file',
+            bindingHash: onboardingBindingHash(subject),
+            options: [
+              { position: 1, label: 'Gastos' },
+              { position: 2, label: 'Viajes' },
+            ],
+            actions: ['o', 'n', 'x'],
+            presentedAt: '2026-01-01T00:00:00.000Z',
+            expiresAt: '2099-01-01T00:00:00.000Z',
+          },
+        },
+      });
+
+    it('routes a current file tap to the displayed-file entry point', async () => {
+      const deps = buildMockDeps();
+      const selectDisplayedFile = vi.fn().mockResolvedValue({ nextState: 'ONBOARDING_SHEET' });
+      deps.handleSpreadsheetFileSelection = {
+        execute: mockHandleSpreadsheetFileSelectionExecute,
+        selectDisplayedFile,
+      } as unknown as HandleSpreadsheetFileSelection;
+      mockGetConversationStateExecute.mockResolvedValue(presentedFileState());
+
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          rawMessage: '',
+          callbackData: { onboarding: 'ob1:o:abcdefghijklmnopqrstuv:2' },
+        }),
+        deps,
+      );
+
+      expect(selectDisplayedFile).toHaveBeenCalledOnce();
+      expect(selectDisplayedFile).toHaveBeenCalledWith(expect.objectContaining({ position: 2 }));
+      expect(mockHandleSpreadsheetFileSelectionExecute).not.toHaveBeenCalled();
+      expect(mockSendMessage).not.toHaveBeenCalledWith('123456789', expenseCopies.noActiveReview());
+    });
+
+    it('answers an old onboarding tap with the stale copy and no selection', async () => {
+      const deps = buildMockDeps();
+      const selectDisplayedFile = vi.fn();
+      deps.handleSpreadsheetFileSelection = {
+        execute: mockHandleSpreadsheetFileSelectionExecute,
+        selectDisplayedFile,
+      } as unknown as HandleSpreadsheetFileSelection;
+      mockGetConversationStateExecute.mockResolvedValue(presentedFileState());
+
+      await processMessageJob(
+        buildJob({
+          ...baseJobData,
+          rawMessage: '',
+          callbackData: { onboarding: 'ob1:o:zzzzzzzzzzzzzzzzzzzzzz:1' },
+        }),
+        deps,
+      );
+
+      expect(selectDisplayedFile).not.toHaveBeenCalled();
+      expect(mockSendMessage).toHaveBeenCalledWith('123456789', onboardingCopies.controlsStale());
     });
   });
 
@@ -4265,6 +4341,62 @@ describe('processMessageJob', () => {
       expect(mockSendMessage).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      ['la categoria es regalos', { action: 'request_clarification', reason: 'ambiguous_intent' }],
+      ['lo pague con tarjeta de credito', { action: 'out_of_scope' }],
+    ] as const)(
+      'applies "%s" through the correction parser when the enabled router only offers guidance',
+      async (rawMessage, decision) => {
+        const deps = buildMockDeps();
+        const payload = buildReviewStatePayload();
+        const correcting = buildConversationState({
+          currentState: 'EXPENSE_CORRECTING',
+          expiresAt: new Date(Date.now() + 600_000),
+          statePayload: {
+            _type: 'ExpenseCorrectionState',
+            payload,
+            correctionCycles: 1,
+            pendingHighAmountConfirmation: false,
+          },
+        });
+        mockGetConversationStateExecute.mockResolvedValue(correcting);
+        mockCorrectExpenseExecute.mockResolvedValue({ status: 'corrected', payload });
+        const decide = vi.fn().mockResolvedValue(buildProposedRouterResult(decision));
+        const record = vi.fn();
+        deps.observeSemanticRouting = new ObserveSemanticRouting({
+          policy: new Sha256SemanticRoutingPolicy({
+            stateModes: { EXPENSE_CORRECTING: 'enabled' },
+            cohortPercent: 100,
+            shadowSamplePercent: 100,
+            cohortSeed: 'correction-loop-test',
+          }),
+          projector: new ProjectSemanticRouterInput(),
+          router: { decide },
+          snapshotValidator: {
+            execute: vi.fn().mockResolvedValue({ status: 'current', state: correcting }),
+          },
+          telemetry: { record },
+        });
+        deps.deterministicRoutingPolicy = new CurrentDeterministicRoutingPolicy(
+          new ClassifyFreeTextExpenseIntent(),
+        );
+
+        await processMessageJob(buildJob({ ...baseJobData, rawMessage }), deps);
+
+        expect(decide).toHaveBeenCalledOnce();
+        expect(record).toHaveBeenCalledWith(
+          expect.objectContaining({ policyOutcome: 'deferred_to_deterministic' }),
+        );
+        expect(mockCorrectExpenseExecute).toHaveBeenCalledWith(
+          expect.objectContaining({ rawMessage }),
+        );
+        expect(mockSendMessage).not.toHaveBeenCalledWith(
+          baseJobData.externalId,
+          expect.stringContaining('¿Qué querés corregir?'),
+        );
+      },
+    );
+
     it('queues a typed new expense without mutating the active correction', async () => {
       const deps = buildMockDeps();
       const payload = buildReviewStatePayload();
@@ -5319,33 +5451,31 @@ describe('processMessageJob', () => {
         expect(mockSendMessage).not.toHaveBeenCalled();
       });
 
-      it('delegates to CorrectColumnMapping with a synthetic invalid correction for list-columns intent', async () => {
+      it('lists the columns through CorrectColumnMapping.listColumns for list-columns intent', async () => {
         const deps = buildMockDeps();
+        const listColumns = vi.fn().mockResolvedValue({ kind: 'rejected' });
+        deps.correctColumnMapping = {
+          execute: mockCorrectColumnMappingExecute,
+          listColumns,
+        } as unknown as CorrectColumnMapping;
         mockGetConversationStateExecute.mockResolvedValue(
           buildConversationState({
             currentState: 'ONBOARDING_MAPPING',
             statePayload: mappingPayload,
           }),
         );
-        mockCorrectColumnMappingExecute.mockResolvedValue({
-          kind: 'invalid-column',
-          nextState: 'ONBOARDING_MAPPING',
-          message: onboardingCopies.invalidColumnPrompt('ZZZ', []),
-          availableColumns: [],
-        });
 
         await processMessageJob(buildJob({ ...baseJobData, rawMessage: 'mostrar columnas' }), deps);
 
-        expect(mockCorrectColumnMappingExecute).toHaveBeenCalledWith({
+        expect(listColumns).toHaveBeenCalledWith({
           userId: 'user-123',
           externalId: '123456789',
           channel: 'telegram',
-          rawMessage: 'la categoría está en la columna ZZZ',
           statePayload: mappingPayload,
         });
+        expect(mockCorrectColumnMappingExecute).not.toHaveBeenCalled();
         expect(mockConfirmColumnMappingExecute).not.toHaveBeenCalled();
         expect(mockInferColumnMappingExecute).not.toHaveBeenCalled();
-        expect(mockSendMessage).not.toHaveBeenCalled();
       });
 
       it('falls back to placeholder when InferColumnMapping is not wired and no proposal exists', async () => {

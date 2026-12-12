@@ -252,3 +252,11 @@ File/sheet selection and recovery messages separate explanations, actions, and o
 ## Final readability audit (2026-11-16)
 
 Stale, ambiguous, and unavailable file references separate their explanation from the instruction to choose a current list item. See [conversational message formatting](./conversational-message-formatting.md) for scope and intentional exceptions.
+
+## Telegram buttons (2026-12-12)
+
+The file list prompt (initial listing and search results) shows one button per listed file, plus `🔍 Buscar por nombre` and `Cancelar`.
+- A file button calls `selectDisplayedFile` with the tapped position and the presented state precondition.
+- `🔍 Buscar por nombre` calls `requestSearch`, the same path as typing "ninguno".
+
+The list is persisted before it is presented. Typed replies keep working, and WhatsApp receives the same text without buttons. A button from an older, changed or expired prompt answers `onboardingCopies.controlsStale()` and changes nothing. See the [bind onboarding controls ADR](../adr/2026-12-12-bind-onboarding-controls.md).

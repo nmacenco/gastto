@@ -184,6 +184,7 @@ describe('registerRoutes', () => {
         categoryReaderFactory: {} as GoogleOAuthFeature['categoryReaderFactory'],
         categoryHierarchyReaderFactory: {} as GoogleOAuthFeature['categoryHierarchyReaderFactory'],
         handleSpreadsheetFileSelection: {} as GoogleOAuthFeature['handleSpreadsheetFileSelection'],
+        onboardingControls: {} as GoogleOAuthFeature['onboardingControls'],
         handleSheetSelection: {} as GoogleOAuthFeature['handleSheetSelection'],
         validateSpreadsheetAccess: {} as GoogleOAuthFeature['validateSpreadsheetAccess'],
         startSpreadsheetReconfiguration:

@@ -128,6 +128,61 @@ describe('HandleSpreadsheetFileSelection', () => {
       expect(mockHandleSheetSelectionExecute).not.toHaveBeenCalled();
     });
 
+    it('presents the persisted list through bound onboarding controls when available', async () => {
+      mockListRecent.mockResolvedValue(mockFiles);
+      const order: string[] = [];
+      mockTransitionExecute.mockImplementationOnce((input) => {
+        order.push('persist');
+        return Promise.resolve({
+          userId: input.userId,
+          currentState: input.targetState,
+          statePayload: input.payload ?? null,
+          enteredAt: new Date(),
+          expiresAt: null,
+          updatedAt: new Date(),
+        });
+      });
+      const present = vi.fn(() => {
+        order.push('present');
+        return Promise.resolve('presented' as const);
+      });
+      const useCase = new HandleSpreadsheetFileSelection(
+        buildMockDeps({ onboardingControls: { present } }),
+      );
+
+      await useCase.execute({ ...baseInput, statePayload: null });
+
+      expect(order).toEqual(['persist', 'present']);
+      expect(present).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-123',
+          channel: 'telegram',
+          screen: 'file',
+          text: expect.stringContaining('Gastos 2026') as string,
+        }),
+      );
+      expect(mockSendMessage).not.toHaveBeenCalled();
+    });
+
+    it('opens name search for a "Buscar por nombre" tap', async () => {
+      const useCase = new HandleSpreadsheetFileSelection(buildMockDeps());
+
+      const result = await useCase.requestSearch({
+        userId: 'user-123',
+        externalId: '987654321',
+        channel: 'telegram',
+        statePayload: { provider: 'google', fileList: mockFiles },
+      });
+
+      expect(mockTransitionExecute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          targetState: 'ONBOARDING_FILE',
+          payload: expect.objectContaining({ step: 'searching' }) as Record<string, unknown>,
+        }),
+      );
+      expect(result.nextState).toBe('ONBOARDING_FILE');
+    });
+
     it('returns noFilesFoundPrompt when listing is empty', async () => {
       mockListRecent.mockResolvedValue([]);
 
@@ -209,6 +264,48 @@ describe('HandleSpreadsheetFileSelection', () => {
           provider: 'google',
         },
       });
+      expect(result.nextState).toBe('ONBOARDING_SHEET');
+    });
+
+    it('keeps typed numbers working while a button presentation is stored', async () => {
+      mockValidateAccess.mockResolvedValue({ kind: 'accessible' });
+      const useCase = new HandleSpreadsheetFileSelection(buildMockDeps());
+
+      const result = await useCase.execute({
+        ...baseInput,
+        rawMessage: '2',
+        statePayload: {
+          provider: 'google',
+          fileList: mockFiles,
+          onboardingPresentation: { version: 1, reference: 'abcdefghijklmnopqrstuv' },
+        },
+      });
+
+      expect(mockValidateAccess).toHaveBeenCalledWith('f2', 'decrypted-access-token', 'google');
+      expect(result.nextState).toBe('ONBOARDING_SHEET');
+    });
+
+    it('accepts a stored presentation in the strict displayed-file payload', async () => {
+      mockValidateAccess.mockResolvedValue({ kind: 'accessible' });
+      const useCase = new HandleSpreadsheetFileSelection(buildMockDeps());
+
+      const result = await useCase.selectDisplayedFile({
+        userId: 'user-123',
+        externalId: '987654321',
+        channel: 'telegram',
+        position: 1,
+        expected: { revision: '4', currentState: 'ONBOARDING_FILE', expiry: 'any' },
+        statePayload: {
+          provider: 'google',
+          fileList: mockFiles.map((file) => ({
+            ...file,
+            modifiedAt: file.modifiedAt.toISOString(),
+          })),
+          onboardingPresentation: { version: 1, reference: 'abcdefghijklmnopqrstuv' },
+        },
+      });
+
+      expect(mockValidateAccess).toHaveBeenCalledWith('f1', 'decrypted-access-token', 'google');
       expect(result.nextState).toBe('ONBOARDING_SHEET');
     });
 

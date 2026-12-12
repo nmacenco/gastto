@@ -387,6 +387,26 @@ describe('parseTelegramPayload', () => {
       expect(result.rawPayload).toBe(payload);
     });
 
+    it.each([
+      ['ob1:o:abcdefghijklmnopqrstuv:3', { onboarding: 'ob1:o:abcdefghijklmnopqrstuv:3' }],
+      ['ob1:c:abcdefghijklmnopqrstuv', { onboarding: 'ob1:c:abcdefghijklmnopqrstuv' }],
+      ['ob1:o:abcdefghijklmnopqrstuv:99', { invalid: true }],
+      ['ob9:anything', { invalid: true }],
+    ])('maps onboarding callback %s without trusting its content', (data, expected) => {
+      const result = parseTelegramPayload({
+        update_id: 1,
+        callback_query: {
+          id: 'q-onboarding',
+          from: { id: 1 },
+          message: { message_id: 1, chat: { id: 1 }, date: 1 },
+          data,
+        },
+      });
+
+      expect(result.messageType).toBe('CALLBACK');
+      expect(result.callbackData).toEqual(expected);
+    });
+
     it('parses correct and cancel actions', () => {
       const correct = parseTelegramPayload({
         update_id: 1,

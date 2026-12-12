@@ -369,3 +369,12 @@ Inconsistent category setup returns from `ONBOARDING_CATEGORIES` to `ONBOARDING_
 ## Presented category proposal handoff (2026-11-24)
 
 The mapping `proposalId` remains distinct from the downstream `categoryProposalId`. Category presentation evidence binds both the mapping snapshot and the reviewed category draft. After an interrupted handoff, an affirmative reply first re-presents or re-detects categories and waits; it cannot accept a previously unseen list or open payment review in the same incoming message. Missing mappings continue to require fresh mapping review.
+
+## Telegram buttons (2026-12-12)
+
+Each proposal, both the initial one and every corrected one, shows `✅ Confirmar`, `Ver columnas`, `Elegir otra hoja` and `Cancelar`. The binding hash covers `proposalId` and the mappings, so after a correction the previous message's `✅ Confirmar` is stale.
+- `✅ Confirmar` runs `ConfirmColumnMapping` and then category detection, the same as typing `sí`.
+- `Ver columnas` calls `CorrectColumnMapping.listColumns`. This replaces the earlier synthetic `ZZZ` column correction for typed "ver columnas" as well.
+- `Elegir otra hoja` returns to `ONBOARDING_SHEET` with `step: 'choose-another-sheet'`.
+
+Written corrections remain text. Typed replies keep working, and WhatsApp receives the same text without buttons. A button from an older, changed or expired prompt answers `onboardingCopies.controlsStale()` and changes nothing. See the [bind onboarding controls ADR](../adr/2026-12-12-bind-onboarding-controls.md).

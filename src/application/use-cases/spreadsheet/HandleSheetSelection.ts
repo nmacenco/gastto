@@ -25,6 +25,7 @@ import type { SpreadsheetProvider } from '../../../domain/entities/SpreadsheetCo
 import { SheetInfo } from '../../../domain/entities/SheetInfo';
 import type { ValidateSpreadsheetAccess } from './ValidateSpreadsheetAccess';
 import { onboardingCopies } from '../../copies/onboarding.copies';
+import { sendOnboardingPrompt, type OnboardingControlsPort } from './PresentOnboardingControls';
 import { SpreadsheetError } from '../../../domain/errors/SpreadsheetError';
 import { isConfirmIntent, isIdkVariant } from '../../utils/intents';
 import {
@@ -63,6 +64,8 @@ export interface HandleSheetSelectionDeps {
   spreadsheetConfigRepository: ISpreadsheetConfigRepository;
   validateSpreadsheetAccess: ValidateSpreadsheetAccess;
   logger: Logger;
+  /** Bound Telegram buttons for the sheet list; plain text when absent. */
+  onboardingControls?: OnboardingControlsPort;
 }
 
 // ── Normalization helpers ────────────────────────────────────────────────────
@@ -103,7 +106,7 @@ export class HandleSheetSelection {
     }
 
     if (statePayload?.step === 'choose-another-sheet') {
-      return this.showAvailableSheets(userId, externalId, provider, statePayload);
+      return this.showAvailableSheets(userId, externalId, channel, provider, statePayload);
     }
 
     try {
@@ -201,6 +204,43 @@ export class HandleSheetSelection {
     );
   }
 
+  /** "No sé cuál" from a delivered sheet-list button. */
+  async requestIdk(
+    input: Omit<HandleSheetSelectionInput, 'rawMessage'>,
+  ): Promise<HandleSheetSelectionOutput> {
+    const provider = this.resolveProvider(input.statePayload);
+    const parsed = onboardingSheetDefaultPayloadSchema.safeParse(input.statePayload);
+    if (provider === 'microsoft' || !parsed.success) {
+      const message = onboardingCopies.sheetNotFoundRePrompt([]);
+      await this.deps.messagingPort.sendMessage(input.externalId, message);
+      return { nextState: 'ONBOARDING_SHEET', message };
+    }
+    return this.handleIdk(
+      input.userId,
+      input.externalId,
+      input.channel,
+      parsed.data.selectedFileId,
+      parsed.data.selectedFileName,
+      parsed.data.provider,
+      parsed.data.sheetList.map((sheet) => new SheetInfo(sheet)),
+    );
+  }
+
+  private presentSheetList(
+    userId: string,
+    externalId: string,
+    channel: 'telegram' | 'whatsapp',
+    text: string,
+  ): Promise<boolean> {
+    return sendOnboardingPrompt(this.deps.onboardingControls, this.deps.messagingPort, {
+      userId,
+      externalId,
+      channel,
+      text,
+      screen: 'sheet',
+    });
+  }
+
   private resolveProvider(statePayload: Record<string, unknown> | null): SpreadsheetProvider {
     const p = statePayload?.provider;
     if (p === 'microsoft') return 'microsoft';
@@ -218,7 +258,7 @@ export class HandleSheetSelection {
     const trimmed = rawMessage.trim();
 
     if (normalizeForComparison(trimmed) === 'otra hoja') {
-      return this.showAvailableSheets(userId, externalId, provider, statePayload);
+      return this.showAvailableSheets(userId, externalId, channel, provider, statePayload);
     }
 
     if (isConfirmIntent(trimmed)) {
@@ -267,6 +307,7 @@ export class HandleSheetSelection {
   private async showAvailableSheets(
     userId: string,
     externalId: string,
+    channel: 'telegram' | 'whatsapp',
     provider: SpreadsheetProvider,
     statePayload: Record<string, unknown>,
   ): Promise<HandleSheetSelectionOutput> {
@@ -318,7 +359,7 @@ export class HandleSheetSelection {
     };
     await this.deps.transitionState.execute({ userId, targetState: 'ONBOARDING_SHEET', payload });
     const message = onboardingCopies.sheetListPrompt(sheets);
-    await this.deps.messagingPort.sendMessage(externalId, message);
+    await this.presentSheetList(userId, externalId, channel, message);
     return { nextState: 'ONBOARDING_SHEET', message, payload };
   }
 
@@ -356,19 +397,19 @@ export class HandleSheetSelection {
 
       // Scenario 2: Multiple sheets — prompt user to choose
       const message = onboardingCopies.sheetListPrompt(sheets);
-      await this.deps.messagingPort.sendMessage(externalId, message);
-
       const payload = {
         selectedFileId: fileId,
         selectedFileName: fileName,
         provider,
         sheetList: sheets as unknown as Record<string, unknown>[],
       };
+      // Persist the list before presenting it so its buttons bind to this exact state.
       await this.deps.transitionState.execute({
         userId,
         targetState: 'ONBOARDING_SHEET',
         payload,
       });
+      await this.presentSheetList(userId, externalId, channel, message);
 
       return { nextState: 'ONBOARDING_SHEET', message, payload };
     } catch (err) {
