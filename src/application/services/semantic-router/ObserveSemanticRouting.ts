@@ -57,6 +57,7 @@ import { POLICY_VERSION } from './policy';
 import type { ProjectSemanticRouterInput } from './ProjectSemanticRouterInput';
 import type { SemanticRoutingMode, SemanticRoutingPolicy } from './runtime-policy';
 import type { ValidateConversationSnapshot } from './ValidateConversationSnapshot';
+import { decisionObservationDetails } from './semantic-observation-details';
 
 export type SemanticPolicyOutcome =
   | 'allowed_shadow'
@@ -70,14 +71,21 @@ export type SemanticPolicyOutcome =
   | 'enabled_capability_unavailable'
   | 'allowed_enabled'
   | 'dispatch_rejected'
-  | 'dispatch_failed';
+  | 'dispatch_failed'
+  | 'deferred_to_deterministic';
 
 export type SemanticFallbackReason =
   | 'state_off'
   | 'outside_cohort'
   | 'not_sampled'
   | 'deterministic_bypass'
-  | 'shadow_only';
+  | 'shadow_only'
+  | 'written_correction'; // EXPENSE_CORRECTING/default: guidance never preempts the parser.
+
+type SemanticClarificationReason = Extract<
+  SemanticRoutingTurnOutcome,
+  { status: 'clarification' }
+>['reason'];
 
 export type SemanticRoutingTurnOutcome =
   | {
@@ -246,6 +254,7 @@ export const SemanticRoutingObservationSchema = z
       'allowed_enabled',
       'dispatch_rejected',
       'dispatch_failed',
+      'deferred_to_deterministic',
     ]),
     provider: z
       .string()
@@ -572,6 +581,14 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
               ? 'sensitive_command'
               : 'free_text';
     const substep = this.deps.projector.substepFor(input.conversationState);
+    const writtenCorrection =
+      input.conversationState.currentState === 'EXPENSE_CORRECTING' && substep === null;
+    const handedOff = (outcome: SemanticPolicyOutcome): SemanticPolicyOutcome =>
+      writtenCorrection ? 'deferred_to_deterministic' : outcome;
+    const clarify = (reason: SemanticClarificationReason): SemanticRoutingTurnOutcome =>
+      writtenCorrection && reason !== 'stale_context'
+        ? { status: 'deterministic', reason: 'written_correction' }
+        : { status: 'clarification', reason };
     const resolution = this.deps.policy.resolve({
       userId: input.userId,
       externalMessageId: input.externalMessageId,
@@ -623,7 +640,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
             errorCode: 'INVALID_STATE_CONTEXT',
           });
           return resolution.requestedMode === 'enabled'
-            ? { status: 'clarification', reason: 'unsupported_action' }
+            ? clarify('unsupported_action')
             : { status: 'deterministic', reason: 'shadow_only' };
         }
       }
@@ -637,7 +654,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         errorCode: resolution.code === 'PROVIDER_UNAVAILABLE' ? 'PROVIDER_ERROR' : resolution.code,
       });
       return resolution.requestedMode === 'enabled'
-        ? { status: 'clarification', reason: 'unsupported_action' }
+        ? clarify('unsupported_action')
         : { status: 'deterministic', reason: 'shadow_only' };
     }
 
@@ -654,7 +671,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         errorCode: 'INVALID_STATE_CONTEXT',
       });
       return resolution.mode === 'enabled'
-        ? { status: 'clarification', reason: 'unsupported_action' }
+        ? clarify('unsupported_action')
         : { status: 'deterministic', reason: 'shadow_only' };
     }
 
@@ -689,7 +706,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         errorCode: 'PROVIDER_ERROR',
       });
       return resolution.mode === 'enabled'
-        ? { status: 'clarification', reason: 'router_failure' }
+        ? clarify('router_failure')
         : { status: 'deterministic', reason: 'shadow_only' };
     }
     const parsedResult = SemanticRouterResultSchema.safeParse(result);
@@ -702,7 +719,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         errorCode: 'INVALID_OUTPUT',
       });
       return resolution.mode === 'enabled'
-        ? { status: 'clarification', reason: 'router_failure' }
+        ? clarify('router_failure')
         : { status: 'deterministic', reason: 'shadow_only' };
     }
     result = parsedResult.data;
@@ -735,7 +752,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         errorCode: assessment.code,
       });
       return resolution.mode === 'enabled'
-        ? { status: 'clarification', reason: 'router_failure' }
+        ? clarify('router_failure')
         : { status: 'deterministic', reason: 'shadow_only' };
     }
 
@@ -745,12 +762,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         ...metadata,
         mode: 'shadow',
         proposedAction: assessment.decision.action,
-        ...(assessment.decision.action === 'request_review_controls'
-          ? { reviewControlIntent: assessment.decision.intent }
-          : {}),
-        ...(assessment.decision.action === 'request_contextual_help'
-          ? { helpTopic: assessment.decision.topic }
-          : {}),
+        ...decisionObservationDetails(assessment.decision),
         policyOutcome: assessment.status === 'allowed' ? 'allowed_shadow' : 'forbidden_action',
       });
       return { status: 'deterministic', reason: 'shadow_only' };
@@ -762,16 +774,11 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         ...metadata,
         mode: 'enabled',
         proposedAction: assessment.decision.action,
-        ...(assessment.decision.action === 'request_review_controls'
-          ? { reviewControlIntent: assessment.decision.intent }
-          : {}),
-        ...(assessment.decision.action === 'request_contextual_help'
-          ? { helpTopic: assessment.decision.topic }
-          : {}),
-        policyOutcome: 'forbidden_action',
+        ...decisionObservationDetails(assessment.decision),
+        policyOutcome: handedOff('forbidden_action'),
         errorCode: null,
       });
-      return { status: 'clarification', reason: 'unsupported_action' };
+      return clarify('unsupported_action');
     }
 
     if (
@@ -783,17 +790,15 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
         ...metadata,
         mode: 'enabled',
         proposedAction: assessment.decision.action,
-        policyOutcome: 'allowed_enabled',
+        policyOutcome: writtenCorrection ? 'deferred_to_deterministic' : 'allowed_enabled',
       });
-      return {
-        status: 'clarification',
-        reason:
-          assessment.decision.action === 'request_clarification' &&
+      return clarify(
+        assessment.decision.action === 'request_clarification' &&
           (assessment.decision.reason === 'ambiguous_intent' ||
             assessment.decision.reason === 'mixed_intents')
-            ? assessment.decision.reason
-            : 'unsupported_action',
-      };
+          ? assessment.decision.reason
+          : 'unsupported_action',
+      );
     }
 
     const expected = {
@@ -806,12 +811,7 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       ...metadata,
       mode: 'enabled',
       proposedAction: assessment.decision.action,
-      ...(assessment.decision.action === 'request_review_controls'
-        ? { reviewControlIntent: assessment.decision.intent }
-        : {}),
-      ...(assessment.decision.action === 'request_contextual_help'
-        ? { helpTopic: assessment.decision.topic }
-        : {}),
+      ...decisionObservationDetails(assessment.decision),
       policyOutcome: 'allowed_enabled',
     };
 
@@ -848,10 +848,10 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       ) {
         this.record({
           ...observation,
-          policyOutcome: 'enabled_capability_unavailable',
+          policyOutcome: handedOff('enabled_capability_unavailable'),
           errorCode: 'ENABLED_CAPABILITY_UNAVAILABLE',
         });
-        return { status: 'clarification', reason: 'unsupported_action' };
+        return clarify('unsupported_action');
       }
       const turn = { status: 'query_action', decision: assessment.decision, expected } as const;
       this.pendingDispatchObservations.set(turn, observation);
@@ -869,10 +869,10 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       ) {
         this.record({
           ...observation,
-          policyOutcome: 'enabled_capability_unavailable',
+          policyOutcome: handedOff('enabled_capability_unavailable'),
           errorCode: 'ENABLED_CAPABILITY_UNAVAILABLE',
         });
-        return { status: 'clarification', reason: 'unsupported_action' };
+        return clarify('unsupported_action');
       }
       const turn = {
         status: 'option_selection',
@@ -895,10 +895,10 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
       ) {
         this.record({
           ...observation,
-          policyOutcome: 'enabled_capability_unavailable',
+          policyOutcome: handedOff('enabled_capability_unavailable'),
           errorCode: 'ENABLED_CAPABILITY_UNAVAILABLE',
         });
-        return { status: 'clarification', reason: 'unsupported_action' };
+        return clarify('unsupported_action');
       }
       const turn = {
         status: 'control_action',
@@ -919,10 +919,10 @@ export class ObserveSemanticRouting implements ResolveSemanticRoutingTurn {
     ) {
       this.record({
         ...observation,
-        policyOutcome: 'enabled_capability_unavailable',
+        policyOutcome: handedOff('enabled_capability_unavailable'),
         errorCode: 'ENABLED_CAPABILITY_UNAVAILABLE',
       });
-      return { status: 'clarification', reason: 'unsupported_action' };
+      return clarify('unsupported_action');
     }
 
     const turn = {

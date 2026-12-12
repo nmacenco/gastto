@@ -321,6 +321,7 @@ export async function registerWorkers(
     cancelCloudConnection: deps.googleOAuth?.cancelCloudConnection ?? null,
     handleSpreadsheetFileSelection: deps.googleOAuth?.handleSpreadsheetFileSelection ?? null,
     handleSheetSelection: deps.googleOAuth?.handleSheetSelection ?? null,
+    presentOnboardingControls: deps.googleOAuth?.onboardingControls,
     validateSpreadsheetAccess: deps.googleOAuth?.validateSpreadsheetAccess ?? null,
     startSpreadsheetReconfiguration: deps.googleOAuth?.startSpreadsheetReconfiguration ?? null,
     inferColumnMapping: deps.googleOAuth?.inferColumnMapping ?? null,

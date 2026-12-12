@@ -11,6 +11,7 @@ import type {
 import type { CategoryModificationParserPort } from '../../../domain/ports/categoryModificationParser';
 import type { TransitionConversationState } from '../conversation/TransitionConversationState';
 import type { MessagingOutputPort } from '../../ports/output/messaging.port';
+import type { OnboardingControlsPort } from './PresentOnboardingControls';
 import type { Category } from '../../../domain/entities/Category';
 import { CategoryVocabulary } from '../../../domain/entities/CategoryVocabulary';
 import { DomainValidationError } from '../../../domain/errors/DomainValidationError';
@@ -40,6 +41,7 @@ export interface ModifyCategoryVocabularyDeps {
   spreadsheetConfigRepository: ISpreadsheetConfigRepository;
   categoryVocabularyRepository: ICategoryVocabularyRepository;
   messagingPort: MessagingOutputPort;
+  onboardingControls?: OnboardingControlsPort | undefined;
   transitionState: TransitionConversationState;
 }
 
@@ -286,6 +288,7 @@ export class ModifyCategoryVocabulary {
     await presentCategoryProposal(this.deps, {
       userId: input.userId,
       externalId: input.externalId,
+      channel: input.channel,
       message,
       payload: {
         ...serializeCategoryOnboardingState(state, input.statePayload),

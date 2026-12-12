@@ -22,6 +22,9 @@ import {
   type GasttoField,
 } from '../../../domain/entities/SpreadsheetConfig';
 import type { TransitionConversationState } from '../conversation/TransitionConversationState';
+import type { OnboardingControlsPort } from './PresentOnboardingControls';
+import { sendOnboardingPrompt } from './PresentOnboardingControls';
+import { withoutOnboardingPresentation } from '../../services/onboarding-presentation';
 import type { MessagingOutputPort } from '../../ports/output/messaging.port';
 import type { FsmState } from '../../../domain/entities/ConversationState';
 import type { SpreadsheetProvider } from '../../../domain/entities/SpreadsheetConfig';
@@ -54,6 +57,7 @@ export interface InferColumnMappingDeps {
   llmHeaderDetectionPort: HeaderDetectionPort;
   messagingPort: MessagingOutputPort;
   transitionState: TransitionConversationState;
+  onboardingControls?: OnboardingControlsPort | undefined;
 }
 
 function cellToString(value: unknown): string {
@@ -238,7 +242,7 @@ export class InferColumnMapping {
           ? onboardingCopies.mappingProposalLowConfidence(result.mappings, result.unmappedFields)
           : onboardingCopies.mappingProposalHighConfidence(result.mappings, result.unmappedFields);
 
-    const { step: _step, ...restState } = statePayload ?? {};
+    const { step: _step, ...restState } = withoutOnboardingPresentation(statePayload) ?? {};
     const proposalId = randomUUID();
     const payload: Record<string, unknown> = {
       ...restState,
@@ -258,7 +262,13 @@ export class InferColumnMapping {
       payload,
     });
 
-    await this.deps.messagingPort.sendMessage(externalId, message);
+    await sendOnboardingPrompt(this.deps.onboardingControls, this.deps.messagingPort, {
+      userId,
+      externalId,
+      channel: input.channel,
+      text: message,
+      screen: 'mapping',
+    });
 
     return { nextState: 'ONBOARDING_MAPPING', message, payload };
   }

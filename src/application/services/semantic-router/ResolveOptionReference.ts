@@ -84,6 +84,8 @@ export const onboardingFilePayloadSchema = z
     fileList: z.array(cloudFileSchema).min(1).max(20),
     provider: providerSchema.optional(),
     reauthorizationOnly: z.literal(true).optional(),
+    // Bound button metadata; validated by onboarding-presentation, never an option source.
+    onboardingPresentation: z.unknown().optional(),
   })
   .strict();
 export const onboardingSheetDefaultPayloadSchema = z
@@ -92,6 +94,7 @@ export const onboardingSheetDefaultPayloadSchema = z
     selectedFileName: boundedLabel,
     provider: providerSchema,
     sheetList: z.array(sheetInfoSchema).min(1).max(20),
+    onboardingPresentation: z.unknown().optional(),
   })
   .strict();
 export const onboardingSheetIdkPayloadSchema = z

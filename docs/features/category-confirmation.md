@@ -123,3 +123,12 @@ The presentation fingerprint binds the normalized hierarchy, orphan warnings, ma
 An equivalent legacy draft with a matching destination can be rebound to confirmed repository mappings and re-presented, preserving its vocabulary and identified category/child IDs. Missing context is re-detected through `DetectCategories`; missing prerequisites follow typed recovery. The old flat default set without an identified draft is treated as potentially placeholder-generated and read again from the real category/subcategory columns, even if an old `paymentReview` flag exists. Re-presentation and re-detection clear the old payment review; a fresh reply is required before payment detection. Unrelated onboarding metadata is retained. Cancellation clears the entire draft before any acceptance.
 
 Unit/worker regressions cover returned delivery failure, thrown errors, interruption before evidence, stale CAS, changed hierarchy, the confirmation aliases and the guarded compatibility path. Disposable PostgreSQL/Redis regressions cover complete deletion and registration of the same chat with a new account/configuration identity, credential and Redis cleanup, ordered C/D hierarchy and A payment proposals, atomic finalization, legacy recovery, interruption and cancellation. These regressions reproduce and fix the placeholder/premature-acceptance paths; the original cause of mapping disappearance remains unproven.
+
+## Telegram buttons (2026-12-12)
+
+- The category proposal shows `✅ Confirmar categorías` and `Cancelar`.
+- The payment-method review shows `✅ Confirmar medios de pago` and `Cancelar`.
+
+Both confirm buttons call `ConfirmCategories.execute`, the same entry point as a typed `confirmar`. The first is the category consent. The second is the payment consent, which runs the exactly-once onboarding commit. After the commit the state is `IDLE`, so a repeated tap is stale.
+
+`categoryPresentation` evidence stays authoritative. It is recorded only after the prompt text reached the user, either with buttons or through the plain-text fallback. The onboarding binding hash ignores that evidence key. Editing categories or payment methods re-presents the prompt with a new binding. Typed replies keep working, and WhatsApp receives the same text without buttons. A button from an older, changed or expired prompt answers `onboardingCopies.controlsStale()` and changes nothing. See the [bind onboarding controls ADR](../adr/2026-12-12-bind-onboarding-controls.md).

@@ -381,3 +381,7 @@ OAuth chat instructions separate context, authorization links, and optional exit
 ## Final readability audit (2026-11-16)
 
 Cancellation and already/incompletely configured notices separate their outcome from the command to restart or open settings. Short connection confirmations remain concise. See [conversational message formatting](./conversational-message-formatting.md) for scope and intentional exceptions.
+
+## Telegram buttons (2026-12-12)
+
+The welcome prompt in `ONBOARDING_START` shows `1. Google Drive`, `2. OneDrive` and `Cancelar`. The state is persisted with `promptShown` before the prompt is presented. A provider button is passed to `InitiateCloudConnection` as the same numbered choice. The OAuth link stays a text link (a URL button is deferred). Typed replies keep working, and WhatsApp receives the same text without buttons. A button from an older, changed or expired prompt answers `onboardingCopies.controlsStale()` and changes nothing. See the [bind onboarding controls ADR](../adr/2026-12-12-bind-onboarding-controls.md).

@@ -7,7 +7,7 @@ import { GetSpreadsheetSettings } from '../application/use-cases/spreadsheet/Get
 // LAYER: Bootstrap
 // Wires repositories, use cases, queues and optional feature bundles.
 
-import { Queue } from 'bullmq';
+import type { Queue } from 'bullmq';
 
 import type { Env } from '../config/env.schema';
 import type { Dependencies, DrizzleDatabase, GoogleOAuthFeature, TelegramFeature } from './types';
@@ -138,11 +138,12 @@ import { GetConversationState } from '../application/use-cases/conversation/GetC
 import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import type { ProcessMessageJobData } from '../application/ports/ProcessMessageJob';
-import type { IncomingMessageJobData } from '../application/ports/IncomingMessageJob';
 import type { LLMPort } from '../domain/ports/services';
 import type { MessagingOutputPort } from '../application/ports/output/messaging.port';
 import { DrizzleAccountDeletionRepository } from '../infrastructure/db/repositories/DrizzleAccountDeletionRepository';
-import { registerBullMqErrorListener } from '../interfaces/workers/bullMqRuntime';
+import { buildQueues } from './queues';
+import { PresentOnboardingControls } from '../application/use-cases/spreadsheet/PresentOnboardingControls';
+import { TelegramSettingsActionPresenter } from '../infrastructure/adapters/telegram/TelegramSettingsActionPresenter';
 import { SpreadsheetError } from '../domain/errors/SpreadsheetError';
 
 /** Core infrastructure required to build the dependency graph. */
@@ -327,6 +328,11 @@ function buildGoogleOAuthFeature(
   );
 
   const messagingPort = core.telegramAdapter;
+  const onboardingControls = new PresentOnboardingControls({
+    transition: core.transitionState,
+    messaging: messagingPort,
+    presenter: new TelegramSettingsActionPresenter(core.telegramAdapter),
+  });
   const settingsOAuthCleanup = new SettingsOAuthCleanup(
     infra.redis,
     core.reminderQueue,
@@ -436,6 +442,7 @@ function buildGoogleOAuthFeature(
     llmHeaderDetectionPort: core.llmHeaderDetectionAdapter,
     messagingPort,
     transitionState: core.transitionState,
+    onboardingControls,
   });
 
   const validateSpreadsheetAccess = new ValidateSpreadsheetAccess({
@@ -463,6 +470,7 @@ function buildGoogleOAuthFeature(
     spreadsheetConfigRepository: core.spreadsheetConfigRepo,
     validateSpreadsheetAccess,
     logger: infra.rootLogger,
+    onboardingControls,
   });
 
   const handleSpreadsheetFileSelection = new HandleSpreadsheetFileSelection({
@@ -472,6 +480,7 @@ function buildGoogleOAuthFeature(
     messagingPort,
     logger: infra.rootLogger,
     handleSheetSelection,
+    onboardingControls,
   });
 
   const handleOAuthCallback = new HandleOAuthCallback({
@@ -518,6 +527,7 @@ function buildGoogleOAuthFeature(
     llmColumnInferencePort: core.llmColumnInferenceAdapter,
     messagingPort,
     transitionState: core.transitionState,
+    onboardingControls,
     stateTtlSeconds: env.MAPPING_CORRECTION_TTL_SECONDS,
   });
 
@@ -529,6 +539,7 @@ function buildGoogleOAuthFeature(
     spreadsheetConfigRepository: core.spreadsheetConfigRepo,
     columnMappingRepository: core.columnMappingRepo,
     messagingPort,
+    onboardingControls,
     transitionState: core.transitionState,
     categoryVocabularyRepository: core.categoryVocabularyRepo,
   });
@@ -540,6 +551,7 @@ function buildGoogleOAuthFeature(
     categoryVocabularyRepository: core.categoryVocabularyRepo,
     userRepository: core.userRepo,
     messagingPort,
+    onboardingControls,
     transitionState: core.transitionState,
     columnMappingRepository: core.columnMappingRepo,
     detectPaymentMethods,
@@ -552,6 +564,7 @@ function buildGoogleOAuthFeature(
     spreadsheetConfigRepository: core.spreadsheetConfigRepo,
     categoryVocabularyRepository: core.categoryVocabularyRepo,
     messagingPort,
+    onboardingControls,
     transitionState: core.transitionState,
   });
 
@@ -571,6 +584,7 @@ function buildGoogleOAuthFeature(
     categoryHierarchyReaderFactory,
     handleSpreadsheetFileSelection,
     handleSheetSelection,
+    onboardingControls,
     validateSpreadsheetAccess,
     startSpreadsheetReconfiguration,
     inferColumnMapping,
@@ -714,60 +728,10 @@ export function buildDependencies(env: Env, infra: BuildDependenciesInfra): Depe
     queryActionAvailable: true,
   });
 
-  // process-message jobs run side-effectful FSM handlers that send
-  // user-facing messages. Retrying them re-runs those side effects and
-  // can duplicate outbound messages (see ADR-015). The worker wraps the
-  // handler in a try/catch and surfaces a single fallback message, so
-  // non-lock errors must NOT be retried. Twelve attempts provide 42.5 seconds
-  // of accumulated backoff for contention during spreadsheet inference.
-  // This is a bounded mitigation, not a deadline for the active handler.
-  // A custom backoff strategy (registered on the Worker) returns -1 for
-  // every error except UserAlreadyProcessingError, ensuring only lock
-  // contention triggers a retry with exponential backoff.
-  const messageQueue = new Queue<ProcessMessageJobData>('process-message', {
-    connection: infra.redis,
-    defaultJobOptions: {
-      attempts: 12,
-      backoff: { type: 'custom' },
-      removeOnComplete: 100,
-      removeOnFail: 500,
-    },
-  });
-  registerBullMqErrorListener(messageQueue, {
-    logger: infra.rootLogger,
-    queue: 'process-message',
-    resourceKind: 'queue',
-  });
-
-  const incomingMessageQueue = new Queue<IncomingMessageJobData>('incoming-message', {
-    connection: infra.redis,
-    defaultJobOptions: {
-      attempts: 3,
-      backoff: { type: 'exponential', delay: 1000 },
-      removeOnComplete: 100,
-      removeOnFail: 500,
-    },
-  });
-  registerBullMqErrorListener(incomingMessageQueue, {
-    logger: infra.rootLogger,
-    queue: 'incoming-message',
-    resourceKind: 'queue',
-  });
-
-  const reminderQueue = new Queue('oauth-reminder', {
-    connection: infra.redis,
-    defaultJobOptions: {
-      attempts: 3,
-      backoff: { type: 'exponential', delay: 1000 },
-      removeOnComplete: 100,
-      removeOnFail: 500,
-    },
-  });
-  registerBullMqErrorListener(reminderQueue, {
-    logger: infra.rootLogger,
-    queue: 'oauth-reminder',
-    resourceKind: 'queue',
-  });
+  const { messageQueue, incomingMessageQueue, reminderQueue } = buildQueues(
+    infra.redis,
+    infra.rootLogger,
+  );
 
   const llmPort = createLLMPort(env, infra.rootLogger, primaryLLM);
   const llmHeaderDetectionAdapter = new LLMHeaderDetectionAdapter(llmPort, infra.rootLogger);

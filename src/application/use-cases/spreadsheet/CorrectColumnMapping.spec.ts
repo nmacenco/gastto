@@ -384,6 +384,56 @@ describe('CorrectColumnMapping', () => {
     );
   });
 
+  it('presents the updated proposal with fresh controls and drops the old binding', async () => {
+    const present = vi.fn().mockResolvedValue('presented');
+    const useCase = new CorrectColumnMapping(buildMockDeps({ onboardingControls: { present } }));
+
+    await useCase.execute({
+      ...baseInput,
+      statePayload: {
+        ...baseInput.statePayload,
+        onboardingPresentation: { version: 1, reference: 'abcdefghijklmnopqrstuv' },
+      },
+    });
+
+    const transition = mockTransitionExecute.mock.calls[0]![0] as {
+      payload: Record<string, unknown>;
+    };
+    expect(transition.payload).not.toHaveProperty('onboardingPresentation');
+    expect(present).toHaveBeenCalledWith(
+      expect.objectContaining({
+        screen: 'mapping',
+        text: expect.stringContaining('Actualicé el mapeo') as string,
+      }),
+    );
+    expect(mockSendMessage).not.toHaveBeenCalled();
+  });
+
+  it('lists the available columns for a "Ver columnas" tap without a fake column reference', async () => {
+    const useCase = new CorrectColumnMapping(buildMockDeps());
+
+    const result = await useCase.listColumns({
+      userId: baseInput.userId,
+      externalId: baseInput.externalId,
+      channel: 'telegram',
+      statePayload: baseInput.statePayload,
+    });
+
+    expect(result.kind).toBe('rejected');
+    expect(mockParse).not.toHaveBeenCalled();
+    expect(mockSendMessage).toHaveBeenCalledWith(
+      '987654321',
+      onboardingCopies.mappingRejectionPrompt(availableColumns),
+    );
+    expect(mockSaveCorrectionState).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        corrections: expect.arrayContaining([expect.anything()]) as unknown,
+      }),
+      expect.anything(),
+    );
+  });
+
   it('returns invalid-column when the referenced column does not exist', async () => {
     mockParse.mockReturnValue({ kind: 'success', field: 'categoria', columnRef: 'Z' });
 

@@ -8,6 +8,16 @@ import { CloudFile } from '../../domain/entities/CloudFile';
 import { SheetInfo } from '../../domain/entities/SheetInfo';
 
 describe('onboardingCopies', () => {
+  it('tells the user that typed replies still work next to the buttons', () => {
+    expect(onboardingCopies.controlsHint()).toBe('Tocá un botón o escribí tu respuesta.');
+  });
+
+  it('explains a stale onboarding button and how to continue', () => {
+    const message = onboardingCopies.controlsStale();
+    expect(message).toContain('Ese botón ya no está vigente.');
+    expect(message).toContain('escribí tu respuesta');
+  });
+
   it('shows the immediate expense example and settings option 5 after setup', () => {
     const copy = onboardingCopies.onboardingComplete();
     expect(copy).toContain('Cafe 850');

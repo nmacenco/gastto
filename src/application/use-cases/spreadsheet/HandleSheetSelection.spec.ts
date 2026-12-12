@@ -365,6 +365,30 @@ describe('HandleSheetSelection', () => {
       expect(result.nextState).toBe('ONBOARDING_SHEET');
     });
 
+    it('describes the sheets for a "No sé cuál" tap on a presented list', async () => {
+      mockGetHeaders.mockResolvedValue(['Fecha', 'Monto']);
+      const useCase = new HandleSheetSelection(buildMockDeps());
+
+      const result = await useCase.requestIdk({
+        userId: 'user-123',
+        externalId: '987654321',
+        channel: 'telegram',
+        statePayload: {
+          ...mockFilePayload,
+          sheetList: mockSheets.map((sheet) => ({ name: sheet.name, index: sheet.index })),
+          onboardingPresentation: { version: 1, reference: 'abcdefghijklmnopqrstuv' },
+        },
+      });
+
+      expect(mockGetHeaders).toHaveBeenCalledWith('file-123', 'Gastos');
+      expect(mockTransitionExecute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({ step: 'idk' }) as Record<string, unknown>,
+        }),
+      );
+      expect(result.nextState).toBe('ONBOARDING_SHEET');
+    });
+
     it('handles "ni idea" variant', async () => {
       mockGetHeaders.mockResolvedValue(['Fecha', 'Monto']);
 

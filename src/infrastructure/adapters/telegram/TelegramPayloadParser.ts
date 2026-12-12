@@ -9,6 +9,7 @@ import {
 // respond 200 to Telegram without propagating exceptions.
 
 import { parseSettingsCallback } from '../../../domain/value-objects/settings-callback';
+import { parseOnboardingCallback } from '../../../domain/value-objects/onboarding-callback';
 import type { NormalizedPayload } from '../../../domain/ports/messaging';
 import { parseExpenseReviewCallback } from '../../../domain/value-objects/expense-review-callback';
 import {
@@ -223,15 +224,19 @@ export function parseTelegramPayload(payload: unknown): NormalizedPayload {
       ? parseSettingsCallback(rawCallback)
         ? { settings: rawCallback }
         : { invalid: true as const }
-      : rawCallback.startsWith('ec1:') || rawCallback.startsWith('eca')
-        ? parseExpenseChoiceCallback(rawCallback) || parseExpenseCatalogCallback(rawCallback)
-          ? { choice: rawCallback }
+      : rawCallback.startsWith('ob')
+        ? parseOnboardingCallback(rawCallback)
+          ? { onboarding: rawCallback }
           : { invalid: true as const }
-        : isFinancialControlCallbackData(rawCallback)
-          ? parseFinancialControlCallback(rawCallback)
-            ? { financialControl: rawCallback }
+        : rawCallback.startsWith('ec1:') || rawCallback.startsWith('eca')
+          ? parseExpenseChoiceCallback(rawCallback) || parseExpenseCatalogCallback(rawCallback)
+            ? { choice: rawCallback }
             : { invalid: true as const }
-          : parseExpenseReviewCallback(rawCallback);
+          : isFinancialControlCallbackData(rawCallback)
+            ? parseFinancialControlCallback(rawCallback)
+              ? { financialControl: rawCallback }
+              : { invalid: true as const }
+            : parseExpenseReviewCallback(rawCallback);
 
     if (callbackData === null) {
       return {

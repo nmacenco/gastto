@@ -22,6 +22,8 @@ import type {
 } from '../../../domain/ports/repositories';
 import type { TransitionConversationState } from '../conversation/TransitionConversationState';
 import type { MessagingOutputPort } from '../../ports/output/messaging.port';
+import { sendOnboardingPrompt, type OnboardingControlsPort } from './PresentOnboardingControls';
+import { withoutOnboardingPresentation } from '../../services/onboarding-presentation';
 import type { FsmState } from '../../../domain/entities/ConversationState';
 import { CategoryVocabulary } from '../../../domain/entities/CategoryVocabulary';
 import {
@@ -62,6 +64,7 @@ export interface ConfirmCategoriesDeps {
   categoryVocabularyRepository: ICategoryVocabularyRepository;
   userRepository: IUserRepository;
   messagingPort: MessagingOutputPort;
+  onboardingControls?: OnboardingControlsPort | undefined;
   transitionState: TransitionConversationState;
   columnMappingRepository?: IColumnMappingRepository;
   detectPaymentMethods?: DetectPaymentMethods;
@@ -164,7 +167,7 @@ export class ConfirmCategories {
             proposal.names,
             proposal.columnMapped,
           );
-          await this.deps.messagingPort.sendMessage(externalId, message);
+          await this.presentPaymentReview(input, message);
           return { nextState: 'ONBOARDING_CATEGORIES', message };
         } catch (error) {
           if (error instanceof StaleConversationStateError) throw error;
@@ -288,10 +291,10 @@ export class ConfirmCategories {
       await this.deps.transitionState.execute({
         userId: input.userId,
         targetState: 'ONBOARDING_CATEGORIES',
-        payload: { ...input.statePayload, paymentMethods },
+        payload: { ...withoutOnboardingPresentation(input.statePayload), paymentMethods },
       });
-      await this.deps.messagingPort.sendMessage(
-        input.externalId,
+      await this.presentPaymentReview(
+        input,
         paymentSetupCopies.onboardingReview(
           paymentMethods,
           input.statePayload.paymentColumnMapped === true,
@@ -304,6 +307,16 @@ export class ConfirmCategories {
         `${error.message}\n${paymentSetupCopies.onboardingReview(names, input.statePayload.paymentColumnMapped === true)}`,
       );
     }
+  }
+
+  private presentPaymentReview(input: ConfirmCategoriesInput, text: string): Promise<boolean> {
+    return sendOnboardingPrompt(this.deps.onboardingControls, this.deps.messagingPort, {
+      userId: input.userId,
+      externalId: input.externalId,
+      channel: input.channel,
+      text,
+      screen: 'payment',
+    });
   }
 
   private async represent(
@@ -321,6 +334,7 @@ export class ConfirmCategories {
     await presentCategoryProposal(this.deps, {
       userId: input.userId,
       externalId: input.externalId,
+      channel: input.channel,
       payload: serializeCategoryOnboardingState(state, payload),
       message,
     });

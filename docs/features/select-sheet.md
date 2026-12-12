@@ -337,3 +337,11 @@ File/sheet selection and recovery messages separate explanations, actions, and o
 ## Final readability audit (2026-11-16)
 
 Stale, ambiguous, and unavailable sheet references separate their explanation from the next selection instruction. See [conversational message formatting](./conversational-message-formatting.md) for scope and intentional exceptions.
+
+## Telegram buttons (2026-12-12)
+
+The sheet list prompt shows one button per sheet, plus `No sé cuál` and `Cancelar`.
+- A sheet button calls `selectDisplayedSheet`.
+- `No sé cuál` calls `requestIdk`, which describes each sheet's headers.
+
+The `idk`, `empty-sheet-confirm` and `choose-another-sheet` substeps remain text-only. The initial listing now persists `ONBOARDING_SHEET` before sending the list, so the buttons bind to it. Typed replies keep working, and WhatsApp receives the same text without buttons. A button from an older, changed or expired prompt answers `onboardingCopies.controlsStale()` and changes nothing. See the [bind onboarding controls ADR](../adr/2026-12-12-bind-onboarding-controls.md).

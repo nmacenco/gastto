@@ -210,6 +210,45 @@ describe('InferColumnMapping', () => {
     });
   });
 
+  describe('bound onboarding controls', () => {
+    it('persists the proposal before presenting its mapping buttons', async () => {
+      mockInfer.mockResolvedValue({
+        mappings: [
+          { gasttoField: 'fecha', columnIndex: 0, columnHeader: 'Fecha', confidence: 'alta' },
+          { gasttoField: 'monto', columnIndex: 1, columnHeader: 'Monto', confidence: 'alta' },
+        ],
+        noHeaderFound: false,
+        unmappedFields: [],
+      });
+      const order: string[] = [];
+      mockTransitionExecute.mockImplementationOnce(() => {
+        order.push('persist');
+        return Promise.resolve(undefined);
+      });
+      const present = vi.fn(() => {
+        order.push('present');
+        return Promise.resolve('presented' as const);
+      });
+      const useCase = new InferColumnMapping(buildMockDeps({ onboardingControls: { present } }));
+
+      await useCase.execute({
+        ...baseInput,
+        statePayload: {
+          ...mockStatePayload,
+          onboardingPresentation: { version: 1, reference: 'abcdefghijklmnopqrstuv' },
+        },
+      });
+
+      expect(order).toEqual(['persist', 'present']);
+      expect(present).toHaveBeenCalledWith(expect.objectContaining({ screen: 'mapping' }));
+      const transition = mockTransitionExecute.mock.calls[0]![0] as {
+        payload: Record<string, unknown>;
+      };
+      expect(transition.payload).not.toHaveProperty('onboardingPresentation');
+      expect(mockSendMessage).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Scenario 2: Low-confidence mapping', () => {
     it('sends proposal with uncertainty indicator', async () => {
       mockInfer.mockResolvedValue({
