@@ -342,3 +342,7 @@ Mapping recovery and missing-proposal feedback offer cancellation followed by `e
 ## Setup message formatting (2026-11-16)
 
 Missing-header and invalid-row prompts separate the explanation from the accepted row input and alternative `otra hoja` command. Optional cancellation appears in its own paragraph. Unmapped required fields and the optional subcategory explanation are separate paragraphs. See [conversational message formatting](./conversational-message-formatting.md).
+
+## Telegram buttons (2026-12-12)
+
+The proposal is persisted (dropping any earlier onboarding binding) and then presented through `PresentOnboardingControls` with the `mapping` screen. The `no-header` prompt stays text-only. Button behavior is described in [confirm or correct column mapping](./confirm-or-correct-column-mapping.md#telegram-buttons-2026-12-12). Typed replies keep working, and WhatsApp receives the same text without buttons. A button from an older, changed or expired prompt answers `onboardingCopies.controlsStale()` and changes nothing. See the [bind onboarding controls ADR](../adr/2026-12-12-bind-onboarding-controls.md).

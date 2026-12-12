@@ -101,7 +101,6 @@ import {
 } from '../../application/ports/ProcessMessageJob';
 import { InvalidJobPayloadError } from '../../application/ports/InvalidJobPayloadError';
 import { AccountDeletionInProgressError } from '../../application/ports/AccountExternalWorkFence';
-import { parseCategoryOnboardingState } from '../../application/dtos/CategoryOnboardingState';
 import { BULLMQ_WORKER_DRAIN_DELAY_SECONDS, registerBullMqErrorListener } from './bullMqRuntime';
 import { assertRestoreSafe } from './restoreQuarantine';
 import {
@@ -126,6 +125,13 @@ import type { CancelCloudConnection } from '../../application/use-cases/spreadsh
 import type { HandleSpreadsheetFileSelection } from '../../application/use-cases/spreadsheet/HandleSpreadsheetFileSelection';
 import type { DispatchOptionSelection } from '../../application/use-cases/spreadsheet/DispatchOptionSelection';
 import type { HandleSheetSelection } from '../../application/use-cases/spreadsheet/HandleSheetSelection';
+import type { OnboardingControlsPort } from '../../application/use-cases/spreadsheet/PresentOnboardingControls';
+import {
+  chooseAnotherSheet,
+  handleOnboardingCallback,
+  routeOnboardingState,
+  type OnboardingWorkerSteps,
+} from './onboarding-controls';
 import type { ValidateSpreadsheetAccess } from '../../application/use-cases/spreadsheet/ValidateSpreadsheetAccess';
 import type { InferColumnMapping } from '../../application/use-cases/spreadsheet/InferColumnMapping';
 import type { ConfirmColumnMapping } from '../../application/use-cases/spreadsheet/ConfirmColumnMapping';
@@ -162,7 +168,6 @@ import { parseSettingsOAuthPayload } from '../../application/use-cases/spreadshe
 import { randomUUID } from 'node:crypto';
 import {
   isConfirmIntent,
-  isOnboardingConfirmIntent,
   isCancelIntent,
   isExplicitCancelCommand,
   isStartOnboardingCommand,
@@ -256,6 +261,7 @@ export interface MessageWorkerDeps {
   cancelCloudConnection?: CancelCloudConnection | null;
   handleSpreadsheetFileSelection?: HandleSpreadsheetFileSelection | null;
   handleSheetSelection?: HandleSheetSelection | null;
+  presentOnboardingControls?: OnboardingControlsPort | undefined;
   validateSpreadsheetAccess?: ValidateSpreadsheetAccess | null;
   inferColumnMapping?: InferColumnMapping | null;
   confirmColumnMapping?: ConfirmColumnMapping | null;
@@ -1909,6 +1915,11 @@ async function routeByState(
     await messaging.sendMessage(externalId, expenseChoiceStale);
     return;
   }
+  if (jobData.callbackData && 'onboarding' in jobData.callbackData) {
+    const steps = onboardingSteps(jobData, opts, messaging);
+    await handleOnboardingCallback(jobData, conversationState, opts, messaging, steps);
+    return;
+  }
 
   // Typed review callbacks are never global commands. Outside the exact
   // review state they must not cancel, reset, or otherwise mutate a flow.
@@ -2649,157 +2660,22 @@ async function routeByState(
       break;
     }
 
-    case 'ONBOARDING_START': {
-      const promptShown = conversationState?.statePayload?.promptShown === true;
-
-      if (!promptShown) {
-        await messaging.sendMessage(externalId, onboardingCopies.welcomePrompt());
-        await opts.transitionState.execute({
-          userId,
-          targetState: 'ONBOARDING_START',
-          payload: { promptShown: true },
-        });
-        break;
-      }
-
-      if (opts.initiateCloudConnection) {
-        await opts.initiateCloudConnection.execute({
-          userId,
-          rawMessage,
-          externalId,
-          channel,
-          ...(conversationState?.statePayload?.reauthorizationOnly === true
-            ? { reauthorizationOnly: true }
-            : {}),
-        });
-      } else {
-        await messaging.sendMessage(externalId, onboardingCopies.onboardingPlaceholder());
-      }
-      break;
-    }
-
-    case 'ONBOARDING_DRIVE': {
-      if (!opts.cancelCloudConnection) {
-        await messaging.sendMessage(externalId, onboardingCopies.onboardingPlaceholder());
-        break;
-      }
-      await messaging.sendMessage(externalId, onboardingCopies.waitForAuthPrompt());
-      break;
-    }
-
-    case 'ONBOARDING_FILE': {
-      if (opts.handleSpreadsheetFileSelection) {
-        await opts.handleSpreadsheetFileSelection.execute({
-          userId,
-          rawMessage,
-          externalId,
-          channel,
-          statePayload: conversationState?.statePayload ?? null,
-        });
-      } else {
-        await messaging.sendMessage(externalId, onboardingCopies.onboardingPlaceholder());
-      }
-      break;
-    }
-
-    case 'ONBOARDING_SHEET': {
-      if (opts.handleSheetSelection) {
-        await opts.handleSheetSelection.execute({
-          userId,
-          rawMessage,
-          externalId,
-          channel,
-          statePayload: conversationState?.statePayload ?? null,
-        });
-      } else {
-        await messaging.sendMessage(externalId, onboardingCopies.onboardingPlaceholder());
-      }
-      break;
-    }
-
-    case 'ONBOARDING_VALIDATING_ACCESS': {
-      if (opts.validateSpreadsheetAccess) {
-        await opts.validateSpreadsheetAccess.execute({
-          userId,
-          externalId,
-          channel,
-          statePayload: conversationState?.statePayload ?? null,
-        });
-      } else {
-        await messaging.sendMessage(externalId, onboardingCopies.onboardingPlaceholder());
-      }
-      break;
-    }
-
-    case 'ONBOARDING_MAPPING': {
-      await handleOnboardingMapping(
+    case 'ONBOARDING_START':
+    case 'ONBOARDING_DRIVE':
+    case 'ONBOARDING_FILE':
+    case 'ONBOARDING_SHEET':
+    case 'ONBOARDING_VALIDATING_ACCESS':
+    case 'ONBOARDING_MAPPING':
+    case 'ONBOARDING_CATEGORIES':
+      await routeOnboardingState(
+        currentState,
         jobData,
-        conversationState?.statePayload ?? null,
+        conversationState,
         opts,
         messaging,
+        onboardingSteps(jobData, opts, messaging),
       );
       break;
-    }
-
-    case 'ONBOARDING_CATEGORIES': {
-      const categoryPayload = conversationState?.statePayload ?? null;
-      const categoryState = parseCategoryOnboardingState(categoryPayload);
-      const hasCategories = categoryState !== null && categoryState.categories.length > 0;
-
-      if (!hasCategories) {
-        await enterOnboardingCategories(
-          userId,
-          externalId,
-          channel,
-          categoryPayload,
-          opts,
-          messaging,
-        );
-      } else if (isOnboardingConfirmIntent(rawMessage)) {
-        if (opts.confirmCategories) {
-          await opts.confirmCategories.execute({
-            userId,
-            externalId,
-            channel,
-            statePayload: categoryPayload,
-          });
-        } else {
-          await messaging.sendMessage(externalId, onboardingCopies.onboardingPlaceholder());
-        }
-      } else {
-        if (categoryPayload?.paymentReview === true && opts.confirmCategories) {
-          await opts.confirmCategories.replyPayment({
-            userId,
-            externalId,
-            channel,
-            statePayload: categoryPayload,
-            rawMessage,
-          });
-        } else if (opts.modifyCategoryVocabulary) {
-          await opts.modifyCategoryVocabulary.execute({
-            userId,
-            externalId,
-            channel,
-            rawMessage,
-            statePayload: categoryPayload,
-          });
-        } else {
-          // Re-send the confirmation prompt for any non-confirm reply.
-          await messaging.sendMessage(
-            externalId,
-            categoryState.subcategoryColumnMapped
-              ? onboardingCopies.categoryHierarchyConfirmationPrompt(
-                  categoryState.categories,
-                  categoryState.orphanSubcategories,
-                )
-              : onboardingCopies.categoryConfirmationPrompt(
-                  categoryState.categories.map((category) => category.name),
-                ),
-          );
-        }
-      }
-      break;
-    }
 
     default: {
       // Estado no reconocido o válido pero sin handler: reset seguro (ADR-003, HU-0.04 Escenario 4)
@@ -3569,28 +3445,7 @@ async function handleNoHeaderResponse(
   const trimmed = rawMessage.trim();
 
   if (trimmed.toLocaleLowerCase('es') === 'otra hoja') {
-    const payload: Record<string, unknown> = {
-      selectedFileId: statePayload?.selectedFileId,
-      selectedFileName: statePayload?.selectedFileName,
-      provider: statePayload?.provider,
-      ...(Array.isArray(statePayload?.sheetList) ? { sheetList: statePayload.sheetList } : {}),
-      step: 'choose-another-sheet',
-    };
-    await opts.transitionState.execute({ userId, targetState: 'ONBOARDING_SHEET', payload });
-    if (opts.handleSheetSelection) {
-      await opts.handleSheetSelection.execute({
-        userId,
-        externalId,
-        channel,
-        rawMessage: '',
-        statePayload: payload,
-      });
-    } else {
-      await opts.messagingAdapters[channel].sendMessage(
-        externalId,
-        onboardingCopies.sheetDiscoveryFailed(),
-      );
-    }
+    await chooseAnotherSheet({ userId, externalId, channel, statePayload }, opts);
     return;
   }
   const dataStartRow = Number(trimmed);
@@ -3757,15 +3612,7 @@ async function handleMappingConfirmation(
     }
   } else if (isListColumnsIntent(rawMessage)) {
     if (opts.correctColumnMapping) {
-      // Pragmatic Phase-1 shortcut: trigger an invalid-column response so the
-      // available columns are listed without adding a dedicated query use case.
-      await opts.correctColumnMapping.execute({
-        userId,
-        externalId,
-        channel,
-        rawMessage: 'la categoría está en la columna ZZZ',
-        statePayload,
-      });
+      await opts.correctColumnMapping.listColumns({ userId, externalId, channel, statePayload });
     } else {
       await messaging.sendMessage(externalId, onboardingCopies.onboardingPlaceholder());
     }
@@ -3780,6 +3627,19 @@ async function handleMappingConfirmation(
   } else {
     await messaging.sendMessage(externalId, onboardingCopies.onboardingPlaceholder());
   }
+}
+
+function onboardingSteps(
+  jobData: ProcessMessageJobData,
+  opts: MessageWorkerDeps,
+  messaging: MessagingOutputPort,
+): OnboardingWorkerSteps {
+  const { userId, externalId, channel } = jobData;
+  return {
+    handleMapping: (data, payload) => handleOnboardingMapping(data, payload, opts, messaging),
+    enterCategories: (payload) =>
+      enterOnboardingCategories(userId, externalId, channel, payload, opts, messaging),
+  };
 }
 
 async function enterOnboardingCategories(
@@ -3876,7 +3736,7 @@ async function handleExpenseReview(
 
   // Inline-button actions (Phase 3) take precedence over legacy text intents.
   if (callbackData !== undefined) {
-    if ('settings' in callbackData || 'choice' in callbackData) {
+    if ('settings' in callbackData || 'choice' in callbackData || 'onboarding' in callbackData) {
       await messaging.sendMessage(externalId, settingsControlCopies.stale);
       return;
     }

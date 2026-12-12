@@ -898,3 +898,7 @@ See [read local configuration before OAuth](./2026-12-04-read-local-configuratio
 ## Contextual settings interaction (2026-12-06)
 
 See [bind contextual settings entry and sheet consent](./2026-12-06-bind-contextual-settings-entry-and-sheet-consent.md). Other settings/channel scopes remain deferred explicitly.
+
+## Contextual onboarding controls (2026-12-12)
+
+See [bind onboarding controls to the delivered prompt](./2026-12-12-bind-onboarding-controls.md). Typed onboarding replies stay valid; WhatsApp keeps text.

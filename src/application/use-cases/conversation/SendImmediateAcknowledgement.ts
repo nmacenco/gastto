@@ -15,6 +15,21 @@ export interface SendImmediateAcknowledgementInput {
   readonly userId?: string | undefined;
 }
 
+/**
+ * A delivered acknowledgment stays a success even when the account fence fails
+ * afterwards; the bounded `fenceErrorCode` lets the caller report that separately.
+ */
+export type ImmediateAcknowledgementResult =
+  | SendResult
+  | { readonly status: 'success'; readonly fenceErrorCode: string };
+
+const BOUNDED_ERROR_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
+
+function boundedErrorCode(error: unknown): string {
+  if (error instanceof Error && BOUNDED_ERROR_CODE.test(error.message)) return error.message;
+  return error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'UNKNOWN';
+}
+
 export class SendImmediateAcknowledgement {
   constructor(
     private readonly messagingPort: MessagingOutputPort,
@@ -26,7 +41,8 @@ export class SendImmediateAcknowledgement {
     private readonly accountExternalWorkFence?: AccountExternalWorkFence,
   ) {}
 
-  async execute(input: SendImmediateAcknowledgementInput): Promise<SendResult> {
+  async execute(input: SendImmediateAcknowledgementInput): Promise<ImmediateAcknowledgementResult> {
+    let delivered: SendResult | undefined;
     try {
       if (await this.accountDeletionGate?.isIdentityDeleting(input.channel, input.chatId)) {
         return { status: 'success' };
@@ -42,13 +58,20 @@ export class SendImmediateAcknowledgement {
         }
         verifiedUserId = user.userId;
       }
-      const send = () =>
-        this.messagingPort.sendMessage(input.chatId, sharedCopies.processingAcknowledgment());
+      const send = async () => {
+        delivered = await this.messagingPort.sendMessage(
+          input.chatId,
+          sharedCopies.processingAcknowledgment(),
+        );
+        return delivered;
+      };
       return verifiedUserId && this.accountExternalWorkFence
         ? await this.accountExternalWorkFence.run(verifiedUserId, send)
         : await send();
     } catch (error) {
       if (error instanceof AccountDeletionInProgressError) return { status: 'success' };
+      if (delivered?.status === 'success')
+        return { status: 'success', fenceErrorCode: boundedErrorCode(error) };
       return { status: 'failure', errorCode: 'SEND_FAILED' };
     }
   }

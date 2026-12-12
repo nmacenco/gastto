@@ -179,6 +179,12 @@ Planning handoff (2026-12-07): carry forward phase 6's accepted local changes an
 
 Approved first subplan (2026-12-07): the owner selected the [contextual settings file-change plan](../2026_12_07-contextual_settings_file_change/2026_12_07-contextual_settings_file_change-plan.md), with one implementation phase covering Telegram recent files, name search and supported links through full candidate review and current presented activation. The approved contracts preserve existing sheet, WhatsApp and replacement-account compatibility. This approves the plan document only; implementation requires a separate instruction. Remaining phase-6 operator/provider evidence and earlier prerequisite/release gates stay open. Other phase-7 interactions remain deferred rather than included implicitly.
 
+Onboarding subplan (2026-12-12): the [contextual onboarding controls plan](../2026_12_12-contextual_onboarding_controls/2026_12_12-contextual_onboarding_controls-plan.md) adds bound Telegram buttons for provider, file, sheet, column mapping, categories and payment methods ([ADR](../../../docs/adr/2026-12-12-bind-onboarding-controls.md)).
+- Typed onboarding replies remain valid by owner decision, a documented exception to button-only consent for this scope.
+- Still deferred: an OAuth URL button, the `no-header` and `empty-sheet-confirm` substeps, and WhatsApp interactive messages.
+- The same plan fixes the `EXPENSE_CORRECTING` written-correction loop introduced by the undo/retry enablement.
+- Manual and PostgreSQL acceptance are pending.
+
 - [ ] Choose the next substep from trial evidence. Define its allowed actions, reference data, fallback and confirmation rules in the derived plan. Record the observed result before expanding again.
 - [ ] Migrate remaining undo/retry controls and prioritized onboarding/settings substeps using the phase 2a contracts. Each delivered flow includes its natural-text path, typed controls, failed-delivery/model-outage recovery and removal of temporary written-action bypasses. Preserve existing immediate-undo eligibility and retry limits; a semantic request never authorizes deletion or an append.
 - [ ] For a mapping proposal, ask how to change a column. Verify that the bot explains the available action and preserves the proposal. Complete the step through its normal confirmation. Repeat the trial for each selected substep.

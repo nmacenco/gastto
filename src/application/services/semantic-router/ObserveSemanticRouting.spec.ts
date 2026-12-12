@@ -467,6 +467,180 @@ describe('ObserveSemanticRouting', () => {
     ).resolves.toEqual({ status: 'clarification', reason: 'mixed_intents' });
   });
 
+  describe('written correction in the default EXPENSE_CORRECTING substep', () => {
+    const correcting: ConversationState = {
+      ...state,
+      currentState: 'EXPENSE_CORRECTING',
+      expiresAt: new Date('2099-09-14T10:10:00.000Z'),
+      statePayload: {
+        _type: 'ExpenseCorrectionState',
+        payload: {
+          extracted: {
+            monto: 25,
+            moneda: 'EUR',
+            categoriaRaw: 'Comida',
+            subcategoriaRaw: null,
+            fechaRaw: '2026-09-14',
+            medioPago: null,
+            confianzaCategoria: 'alta',
+            confianzaSubcategoria: 'nula',
+          },
+          rawMessage: 'cena',
+          resolvedDate: '2026-09-14',
+          resolvedCategory: 'Comida',
+          resolvedCategoryId: 'category-id',
+          categoryStatus: 'confirmed',
+          resolvedSubcategory: null,
+          resolvedSubcategoryId: null,
+          subcategoryStatus: 'none',
+          subcategoryEnabled: false,
+        },
+        correctionCycles: 1,
+        pendingHighAmountConfirmation: false,
+      },
+    };
+    const metadata = {
+      provider: 'groq',
+      model: 'openai/gpt-oss-20b',
+      promptVersion: 'semantic-router-v15',
+      contractVersion: 'semantic-contract-v12',
+      latencyMs: 5,
+      inputTokens: 10,
+      outputTokens: 3,
+    };
+
+    function enabledDeps(decision: Record<string, unknown>) {
+      const deps = buildDeps();
+      deps.policy.resolve.mockReturnValue({ mode: 'enabled', cohortBucket: 1, sampleBucket: 2 });
+      deps.router.decide.mockResolvedValue({ status: 'proposed', decision, metadata });
+      return deps;
+    }
+
+    function observe(deps: ReturnType<typeof buildDeps>, rawMessage: string) {
+      return new ObserveSemanticRouting(deps).execute({
+        userId: 'user-1',
+        externalMessageId: `correction-${rawMessage}`,
+        rawMessage,
+        channel: 'telegram',
+        conversationState: correcting,
+        deterministicDecision: { kind: 'fsm_handler' },
+      });
+    }
+
+    it.each([
+      ['la categoria es regalos', { action: 'request_clarification', reason: 'ambiguous_intent' }],
+      ['lo pague con tarjeta de credito', { action: 'out_of_scope' }],
+      [
+        'no, fueron 15 y es transporte',
+        { action: 'request_clarification', reason: 'mixed_intents' },
+      ],
+    ])('defers guidance for "%s" to the deterministic correction parser', async (raw, decision) => {
+      const deps = enabledDeps(decision);
+
+      await expect(observe(deps, raw)).resolves.toEqual({
+        status: 'deterministic',
+        reason: 'written_correction',
+      });
+      expect(deps.telemetry.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: 'enabled',
+          state: 'EXPENSE_CORRECTING',
+          substep: null,
+          proposedAction: decision.action,
+          policyOutcome: 'deferred_to_deterministic',
+        }),
+      );
+    });
+
+    it('defers a forbidden proposal instead of answering with guidance', async () => {
+      const deps = enabledDeps({
+        action: 'register_expense',
+      });
+
+      await expect(observe(deps, 'la categoria es regalos')).resolves.toEqual({
+        status: 'deterministic',
+        reason: 'written_correction',
+      });
+      expect(deps.telemetry.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          proposedAction: 'register_expense',
+          policyOutcome: 'deferred_to_deterministic',
+        }),
+      );
+    });
+
+    it('records an unavailable allowed capability as handed to the correction parser', async () => {
+      const deps = enabledDeps({ action: 'cancel_current_flow' });
+
+      await expect(
+        new ObserveSemanticRouting({ ...deps, controlActionAvailable: false }).execute({
+          userId: 'user-1',
+          externalMessageId: 'correction-unavailable',
+          rawMessage: 'la categoria es regalos',
+          channel: 'telegram',
+          conversationState: correcting,
+          deterministicDecision: { kind: 'fsm_handler' },
+        }),
+      ).resolves.toEqual({ status: 'deterministic', reason: 'written_correction' });
+      expect(deps.telemetry.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          policyOutcome: 'deferred_to_deterministic',
+          errorCode: 'ENABLED_CAPABILITY_UNAVAILABLE',
+        }),
+      );
+    });
+
+    it('lets the deterministic parser handle the correction when the router fails', async () => {
+      const deps = enabledDeps({ action: 'out_of_scope' });
+      deps.router.decide.mockRejectedValue(new Error('provider down'));
+
+      await expect(observe(deps, 'fue ayer')).resolves.toEqual({
+        status: 'deterministic',
+        reason: 'written_correction',
+      });
+      expect(deps.telemetry.record).toHaveBeenCalledWith(
+        expect.objectContaining({ policyOutcome: 'router_failure' }),
+      );
+    });
+
+    it('keeps a stale snapshot as clarification', async () => {
+      const deps = enabledDeps({ action: 'out_of_scope' });
+      deps.snapshotValidator.execute.mockResolvedValue({ status: 'stale' });
+
+      await expect(observe(deps, 'fue ayer')).resolves.toEqual({
+        status: 'clarification',
+        reason: 'stale_context',
+      });
+    });
+
+    it('still dispatches an allowed cancellation', async () => {
+      const deps = enabledDeps({ action: 'cancel_current_flow' });
+
+      const turn = await observe(deps, 'mejor dejalo, cancelá');
+
+      expect(turn.status).not.toBe('deterministic');
+      expect(turn.status).not.toBe('clarification');
+    });
+
+    it('keeps guidance as clarification outside the default correcting substep', async () => {
+      const deps = enabledDeps({ action: 'out_of_scope' });
+
+      await expect(
+        new ObserveSemanticRouting(deps).execute({
+          userId: 'user-1',
+          externalMessageId: 'review-guidance',
+          rawMessage: '¿qué clima hace?',
+          channel: 'telegram',
+          conversationState: state,
+          deterministicDecision: { kind: 'expense_guidance' },
+        }),
+      ).resolves.toEqual({ status: 'clarification', reason: 'unsupported_action' });
+      expect(deps.telemetry.record).toHaveBeenCalledWith(
+        expect.objectContaining({ policyOutcome: 'allowed_enabled' }),
+      );
+    });
+  });
+
   it('fails closed with controlled clarification when enabled output is stale', async () => {
     const deps = buildDeps();
     deps.policy.resolve.mockReturnValue({ mode: 'enabled', cohortBucket: 1, sampleBucket: 2 });

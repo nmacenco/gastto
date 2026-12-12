@@ -124,3 +124,8 @@ Migrate the Telegram undo and save-retry controls to application-issued buttons 
 ## Next step
 
 Execution record (2026-12-08): both phases implemented under the owner's full-plan instruction. Automated checks are recorded above. Remaining gates: the Spanish Telegram script, PostgreSQL cases for the new controls, a live provider trial for the router-facing text, and owner review before any commit or rollout.
+
+Incident record (2026-12-12): enabling the router in the default `EXPENSE_CORRECTING` substep (commit `091bdb3`) preempted written corrections.
+- That substep's policy has no correction action, so the model returned `request_clarification`, and the worker re-sent "¿Qué querés corregir?" instead of applying the correction.
+- Fixed in the [contextual onboarding controls plan](../2026_12_12-contextual_onboarding_controls/2026_12_12-contextual_onboarding_controls-plan.md), phase 1: clarifications other than `stale_context` in that substep fall through to the deterministic correction handler (`deferred_to_deterministic`).
+- Temporary mitigation before deploy: remove `EXPENSE_CORRECTING` from `SEMANTIC_ROUTER_STATE_MODES`. This also disables routing for category choice.

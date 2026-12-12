@@ -22,6 +22,7 @@ import type {
 } from '../../../domain/ports/categoryHierarchyReader';
 import type { TransitionConversationState } from '../conversation/TransitionConversationState';
 import type { MessagingOutputPort } from '../../ports/output/messaging.port';
+import type { OnboardingControlsPort } from './PresentOnboardingControls';
 import { onboardingCopies } from '../../copies/onboarding.copies';
 import { CategoryVocabulary } from '../../../domain/entities/CategoryVocabulary';
 import { SpreadsheetError } from '../../../domain/errors/SpreadsheetError';
@@ -54,6 +55,7 @@ export interface DetectCategoriesDeps {
   spreadsheetConfigRepository: ISpreadsheetConfigRepository;
   columnMappingRepository: IColumnMappingRepository;
   messagingPort: MessagingOutputPort;
+  onboardingControls?: OnboardingControlsPort | undefined;
   transitionState: TransitionConversationState;
   categoryVocabularyRepository: ICategoryVocabularyRepository;
 }
@@ -98,13 +100,7 @@ export class DetectCategories {
                 dataStartRow,
               ),
         );
-        return await this.persistHierarchyAndPrompt(
-          config.id,
-          hierarchy,
-          externalId,
-          userId,
-          proposalPayload,
-        );
+        return await this.persistHierarchyAndPrompt(config.id, hierarchy, input, proposalPayload);
       }
 
       const categories = await executeWithOAuthAccessToken(
@@ -120,13 +116,7 @@ export class DetectCategories {
               dataStartRow,
             ),
       );
-      return await this.persistFlatAndPrompt(
-        config.id,
-        categories,
-        externalId,
-        userId,
-        proposalPayload,
-      );
+      return await this.persistFlatAndPrompt(config.id, categories, input, proposalPayload);
     } catch (error) {
       if (error instanceof SpreadsheetError && error.code === 'AUTH_ERROR') {
         return this.sendReconnect(externalId, userId);
@@ -138,8 +128,7 @@ export class DetectCategories {
   private async persistFlatAndPrompt(
     spreadsheetId: string,
     detectedCategories: string[],
-    externalId: string,
-    userId: string,
+    input: DetectCategoriesInput,
     statePayload: Record<string, unknown> | null,
   ): Promise<DetectCategoriesOutput> {
     const categories =
@@ -153,15 +142,14 @@ export class DetectCategories {
     const message = onboardingCopies.categoryConfirmationPrompt(
       state.categories.map((category) => category.name),
     );
-    await this.sendProposal(externalId, userId, statePayload, state, message, vocabulary);
+    await this.sendProposal(input, statePayload, state, message, vocabulary);
     return { kind: 'proposal', categories, state, message };
   }
 
   private async persistHierarchyAndPrompt(
     spreadsheetId: string,
     hierarchy: CategoryHierarchyReadResult,
-    externalId: string,
-    userId: string,
+    input: DetectCategoriesInput,
     statePayload: Record<string, unknown> | null,
   ): Promise<DetectCategoriesOutput> {
     const detectedCategories =
@@ -184,13 +172,12 @@ export class DetectCategories {
       state.categories,
       state.orphanSubcategories,
     );
-    await this.sendProposal(externalId, userId, statePayload, state, message, vocabulary);
+    await this.sendProposal(input, statePayload, state, message, vocabulary);
     return { kind: 'proposal', categories, state, message };
   }
 
   private async sendProposal(
-    externalId: string,
-    userId: string,
+    { userId, externalId, channel }: DetectCategoriesInput,
     previousPayload: Record<string, unknown> | null,
     state: CategoryOnboardingState,
     message: string,
@@ -199,6 +186,7 @@ export class DetectCategories {
     await presentCategoryProposal(this.deps, {
       userId,
       externalId,
+      channel,
       message,
       payload: {
         ...serializeCategoryOnboardingState(state, previousPayload),

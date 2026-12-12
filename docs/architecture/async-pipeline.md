@@ -48,6 +48,7 @@
 5. Normalises the payload into a `ProcessMessageJob` payload.
 6. Enqueues a BullMQ job of type `process-message`.
 7. Sends an immediate acknowledgement message to the user: _"Recibido, procesando tu gasto…"_
+   The send runs inside the account external-work fence. A delivered acknowledgement stays a success even if the fence fails afterwards; the webhook logs `ACK_FENCE_RELEASE_FAILED` with a bounded error code, and `ACK_SEND_FAILED` is reserved for an acknowledgement that was not delivered.
 8. Returns HTTP 200 to the messaging channel.
 
 ### The handler does NOT:
